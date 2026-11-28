@@ -109,7 +109,14 @@ def _pick_subject(conn, sid, grade, subj, done, due):
         return gen_task, "новое"
     if fresh:
         return fresh[0], "новое"
-    return pool[0], "повтори"
+    recent = [r[0] for r in conn.execute(
+        "SELECT task_id FROM primary_attempt WHERE student_id = ? ORDER BY id DESC LIMIT 6", (sid,))]
+    blocked = set(recent)
+    for t in pool:
+        if t["id"] not in blocked:
+            return t, "повтори"
+    last = recent[0] if recent else None
+    return next((t for t in pool if t["id"] != last), pool[0]), "повтори"
 
 
 def _day_rows(conn, sid, grade, today):

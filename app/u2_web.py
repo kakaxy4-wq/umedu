@@ -20,7 +20,7 @@ from .content import inf_gen, math_gen, oge_gen, oge_u2, oge16_gen, onsite_extra
 from .content import robot as robot_content
 from .content.oge import OGE_NUMBERS
 from .content.ru import RULES as RU_RULES
-from . import u2_badges, u2_onsite
+from . import pick, u2_badges, u2_onsite
 from .db import get_db
 from . import students
 from .main import back, need_sid, only_student, render
@@ -584,7 +584,7 @@ def u2_train(exam_id: str, raw: str, request: Request, seed: int = 0, conn=Depen
     ctx = _train_ctx(conn, sid, enr, key, today)
     if ctx["mode"] not in ("self", "soon"):
         if not 0 < seed < 10 ** 7:
-            return back(f"/u2/train/{exam_id}/{key}?seed={_fresh_seed()}")
+            return back(f"/u2/train/{exam_id}/{key}?seed={_fresh_seed(conn, sid, exam_id, key)}")
         ctx.update(_play_ctx(exam_id, key, seed))
     return _page(request, conn, user, "today", "u2/train.html", res=None, **ctx)
 
@@ -608,8 +608,52 @@ def _variant(exam_id, key, seed):
     return bank.make(key, seed) if bank else oge_gen.make(key, seed)
 
 
-def _fresh_seed():
-    return random.randrange(1, 10 ** 6)
+def _cast_key(raw):
+    return int(raw) if str(raw).isdigit() else raw
+
+
+def _variant_fp(exam_id, key, seed):
+    """Отпечаток условия для сида: один вопрос с другой перестановкой ответов — тот же."""
+    mode = u2_onsite.mode_of(exam_id, key)
+    try:
+        if mode == "gen":
+            return pick.fingerprint(_variant(exam_id, key, seed))
+        if mode == "ru":
+            item = u2_onsite.ru_item(exam_id, key, seed)
+            return pick.fingerprint({"id": item["id"]})
+        if mode == "robot":
+            task = robot_content.TASKS[seed % len(robot_content.TASKS)]
+            return pick.fingerprint({"id": task["id"]})
+        if mode == "code":
+            return pick.fingerprint(oge16_gen.make(seed))
+    except Exception:
+        return ""
+    return ""
+
+
+def _recent_fps(conn, sid, limit=pick.WINDOW):
+    rows = conn.execute(
+        "SELECT exam_id, task_key, seed FROM skill_attempt "
+        "WHERE student_id = ? AND seed IS NOT NULL ORDER BY id DESC LIMIT ?",
+        (sid, limit * 4)).fetchall()
+    out, seen = [], set()
+    for r in rows:
+        fp = _variant_fp(r["exam_id"], _cast_key(r["task_key"]), r["seed"])
+        if not fp or fp in seen:
+            continue
+        seen.add(fp)
+        out.append(fp)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _fresh_seed(conn=None, sid=None, exam_id=None, key=None):
+    """Новый сид, который не повторяет недавние условия этого ученика."""
+    if conn is None or sid is None or exam_id is None or key is None:
+        return random.randrange(1, 10 ** 6)
+    avoid = _recent_fps(conn, sid)
+    return pick.choose_seed(lambda s: _variant_fp(exam_id, key, s), avoid)
 
 
 def _play_ctx(exam_id, key, seed):
@@ -956,7 +1000,17 @@ def _mock_items(exam, seed):
         if m <= left:
             picked.append((n, r.randrange(1, 10 ** 6)))
             left -= m
-    return sorted(picked)
+    seen = []
+    fixed = []
+    for n, s in picked:
+        fp = _variant_fp(exam["id"], n, s)
+        if fp and fp in seen:
+            s = pick.choose_seed(lambda seed, n=n: _variant_fp(exam["id"], n, seed), seen, rng=r)
+            fp = _variant_fp(exam["id"], n, s)
+        if fp:
+            seen.append(fp)
+        fixed.append((n, s))
+    return sorted(fixed)
 
 
 def _mock_ctx(exam, seed):

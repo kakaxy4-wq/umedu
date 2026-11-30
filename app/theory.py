@@ -29,6 +29,7 @@ WRONG_IN_A_ROW = 2
 WORDS_PER_MINUTE = 130            # спокойное чтение с формулами; «Углубиться» в оценку не входит
 
 _SLUG = re.compile(r"^((?:oge|ege)-[a-z]+(?:-[a-z]+)?)-(\d{2})$")
+_JR_SLUG = re.compile(r"^jr-(math|rus)([5-8])-(\d{2})$")
 
 
 # ---------------------------------------------------------------- markdown → безопасный HTML
@@ -242,14 +243,18 @@ def parse(path):
     """Один файл → словарь для шаблона. Ошибка формата — ValueError (тест прогоняет все файлы)."""
     path = Path(path)
     m = _SLUG.match(path.stem)
-    if not m:
-        raise ValueError(f"{path.name}: имя должно быть вида oge-math-09.md")
+    jr = _JR_SLUG.match(path.stem)
+    if not m and not jr:
+        raise ValueError(f"{path.name}: имя должно быть вида oge-math-09.md или jr-math5-01.md")
     meta, body = _split(path.read_text(encoding="utf-8"))
     title, parts = _sections(body)
     missing = [k for k in REQUIRED if not parts.get(k)]
     if missing:
         raise ValueError(f"{path.name}: нет разделов {missing}")
-    exam_id, key = f"{m.group(1)}-2026", int(m.group(2))
+    if jr:
+        exam_id, key = f"jr-{jr.group(1)}-{jr.group(2)}", int(jr.group(3))
+    else:
+        exam_id, key = f"{m.group(1)}-2026", int(m.group(2))
     if int(meta.get("kim_number", -1)) != key:
         raise ValueError(f"{path.name}: kim_number не совпадает с именем файла")
     summary, deep_md = _deep(parts.get("deep", ""))
@@ -296,7 +301,13 @@ def keys_for(exam_id):
 
 
 def valid_for_exam(item):
-    """Номер из файла есть в модели экзамена (иначе на страницу не попасть)."""
+    """Номер из файла есть в модели экзамена (иначе на страницу не попасть).
+
+    Для младшего пути проверяем, что тема есть в банке заданий 5–8 класса.
+    """
+    if str(item.get("exam_id") or "").startswith("jr-"):
+        from . import junior
+        return junior.theory_key_exists(item["exam_id"], item["key"])
     try:
         return item["key"] in em.points(em.load(item["exam_id"]))
     except (FileNotFoundError, KeyError):

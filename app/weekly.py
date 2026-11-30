@@ -108,7 +108,8 @@ def text(summary):
             if w["ru"][0]:
                 parts.append("русский: %d ответов, верно %d%%" % w["ru"])
             if w.get("primary_n"):
-                parts.append("начальная школа: %d заданий, верно %d" % (w["primary_n"], w["primary_ok"]))
+                label = "младший путь" if students.is_junior_path(st) else "начальная школа"
+                parts.append("%s: %d заданий, верно %d" % (label, w["primary_n"], w["primary_ok"]))
             if w["homework"]:
                 parts.append("домашек сдано: %d" % w["homework"])
             for cid, right, total in w["checks"]:
@@ -117,6 +118,8 @@ def text(summary):
                 lines.append("   • " + p)
         if students.is_primary_grade(st.get("grade")):
             lines.append("   %s класс: математика, русский язык, окружающий мир" % st["grade"])
+        elif students.is_junior_path(st):
+            lines.append("   %s класс, младший путь: математика и русский" % st["grade"])
         else:
             lines.append("   сейчас открыт урок %d" % w["upto"])
         if w["fc"]:

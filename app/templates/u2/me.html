@@ -8,7 +8,7 @@
   {% if grade_locked %}
   <p class="u2-hint">Класс: {{ subject.grade }}. Меняет родитель в своём кабинете.</p>
   {% else %}
-  <p class="u2-hint">3 и 4 класс занимаются по начальной школе. 7–10 — как раньше, с экзаменами.</p>
+  <p class="u2-hint">3 и 4 класс — начальная школа. 5–8 — младший путь без ОГЭ (восьмиклассник выбирает сам). 9–11 — экзамены.</p>
   <form method="post" action="/u2/me/grade" class="u2-seg">
     <input type="hidden" name="csrf" value="{{ user.csrf }}">
     {% for g, title in grades.items() %}

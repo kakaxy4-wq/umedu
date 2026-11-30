@@ -125,7 +125,7 @@ async def hide_senior_from_primary(request: Request, call_next):
             user = auth.load_user(request, conn)
             if user and user["role"] == "student":
                 st = students.get_student(conn, user["id"])
-                if st and students.is_primary_grade(st.get("grade")):
+                if st and students.is_school_path(st):
                     return _closed_page("Этого раздела в %s классе нет." % st.get("grade", ""))
         finally:
             conn.close()
@@ -158,7 +158,7 @@ async def umedu_legacy_to_u2(request: Request, call_next):
         finally:
             conn.close()
         # Младшим эти адреса закрывает другой слой (404). Остальных учеников и гостей ведём в план.
-        if st is None or not students.is_primary_grade(st.get("grade")):
+        if st is None or not students.is_school_path(st):
             if user is None or user["role"] == "student":
                 return RedirectResponse("/u2/today", status_code=303)
     return await call_next(request)
@@ -428,7 +428,7 @@ def render(request, name, conn, user=None, **ctx):
         ctx["subject"] = students.get_student(conn, sid) if sid else None
         ctx.setdefault("me", game.stats(conn, sid) if sid else None)
         ctx["student_name"] = ctx["subject"]["display_name"] if ctx["subject"] else ""
-        ctx["junior"] = bool(ctx["subject"] and students.is_primary_grade(ctx["subject"].get("grade")))
+        ctx["junior"] = bool(ctx["subject"] and students.is_school_path(ctx["subject"]))
         ctx["solo"] = bool(ctx["subject"] and ctx["subject"].get("self_paced"))
         ctx["subj"] = subjects.of(ctx["subject"]) if ctx["subject"] else []
         ctx["subjects_all"] = subjects.SUBJECTS

@@ -60,7 +60,7 @@ def create_student(conn, username, display_name, password, full_name="", grade=N
         conn.execute("INSERT OR IGNORE INTO check_state (student_id, id, opened_at) VALUES (?, ?, ?)",
                      (sid, "chem%d_entry" % grade, now))
         return sid
-    if is_primary_grade(grade):
+    if is_primary_grade(grade) or is_auto_junior_grade(grade):
         return sid
     conn.execute("INSERT OR IGNORE INTO lesson_state (student_id, num, opened_at) VALUES (?, 1, ?)", (sid, now))
     conn.execute("INSERT OR IGNORE INTO check_state (student_id, id, opened_at) VALUES (?, 'entry', ?)", (sid, now))
@@ -68,19 +68,46 @@ def create_student(conn, username, display_name, password, full_name="", grade=N
 
 
 # ------------------------------------------------------------------ открытая регистрация (CQ_SIGNUP=open)
-GRADES = {7: "7 и младше", 8: "8 класс", 9: "9 класс", 10: "10 и старше"}
-# 3 и 4 класс — только umedu (CQ_UMEDU2 и не ХимЛаб). КодКвест без флага и химия их не предлагают.
+GRADES = {7: "7 класс", 8: "8 класс", 9: "9 класс", 10: "10 и старше"}
+# 3 и 4 класс — начальная; 5–8 — младший путь. Только umedu (CQ_UMEDU2 и не ХимЛаб).
 PRIMARY_GRADE_NUMS = (3, 4)
+JUNIOR_GRADE_NUMS = (5, 6, 7, 8)
+AUTO_JUNIOR_GRADE_NUMS = (5, 6, 7)  # 8 класс сам выбирает младший путь или ОГЭ
 
 
 def signup_grades():
     if config.UMEDU2 and not config.CHEM_SITE:
-        return {3: "3 класс", 4: "4 класс", **GRADES}
+        mid = {5: "5 класс", 6: "6 класс", 7: "7 класс", 8: "8 класс", 9: "9 класс", 10: "10 и старше"}
+        return {3: "3 класс", 4: "4 класс", **mid}
     return GRADES
 
 
 def is_primary_grade(grade):
     return bool(config.UMEDU2 and not config.CHEM_SITE and grade in PRIMARY_GRADE_NUMS)
+
+
+def is_auto_junior_grade(grade):
+    """Новый ученик 5–7 класса сразу на младшем пути, без ОГЭ."""
+    return bool(config.UMEDU2 and not config.CHEM_SITE and grade in AUTO_JUNIOR_GRADE_NUMS)
+
+
+def is_junior_path(student):
+    """Младший путь 5–8: только если явно subjects='junior'. Старых 7/8 с экзаменами не трогаем."""
+    st = student or {}
+    return bool(config.UMEDU2 and not config.CHEM_SITE
+                and st.get("subjects") == "junior"
+                and st.get("grade") in JUNIOR_GRADE_NUMS)
+
+
+def is_school_path(student):
+    st = student or {}
+    return is_primary_grade(st.get("grade")) or is_junior_path(st)
+
+
+def exam_subjects():
+    from . import subjects
+    chosen = [s for s in config.SUBJECTS if s in ("python", "russian")] or ["python"]
+    return subjects.serialize(chosen)
 
 
 SIGNUPS_PER_HOUR = 5                      # с одного адреса — от ботов и «мультиаккаунтов»
@@ -119,19 +146,23 @@ def signup(conn, name, grade, login, password, consent, ip="?", age14=False, par
     _teacher_id = teacher_by_invite(conn, invite_code) if invite_code else None
     sid = create_student(conn, login, name, password, grade=grade)
     primary = is_primary_grade(grade)
-    chosen = [] if primary else ([s for s in config.SUBJECTS if s in ("python", "russian")] or ["python"])
+    junior = is_auto_junior_grade(grade)
+    chosen = [] if primary or junior else ([s for s in config.SUBJECTS if s in ("python", "russian")] or ["python"])
     # parent_id — аккаунт заводит родитель, ученику меньше 14 лет. Сам с 14 лет: minor = 0.
     # «primary» не входит в subjects.SUBJECTS: Python и русский 8 класса такому ученику не подмешиваются.
+    track = "primary" if primary else ("junior" if junior else subjects.serialize(chosen))
     conn.execute("UPDATE users SET grade = ?, self_paced = 1, consent = ?, subjects = ?, minor = ?, teacher_id = ? WHERE id = ?",
                  (grade, "%s · %s%s" % (CONSENT_VERSION, game.now_iso(), " · родитель #%d" % parent_id if parent_id else ""),
-                  "primary" if primary else subjects.serialize(chosen), 1 if parent_id else 0, _teacher_id, sid))
-    if not primary:
+                  track, 1 if parent_id else 0, _teacher_id, sid))
+    if not primary and not junior:
         for cid in ["oge1"] + (["ru_entry"] if "russian" in chosen else []):
             conn.execute("INSERT OR IGNORE INTO check_state (student_id, id, opened_at) VALUES (?, ?, ?)",
                          (sid, cid, game.now_iso()))
     _signups.setdefault(ip, []).append(time.time())
     if primary:
         game.add_notice(conn, sid, "👋", "Привет! Сегодня три коротких задания: математика, русский и окружающий мир.", big=True)
+    elif junior:
+        game.add_notice(conn, sid, "👋", "Привет! Каждый день — математика и русский, около 15 минут на предмет, с шагом «Разобраться».", big=True)
     else:
         game.add_notice(conn, sid, "👋", "Привет! Начни с плана на сегодня — 10–15 минут, в конце сундук.", big=True)
     game.tell_teacher(conn, sid, "🆕 %s: %s, %s" % ("Завёл родитель" if parent_id else "Зарегистрировался сам", name,
@@ -167,10 +198,48 @@ def list_students(conn, include_archived=False, teacher_id=None):
 
 
 def set_grade(conn, sid, grade):
-    """Смена класса в профиле. Чужой номер не записываем. Прогресс по заданиям не стираем."""
+    """Смена класса в профиле. Чужой номер не записываем. Прогресс по заданиям не стираем.
+
+    5–6 класс всегда на младшем пути. 7–8: если ученик уже на младшем или приходит из начальной
+    в 7-й — junior; из начальной в 8-й — экзаменационный путь (восьмиклассник выбирает сам).
+    Уже существующих учеников 7/8 с экзаменационным путём автоматически не переводим.
+    """
     if grade not in signup_grades():
         return False
-    conn.execute("UPDATE users SET grade = ? WHERE id = ? AND role = 'student'", (grade, sid))
+    st = get_student(conn, sid)
+    if not st:
+        return False
+    current = (st.get("subjects") or "").strip()
+    if is_primary_grade(grade):
+        track = "primary"
+    elif grade in (5, 6):
+        track = "junior"
+    elif grade == 7:
+        track = "junior" if current in ("primary", "junior") else current
+    elif grade == 8:
+        if current == "junior":
+            track = "junior"
+        elif current == "primary":
+            track = exam_subjects()
+        else:
+            track = current
+    else:
+        track = exam_subjects() if current in ("primary", "junior") else current
+    conn.execute("UPDATE users SET grade = ?, subjects = ? WHERE id = ? AND role = 'student'",
+                 (grade, track, sid))
+    return True
+
+
+def switch_to_junior(conn, sid, grade=None):
+    """Явный переход на младший путь (кнопка на /u2/start). Экзамены не стираем."""
+    st = get_student(conn, sid)
+    if not st:
+        return False
+    grade = st["grade"] if grade is None else grade
+    if grade not in JUNIOR_GRADE_NUMS or grade not in signup_grades():
+        return False
+    conn.execute("UPDATE users SET grade = ?, subjects = 'junior' WHERE id = ? AND role = 'student'",
+                 (grade, sid))
     return True
 
 

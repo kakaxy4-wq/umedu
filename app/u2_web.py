@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse
 
 from . import teacher_lesson
 from . import theory
-from . import account, auth, config, labs, oge_drill, primary, russian
+from . import account, auth, config, junior, labs, oge_drill, primary, russian
 from . import exam_model as em
 from . import knowledge as kn
 from .content import inf_gen, math_gen, oge_gen, oge_u2, oge16_gen, onsite_extra, phys_gen
@@ -126,23 +126,38 @@ def u2_home():
     return back("/u2/today")
 
 
-def _primary_student(conn, user):
+def _school_mod(st):
+    if not st:
+        return None
+    if students.is_primary_grade(st.get("grade")):
+        return primary
+    if students.is_junior_path(st):
+        return junior
+    return None
+
+
+def _school_student(conn, user):
     sid = need_sid(conn, user)
     st = students.get_student(conn, sid)
-    if not st or not students.is_primary_grade(st.get("grade")):
+    mod = _school_mod(st)
+    if not st or not mod:
         return None
-    return sid, st
+    return sid, st, mod
 
 
 @router.get("/today", response_class=HTMLResponse)
 def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
-    found = _primary_student(conn, user)
+    found = _school_student(conn, user)
     if found:
-        sid, st = found
+        sid, st, mod = found
+        extra = junior.day_extra(conn, sid) if mod is junior else 0
         with conn:
-            day = primary.today_plan(conn, sid, st["grade"])
+            day = mod.today_plan(conn, sid, st["grade"], extra=extra) if mod is junior else mod.today_plan(conn, sid, st["grade"])
+        used_line = ", ".join("%s — %d мин" % (mod.SUBJECT_BY_ID[k]["title"], v)
+                              for k, v in (day.get("used") or {}).items() if k in mod.SUBJECT_BY_ID)
         return _page(request, conn, user, "today", "u2/jr_today.html",
-                     plan=day["items"], day=day, grade=st["grade"])
+                     plan=day["items"], day=day, grade=st["grade"], can_more=(mod is junior),
+                     used_line=used_line)
     sid, today = need_sid(conn, user), config.today()
     cards = _cards(conn, sid, today)
     if not cards:
@@ -167,6 +182,19 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
                  lab_offer=_lab_offer(conn, sid, cards, today), teacher_tasks=teacher_tasks)
 
 
+@router.post("/today/more")
+def u2_today_more(conn=Depends(get_db), user=Depends(auth.check_csrf)):
+    """Кнопка «Ещё»: ещё одно задание сверх мягкого лимита 15 минут."""
+    only_student(user)
+    found = _school_student(conn, user)
+    if not found or found[2] is not junior:
+        raise HTTPException(404)
+    sid, st, _mod = found
+    with conn:
+        junior.today_plan(conn, sid, st["grade"], extra=junior.day_extra(conn, sid) + 1)
+    return back("/u2/today")
+
+
 def _intro(cards, plans):
     """Первые шаги: экзамен выбран → самооценка по разделам → первое задание. Отметки — по данным, без флагов;
     когда сделано всё, карточки нет."""
@@ -183,11 +211,11 @@ def _intro(cards, plans):
 
 @router.get("/subjects", response_class=HTMLResponse)
 def u2_subjects(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
-    found = _primary_student(conn, user)
+    found = _school_student(conn, user)
     if found:
-        sid, st = found
+        sid, st, mod = found
         return _page(request, conn, user, "subjects", "u2/jr_subjects.html",
-                     items=primary.summary(conn, sid, st["grade"])["subjects"], grade=st["grade"])
+                     items=mod.summary(conn, sid, st["grade"])["subjects"], grade=st["grade"])
     sid = need_sid(conn, user)
     return _page(request, conn, user, "subjects", "u2/subjects.html", cards=_cards(conn, sid, config.today()))
 
@@ -242,11 +270,11 @@ def _projection(conn, sid, c, today):
 
 @router.get("/progress", response_class=HTMLResponse)
 def u2_progress(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
-    found = _primary_student(conn, user)
+    found = _school_student(conn, user)
     if found:
-        sid, st = found
+        sid, st, mod = found
         return _page(request, conn, user, "progress", "u2/jr_progress.html",
-                     overview=primary.summary(conn, sid, st["grade"]), grade=st["grade"])
+                     overview=mod.summary(conn, sid, st["grade"]), grade=st["grade"])
     sid, today = need_sid(conn, user), config.today()
     cards = _cards(conn, sid, today)
     for c in cards:
@@ -347,9 +375,10 @@ def u2_me(request: Request, conn=Depends(get_db), user=Depends(auth.current_user
     st = students.get_student(conn, sid)
     grades = students.signup_grades()
     locked = user["role"] == "student" and _grade_locked(conn, user)
-    if st and students.is_primary_grade(st.get("grade")):
+    if st and students.is_school_path(st):
+        locked = True if students.is_primary_grade(st.get("grade")) else (user["role"] == "student" and locked)
         return _page(request, conn, user, "me", "u2/jr_me.html", grades=grades, grade=st["grade"],
-                     grade_locked=True)
+                     grade_locked=locked)
     if user["role"] == "student":
         u2_badges.sync(conn, sid, today)
     return _page(request, conn, user, "me", "u2/me.html", cards=_cards(conn, sid, today),
@@ -427,8 +456,26 @@ def u2_start(request: Request, step: str = "", conn=Depends(get_db), user=Depend
         step = ""
     # «Переводной» — префикс: экзамены называются «Переводной в 8 класс», «Переводной в 9 класс»
     catalog = [e for e in _catalog() if not step or e["exam"] == step or e["exam"].startswith(step + " ")]
+    can_junior = bool(user and user["role"] == "student" and st and not students.is_school_path(st))
+    junior_grades = {g: students.signup_grades()[g] for g in students.JUNIOR_GRADE_NUMS
+                     if g in students.signup_grades()}
     return _page(request, conn, user, "me", "u2/start.html", catalog=catalog, mine=mine, schedule=SCHEDULE,
-                 grade=(st or {}).get("grade"), step=step)
+                 grade=(st or {}).get("grade"), step=step, can_junior=can_junior, junior_grades=junior_grades)
+
+
+@router.post("/start/junior")
+def u2_start_junior(grade: int = Form(0), conn=Depends(get_db), user=Depends(auth.check_csrf)):
+    """Явный переход на младший путь 5–8. Автоматически экзаменационных учеников не переводим."""
+    only_student(user)
+    sid = need_sid(conn, user)
+    st = students.get_student(conn, sid)
+    if not st or students.is_school_path(st):
+        raise HTTPException(404)
+    chosen = grade or st.get("grade")
+    with conn:
+        if not students.switch_to_junior(conn, sid, chosen):
+            raise HTTPException(400, "Выбери класс с 5 по 8")
+    return back("/u2/today")
 
 
 @router.post("/start")
@@ -695,6 +742,32 @@ def u2_learn(exam_id: str, raw: str, request: Request, conn=Depends(get_db), use
     """«Разобраться»: правило, разобранный пример, типичные ошибки и «Углубиться» перед номером.
     Ученику открытие засчитывается как пройденный шаг и обнуляет счётчик ошибок подряд."""
     sid, today = need_sid(conn, user), config.today()
+    if str(exam_id).startswith("jr-"):
+        found = _school_student(conn, user)
+        if not found or found[2] is not junior:
+            raise HTTPException(404)
+        sid, st, _mod = found
+        parts = str(exam_id).split("-")
+        try:
+            key = int(raw)
+            grade = int(parts[2]) if len(parts) == 3 else 0
+        except ValueError:
+            raise HTTPException(404)
+        if grade != st["grade"] or parts[1] not in ("math", "rus"):
+            raise HTTPException(404)
+        item = theory.get(exam_id, key)
+        if not item or not junior.theory_key_exists(exam_id, key):
+            raise HTTPException(404)
+        again = theory.state(conn, sid, exam_id, key)["streak"] >= theory.WRONG_IN_A_ROW
+        if user["role"] == "student":
+            theory.mark_seen(conn, sid, exam_id, key, today)
+        subject = "math" if parts[1] == "math" else "russian"
+        title = junior.SUBJECT_BY_ID[subject]["title"]
+        nxt = junior.first_open_for_theory(conn, sid, st["grade"], subject, key)
+        next_href = "/u2/p/%s/%s" % (subject, nxt["id"]) if nxt else "/u2/today"
+        return _page(request, conn, user, "today", "u2/learn.html",
+                     c={"id": exam_id, "title": title}, t={"key": key, "label": item["topic"]},
+                     th=item, again=again, solvable=True, next_href=next_href)
     enr = _enrolled(conn, sid, exam_id)
     exam = em.load(exam_id)
     key = _task_key(exam, raw)
@@ -813,56 +886,68 @@ def _lab_or_404(lab_id):
 
 
 def _primary_task(conn, user, subject_id, task_id):
-    found = _primary_student(conn, user)
-    task = primary.get_task(task_id)
-    if not found or subject_id not in primary.SUBJECT_BY_ID or not task:
+    found = _school_student(conn, user)
+    if not found:
         raise HTTPException(404)
-    sid, st = found
+    sid, st, mod = found
+    task = mod.get_task(task_id)
+    if subject_id not in mod.SUBJECT_BY_ID or not task:
+        raise HTTPException(404)
     if task["subject"] != subject_id or task["grade"] != st["grade"]:
         raise HTTPException(404)
-    return sid, st, task
+    return sid, st, task, mod
 
 
 @router.get("/p/{subject_id}", response_class=HTMLResponse)
 def u2_primary_subject(subject_id: str, request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
-    found = _primary_student(conn, user)
-    if not found or subject_id not in primary.SUBJECT_BY_ID:
+    found = _school_student(conn, user)
+    if not found:
         raise HTTPException(404)
-    sid, st = found
-    view = primary.subject_view(conn, sid, st["grade"], subject_id)
+    sid, st, mod = found
+    if subject_id not in mod.SUBJECT_BY_ID:
+        raise HTTPException(404)
+    view = mod.subject_view(conn, sid, st["grade"], subject_id)
     return _page(request, conn, user, "subjects", "u2/jr_subject.html", view=view, grade=st["grade"])
 
 
 @router.get("/p/{subject_id}/{task_id}", response_class=HTMLResponse)
 def u2_primary_task(subject_id: str, task_id: str, request: Request, conn=Depends(get_db),
                     user=Depends(auth.current_user)):
-    sid, st, task = _primary_task(conn, user, subject_id, task_id)
-    misses = primary.trailing_misses(conn, sid, task["id"]) if user["role"] == "student" else 0
+    sid, st, task, mod = _primary_task(conn, user, subject_id, task_id)
+    misses = mod.trailing_misses(conn, sid, task["id"]) if user["role"] == "student" else 0
     res = None
     if misses == 1:
-        res = {"ok": False, "reveal": False, "retry": True, "answer": "", "hint": primary.hint_for(task),
-               "explain": "", "given": "", "next_id": None}
-    return _page(request, conn, user, "today", "u2/jr_task.html", task=primary.public(task), res=res,
-                 course=primary.SUBJECT_BY_ID[subject_id], grade=st["grade"])
+        res = {"ok": False, "reveal": False, "retry": True, "answer": "", "hint": mod.hint_for(task),
+               "explain": "", "given": "", "next_id": None, "offer": False, "theory_url": ""}
+    return _page(request, conn, user, "today", "u2/jr_task.html", task=mod.public(task), res=res,
+                 course=mod.SUBJECT_BY_ID[subject_id], grade=st["grade"])
 
 
 @router.post("/p/{subject_id}/{task_id}", response_class=HTMLResponse)
 def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: str = Form(""),
                       conn=Depends(get_db), user=Depends(auth.check_csrf)):
     only_student(user)
-    sid, st, task = _primary_task(conn, user, subject_id, task_id)
+    sid, st, task, mod = _primary_task(conn, user, subject_id, task_id)
     with conn:
-        ok, nxt, note = primary.answer(conn, sid, task, answer)
-        misses = primary.trailing_misses(conn, sid, task["id"])
+        result = mod.answer(conn, sid, task, answer)
+        ok, nxt, note = result[0], result[1], result[2]
+        offer = result[3] if len(result) > 3 else False
+        misses = mod.trailing_misses(conn, sid, task["id"])
     reveal = ok or misses >= 2
     # первая ошибка — «Почти!»: ответ не раскрываем и расписание повторения не озвучиваем
     note = note if reveal else None
-    return _page(request, conn, user, "today", "u2/jr_task.html", task=primary.public(task),
-                 course=primary.SUBJECT_BY_ID[subject_id], grade=st["grade"],
+    theory_url = ""
+    if offer and mod is junior:
+        tkey = junior.theory_key_of(task)
+        if tkey:
+            theory_url = "/u2/learn/%s/%s" % (junior.exam_id_of(task["grade"], task["subject"]), tkey)
+    return _page(request, conn, user, "today", "u2/jr_task.html", task=mod.public(task),
+                 course=mod.SUBJECT_BY_ID[subject_id], grade=st["grade"],
                  res={"ok": ok, "reveal": reveal, "retry": not ok and not reveal,
                       "answer": task["accept"][0] if reveal else "",
-                      "hint": primary.hint_for(task), "explain": task["explain"] if reveal else "",
-                      "note": note, "given": answer, "next_id": nxt["id"] if nxt and reveal else None})
+                      "hint": mod.hint_for(task), "explain": task["explain"] if reveal else "",
+                      "note": note, "given": answer, "next_id": nxt["id"] if nxt and reveal else None,
+                      "offer": bool(offer), "theory_url": theory_url})
 
 
 @router.get("/lab", response_class=HTMLResponse)

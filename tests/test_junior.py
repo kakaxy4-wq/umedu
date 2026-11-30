@@ -1,0 +1,209 @@
+"""Младший путь 5–8 класс: без ОГЭ, математика и русский, теория и мягкий лимит 15 минут."""
+import re
+
+from app import config
+from test_app import _fam_csrf, client, login  # noqa: F401
+from test_primary import _child
+
+
+def _umedu(monkeypatch):
+    monkeypatch.setattr(config, "UMEDU2", True)
+    monkeypatch.setattr(config, "CHEM_SITE", False)
+    monkeypatch.setattr(config, "SIGNUP", True)
+    monkeypatch.setattr(config, "OPEN_SIGNUP", True)
+
+
+def test_grades_follow_umedu_flag(monkeypatch):
+    from app import students
+    monkeypatch.setattr(config, "UMEDU2", False)
+    monkeypatch.setattr(config, "CHEM_SITE", False)
+    assert 5 not in students.signup_grades() and not students.is_auto_junior_grade(6)
+    _umedu(monkeypatch)
+    grades = students.signup_grades()
+    assert [grades[g] for g in (5, 6, 7, 8)] == ["5 класс", "6 класс", "7 класс", "8 класс"]
+    assert students.is_auto_junior_grade(5) and students.is_auto_junior_grade(7)
+    assert not students.is_auto_junior_grade(8)
+    assert students.is_junior_path({"grade": 6, "subjects": "junior"})
+    assert not students.is_junior_path({"grade": 8, "subjects": "python,russian"})
+    assert not students.is_junior_path({"grade": 6, "subjects": "python,russian"})
+    monkeypatch.setattr(config, "CHEM_SITE", True)
+    assert 5 not in students.signup_grades() and not students.is_auto_junior_grade(6)
+
+
+def test_tasks_and_punctuation():
+    from app import junior
+    assert junior.counts() == {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
+    topics = {}
+    for t in junior.TASKS:
+        assert junior.check(t, t["accept"][0]), t["id"]
+        assert not junior.check(t, "") and not junior.check(t, "___нет___"), t["id"]
+        topics.setdefault((t["grade"], t["subject"]), set()).add(t["topic"])
+        if t["choices"]:
+            wrong = [c for c in t["choices"] if not junior.check(t, c)]
+            assert wrong, t["id"]
+    for grade in (5, 6, 7, 8):
+        for subject in ("math", "russian"):
+            assert len(topics[(grade, subject)]) >= 4
+    punct = junior.BY_ID["jru5-13"]
+    assert junior.needs_punct(punct)
+    assert junior.check(punct, punct["accept"][0])
+    wrong = next(c for c in punct["choices"] if c != punct["accept"][0])
+    assert not junior.check(punct, wrong)
+
+
+def test_theory_files_parse_and_fit():
+    from app import theory
+    items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
+    assert len(items) == 32
+    for it in items:
+        assert it["status"] == "verified"
+        assert theory.valid_for_exam(it), it["slug"]
+        for part in ("rule", "example", "mistakes"):
+            assert len(str(it[part])) > 200, (it["slug"], part, len(str(it[part])))
+        assert 2 <= it["minutes"] <= 6
+
+
+def _join(client, grade, login_name, name="Лена"):
+    from app import students
+    students._signups.clear()
+    client.cookies.clear()
+    form = {"name": name, "grade": grade, "login": login_name, "password": "kot-luna-27",
+            "consent": "1", "age14": "1"}
+    r = client.post("/join", data=form, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    return form
+
+
+def test_junior_student_path(client, monkeypatch):  # noqa: F811
+    from app.db import connect
+    from app import students
+    _umedu(monkeypatch)
+    page = client.get("/join").text
+    assert "5 класс" in page and "6 класс" in page
+    _join(client, 6, "lena6", "Лена")
+    row = connect().execute("SELECT * FROM users WHERE username = 'lena6'").fetchone()
+    assert row["grade"] == 6 and row["subjects"] == "junior" and row["minor"] == 0
+    assert not connect().execute("SELECT 1 FROM check_state WHERE student_id = ? AND id = 'oge1'", (row["id"],)).fetchone()
+    assert not connect().execute("SELECT 1 FROM lesson_state WHERE student_id = ?", (row["id"],)).fetchone()
+    assert students.is_junior_path(dict(row)) and students.is_school_path(dict(row))
+
+    today = client.get("/u2/today").text
+    assert "ОГЭ" not in today and "ЕГЭ" not in today
+    assert "математика" in today.lower() or "Математика" in today
+    assert "15 минут" in today and "Ещё" in today
+    assert client.get("/oge").status_code == 404
+    assert client.get("/u2/models").status_code == 404
+    assert client.get("/u2/start").status_code == 404
+    assert client.get("/u2/lab").status_code == 404
+
+    csrf = re.search(r'name="csrf" content="([^"]+)"', today).group(1)
+    more = client.post("/u2/today/more", data={"csrf": csrf}, follow_redirects=False)
+    assert more.status_code == 303
+
+    me = client.get("/u2/me").text
+    assert "Класс" in me
+    csrf = re.search(r'name="csrf" content="([^"]+)"', me).group(1)
+    # сам 14 лет — может сменить класс
+    r = client.post("/u2/me/grade", data={"csrf": csrf, "grade": 7}, follow_redirects=False)
+    assert r.status_code == 303, r.text[:500]
+    assert connect().execute("SELECT grade, subjects FROM users WHERE id = ?", (row["id"],)).fetchone()[:] == (7, "junior")
+
+
+def test_existing_exam_student_not_auto_switched(client, monkeypatch):  # noqa: F811
+    from app.db import connect
+    from app import students
+    _umedu(monkeypatch)
+    _join(client, 8, "oleg8", "Олег")
+    row = connect().execute("SELECT * FROM users WHERE username = 'oleg8'").fetchone()
+    assert row["grade"] == 8 and row["subjects"] != "junior"
+    assert not students.is_junior_path(dict(row))
+    start = client.get("/u2/start").text
+    assert "ОГЭ" in start
+    assert "Я учусь в 5–8 классе" in start
+    assert "Перейти на младший путь" in start
+    today = client.get("/u2/today", follow_redirects=True)
+    # без выбранного экзамена /u2/today ведёт на start
+    assert today.status_code == 200
+    assert client.get("/u2/models").status_code == 200
+    csrf = re.search(r'name="csrf" content="([^"]+)"', start).group(1)
+    r = client.post("/u2/start/junior", data={"csrf": csrf, "grade": 8}, follow_redirects=False)
+    assert r.status_code == 303
+    row = connect().execute("SELECT * FROM users WHERE username = 'oleg8'").fetchone()
+    assert row["subjects"] == "junior" and students.is_junior_path(dict(row))
+    today = client.get("/u2/today").text
+    assert "ОГЭ" not in today
+    assert client.get("/u2/start").status_code == 404
+
+
+def test_parent_child_junior_and_grade_lock(client, monkeypatch):  # noqa: F811
+    from app.db import connect
+    from app import students
+    _umedu(monkeypatch)
+    form = _child(client, 6, "katya6", "Катя")
+    row = connect().execute("SELECT * FROM users WHERE username = 'katya6'").fetchone()
+    assert row["grade"] == 6 and row["subjects"] == "junior" and row["minor"] == 1
+    client.cookies.clear()
+    client.post("/login", data={"username": "katya6", "password": "kot-luna-27"}, follow_redirects=False)
+    today = client.get("/u2/today").text
+    assert "Ещё" in today
+    me = client.get("/u2/me").text
+    assert "Меняет родитель" in me
+    csrf = re.search(r'name="csrf" content="([^"]+)"', me).group(1)
+    assert client.post("/u2/me/grade", data={"csrf": csrf, "grade": 7}).status_code == 403
+
+    # родитель 4→5 переводит на junior; ответы не обязательны
+    _child(client, 4, "petya4j", "Петя")
+    row4 = connect().execute("SELECT * FROM users WHERE username = 'petya4j'").fetchone()
+    assert row4["subjects"] == "primary"
+    client.cookies.clear()
+    assert client.post("/family/login", data={"username": "mama4", "password": "dlinnyi-parol"},
+                       follow_redirects=False).status_code == 303
+    card = client.get("/family/child/%d" % row4["id"]).text
+    client.post("/family/child/%d/grade" % row4["id"], data={"grade": 5, "csrf": _fam_csrf(card)},
+                follow_redirects=False)
+    row4 = connect().execute("SELECT grade, subjects FROM users WHERE id = ?", (row4["id"],)).fetchone()
+    assert row4[0] == 5 and row4[1] == "junior"
+    assert students.is_junior_path({"grade": 5, "subjects": "junior"})
+
+
+def test_plan_minutes_theory_and_two_errors(client, monkeypatch):  # noqa: F811
+    from app.db import connect
+    from app import junior, theory
+    _umedu(monkeypatch)
+    _join(client, 5, "iva5", "Ива")
+    sid = connect().execute("SELECT id FROM users WHERE username = 'iva5'").fetchone()[0]
+    today = client.get("/u2/today")
+    html = today.text
+    assert today.status_code == 200
+    # в плане есть теория или задание
+    assert "/u2/learn/" in html or "/u2/p/" in html
+    learn = re.search(r'href="(/u2/learn/jr-[^"]+)"', html)
+    if learn:
+        page = client.get(learn.group(1))
+        assert page.status_code == 200
+        assert "Правило" in page.text and "Понятно — к заданию" in page.text
+        assert 'href="/u2/p/' in page.text
+
+    # задание: две ошибки подряд → offer теории
+    task = next(t for t in junior.TASKS if t["grade"] == 5 and t["subject"] == "math")
+    conn = connect()
+    with conn:
+        junior.answer(conn, sid, task, "___нет___")
+        ok, nxt, note, offer = junior.answer(conn, sid, task, "___нет___")
+    assert not ok and offer
+    eid = junior.exam_id_of(5, "math")
+    key = junior.theory_key_of(task)
+    assert theory.offer(conn, sid, eid, key)
+    # после прочтения offer сбрасывается
+    with conn:
+        theory.mark_seen(conn, sid, eid, key, config.today())
+    assert not theory.offer(conn, sid, eid, key)
+
+    # бюджет 15 минут на предмет в рекомендованном плане
+    with connect() as c:
+        plan = junior.today_plan(c, sid, 5)
+    for subj in junior.SUBJECTS:
+        used = plan["used"].get(subj["id"], 0)
+        rec = [it for it in plan["recommended"] if it["subject"] == subj["id"]]
+        rec_min = sum(it["minutes"] for it in rec)
+        assert rec_min <= junior.SUBJECT_DAY_MINUTES, (subj["id"], rec_min, used)

@@ -1,4 +1,4 @@
-"""Генераторы заданий для 3–4 классов: математика и русский язык (пока словарные слова).
+"""Генераторы заданий для 3–4 классов: математика и русский язык.
 
 Вариант кодируется в id: gen-<вид>-<параметры>. Один и тот же id всегда даёт
 одно и то же задание — попытка в primary_attempt пишется по этому же id, поэтому
@@ -6,9 +6,14 @@
 (до решения, без ответа) и полный разбор `explain` (после ответа, с ответом).
 
 Виды 4 класса и темы, к которым они относятся, — в curriculum.TOPICS: там реестр
-тем по четвертям, здесь — как собрать задание по id.
+тем по четвертям, здесь — как собрать задание по id. Словарные слова — в RU_WORDS,
+остальные банки русского языка (падежи, прилагательные, глаголы, местоимения,
+синтаксис) — в primary_ru_banks: формы там прописаны заранее, индексы входят в id.
 """
 import ast
+
+from .primary_ru_banks import (ADJECTIVES, CASES, GENDERS, NOUNS, NOUN_BY_NAME, PRONOUNS, SYNTAX, VERBS,
+                               adjective_forms)
 
 TOPICS = {
     "mul": "Таблица умножения",
@@ -28,6 +33,11 @@ TOPICS = {
     "peri": "Периметр и площадь",
     "area": "Периметр и площадь",
     "rud": "Словарные слова",
+    "nend": "Падежи",
+    "aend": "Падежные окончания прилагательных",
+    "conj": "Спряжение глаголов",
+    "pron": "Местоимения",
+    "syn": "Синтаксис",
 }
 
 # Словарные слова по ФГОС НОО: (слово, позиция опасной буквы, буква-ловушка).
@@ -51,7 +61,12 @@ RU_WORDS = {
         ("песок", 1, "и"), ("пирог", 1, "е"), ("платок", 2, "о"), ("победа", 1, "а"),
         ("погода", 1, "а"), ("салют", 1, "о"), ("свитер", 1, "е"), ("соловей", 1, "а"),
         ("столица", 2, "а"), ("топор", 1, "а"), ("тетрадь", 1, "и"), ("шоссе", 1, "а"),
-        ("экскурсия", 1, "и")],
+        ("экскурсия", 1, "и"),
+        # дополнение: ещё словарные 4 класса (аквариум, алфавит, богатство, железо, километр,
+        # мебель, пейзаж, север, товарищ, человек) — только новые id, старые не трогаем
+        ("аквариум", 3, "о"), ("алфавит", 3, "о"), ("богатство", 1, "а"), ("железо", 1, "и"),
+        ("километр", 1, "е"), ("мебель", 1, "и"), ("пейзаж", 1, "и"), ("север", 1, "и"),
+        ("товарищ", 1, "а"), ("человек", 1, "и")],
 }
 RU_BY_WORD = {w: (w, i, bad) for grade, words in RU_WORDS.items() for (w, i, bad) in words}
 RU_WORD_GRADE = {w: grade for grade, words in RU_WORDS.items() for (w, i, bad) in words}
@@ -62,7 +77,9 @@ KINDS_BY_SUBJECT = {
     (4, "math"): ("add4", "sub4", "add6", "sub6", "mul2", "mul22", "div2", "rem",
                   "units", "motion", "frac", "peri", "area"),
     (3, "russian"): ("rud",),
-    (4, "russian"): ("rud",),
+    # порядок видов задан задачей:rud, nend, aend, conj, pron, syn (в curriculum темы идут по четвертям,
+    # поэтому там местоимения раньше глаголов — порядок там и здесь не обязаны совпадать)
+    (4, "russian"): ("rud", "nend", "aend", "conj", "pron", "syn"),
 }
 
 
@@ -427,9 +444,186 @@ def _rud(*parts):
     return t
 
 
+# ------------------------------------------------------- русский язык 4 класса: банки в primary_ru_banks
+
+_NEND_HINT = {
+    2: "«Нет» требует родительного падежа: нет (кого? чего?).",
+    3: "Предлог «к» требует дательного падежа: к (кому? чему?).",
+    4: "«Вижу» требует винительного падежа: вижу (кого? что?). Подумай, слово отвечает на вопрос «кто?» "
+       "или «что?» — от этого зависит окончание.",
+    5: "Предлог «перед» требует творительного падежа: перед (кем? чем?).",
+    6: "«Думаю о» требует предложного падежа: думаю (о ком? о чём?).",
+}
+_AEND_HINT = ("Сначала определи падеж и род существительного — по слову-помощнику и его окончанию. "
+              "Прилагательное должно стоять в том же роде и падеже, что и существительное.")
+_GENDER_NAME = ("мужской", "женский", "средний")
+_CONJ_HINT = ("Сначала определи спряжение: глаголы на -ить — II спряжение, а некоторые глаголы на -ать и -еть — "
+              "исключения, они тоже II спряжения. Потом вспомни окончание нужного лица и числа.")
+# окончания спряжения по формам: [спряжение][(число − 1) × 3 + лицо − 1]
+_CONJ_END = {1: ("-у или -ю", "-ешь", "-ет", "-ем", "-ете", "-ут или -ют"),
+             2: ("-у или -ю", "-ишь", "-ит", "-им", "-ите", "-ат или -ят")}
+_SUBJECTS = (("я", "мы"), ("ты", "вы"), ("он", "они"))     # [лицо − 1][число]
+
+
+def _key(s):
+    """Сравнение форм как в primary.norm (ё → е, без регистра); сам primary сюда импортировать нельзя — круг."""
+    return s.lower().replace("ё", "е")
+
+
+def _two_others(forms, correct, start):
+    """Две разные настоящие формы того же слова, не совпадающие с верной, по кругу от start. Меньше двух — None."""
+    uniq = []
+    for f in forms:
+        if _key(f) != _key(correct) and all(_key(f) != _key(u) for u in uniq):
+            uniq.append(f)
+    return (uniq[start % len(uniq)], uniq[(start + 1) % len(uniq)]) if len(uniq) >= 2 else None
+
+
+def _buttons(correct, wrong, pos):
+    """Три кнопки: верная форма на позиции pos, остальные — неверные."""
+    out = list(wrong)
+    out.insert(pos % 3, correct)
+    return out
+
+
+def _case_frame(case, form=None, following=""):
+    """Рамка падежного задания: слово-помощник, вопрос и место для слова.
+    form — форма, которая стоит сразу после предлога (для него «о/об» зависит от её первой буквы),
+    following — существительное, которое стоит после прилагательного. Без form предлог в текст
+    не пишем (для существительного его мы не знаем, пока не выбрали форму), но вопрос — с предлогом.
+    Возвращает (вопрос с предлогом, текст до слова, текст после)."""
+    _, question, helper, prep = CASES[case]
+    ask_prep = prep                                   # в вопросе предлог всегда «о»: «о ком? о чём?»
+    if prep and form:
+        prep = "об" if form[0].lower() in "аоэиуы" else "о"
+    return ((ask_prep + " " if ask_prep else "") + question,
+            helper + " " + (prep + " " if prep and form else ""), (" " + following if following else ""))
+
+
+def _nend(*parts):
+    """Падежное окончание существительного: gen-nend-I-C (I — слово в банке, C — падеж 2..6). Выбор из 3 форм."""
+    if len(parts) != 2:
+        return None
+    i, case = _int(parts[0]), _int(parts[1])
+    if not 0 <= i < len(NOUNS) or not 2 <= case <= 6:
+        return None
+    word, gender, decl, animate, stem, forms = NOUNS[i]
+    correct = forms[case - 1]
+    # неверные кнопки — настоящие формы этого же слова в других падежах, по кругу от следующего падежа
+    wrong = _two_others([forms[c % 6] for c in range(case, case + 6)], correct, i)
+    if not wrong:
+        return None
+    question, lead, _ = _case_frame(case)
+    _, full_lead, _ = _case_frame(case, form=correct)
+    ending = correct[len(stem):] if correct.startswith(stem) else ""
+    end_text = "окончание -%s" % ending if ending not in ("", "ь") else "окончание нулевое"
+    if case == 4 and _key(correct) == _key(forms[1]):
+        end_text += " (у одушевлённых существительных винительный похож на родительный)"
+    elif case == 4 and _key(correct) == _key(forms[0]):
+        end_text += " (винительный совпадает с именительным)"
+    t = _row("nend", 4, "Выбери верную форму слова «%s»: %s… (%s)?" % (word, lead, question), correct,
+             "%s Это слово %d-го склонения — вспомни его окончание в этом падеже." % (_NEND_HINT[case], decl),
+             "Верно: %s%s. Это %s падеж (%s %s). Слово «%s» — %d-го склонения, %s." % (
+                 full_lead, correct, CASES[case][0], CASES[case][2], question, word, decl, end_text),
+             subject="russian")
+    t["choices"] = _buttons(correct, wrong, i + case)
+    t["id"] = "gen-nend-%d-%d" % (i, case)
+    return t
+
+
+def _aend(*parts):
+    """Падежное окончание прилагательного: gen-aend-I-G-C (I — прилагательное, G 0/1/2 — м/ж/с, C — падеж 2..6).
+    Род и падеж задаёт подходящее по смыслу неодушевлённое существительное того же рода из банка: «к … полю».
+    Выбор из 3."""
+    if len(parts) != 3:
+        return None
+    i, g, case = _int(parts[0]), _int(parts[1]), _int(parts[2])
+    if not 0 <= i < len(ADJECTIVES) or not 0 <= g <= 2 or not 2 <= case <= 6:
+        return None
+    word, stem, _, noun_names = ADJECTIVES[i]
+    forms = adjective_forms(i)
+    correct = forms[g][case - 1]
+    noun_form = NOUN_BY_NAME[noun_names[GENDERS[g]][(i * 5 + case) % len(noun_names[GENDERS[g]])]][5][case - 1]
+    # неверные: другая падежная форма того же рода + тот же падеж в другом роде (если форма отличается)
+    same = _two_others([forms[g][c % 6] for c in range(case, case + 6)], correct, i + case)
+    if not same:
+        return None
+    cross = [forms[gg][case - 1] for gg in range(3) if gg != g
+             and _key(forms[gg][case - 1]) != _key(correct) and _key(forms[gg][case - 1]) != _key(same[0])]
+    wrong = [same[0], cross[(i + case) % len(cross)] if cross else same[1]]
+    if len({_key(w) for w in wrong}) != 2:
+        return None
+    question, lead, after = _case_frame(case, form=correct, following=noun_form)
+    change = ("его форма совпадает с начальной — %s" % correct if correct == word else "%s → %s" % (word, correct))
+    t = _row("aend", 4, "Выбери верную форму слова «%s»: %s…%s (%s)?" % (word, lead, after, question), correct,
+             _AEND_HINT,
+             "Верно: %s%s%s. «%s» — %s падеж (%s %s), %s род. Прилагательное стоит в том же роде и падеже, "
+             "что и существительное: %s, окончание -%s." % (lead, correct, after, noun_form, CASES[case][0],
+                                                         CASES[case][2], question, _GENDER_NAME[g], change,
+                                                         correct[len(stem):]),
+             subject="russian")
+    t["choices"] = _buttons(correct, wrong, i * 2 + case + g)
+    t["id"] = "gen-aend-%d-%d-%d" % (i, g, case)
+    return t
+
+
+def _conj(*parts):
+    """Спряжение глагола: gen-conj-I-P-N (I — глагол в банке, P — лицо 1..3, N — 0 ед. ч. / 1 мн. ч.). Выбор из 3:
+    верная форма, та же основа с окончанием другого спряжения и настоящая форма другого лица в том же числе."""
+    if len(parts) != 3:
+        return None
+    i, person, number = _int(parts[0]), _int(parts[1]), _int(parts[2])
+    if not 0 <= i < len(VERBS) or not 1 <= person <= 3 or not 0 <= number <= 1:
+        return None
+    infinitive, conj, why, forms, classic = VERBS[i]
+    k = number * 3 + person - 1
+    correct = forms[k]
+    who = _SUBJECTS[person - 1][number]
+    same_number = [forms[number * 3 + q] for q in range(3) if q != person - 1]
+    if classic[k] and _key(classic[k]) != _key(correct):
+        wrong = [classic[k], same_number[i % 2]]
+    else:
+        wrong = same_number[i % 2:] + same_number[:i % 2]
+    if len({_key(w) for w in wrong} | {_key(correct)}) != 3:
+        return None
+    t = _row("conj", 4, "Выбери верную форму глагола «%s»: %s …?" % (infinitive, who), correct, _CONJ_HINT,
+             "Верно: %s %s. «%s» — %s. В форме «%s» окончание %s." % (who, correct, infinitive, why, correct, _CONJ_END[conj][k]),
+             subject="russian")
+    t["choices"] = _buttons(correct, wrong, i + person + number)
+    t["id"] = "gen-conj-%d-%d-%d" % (i, person, number)
+    return t
+
+
+def _card(kind, bank, parts):
+    """Задание из готовой карточки банка: gen-<вид>-I (I — карточка)."""
+    if len(parts) != 1:
+        return None
+    i = _int(parts[0])
+    if not 0 <= i < len(bank):
+        return None
+    prompt, choices, answer, hint, explain = bank[i]
+    if answer not in choices:
+        return None
+    t = _row(kind, 4, prompt, answer, hint, explain, subject="russian")
+    t["choices"] = list(choices)
+    t["id"] = "gen-%s-%d" % (kind, i)
+    return t
+
+
+def _pron(*parts):
+    """Местоимения: gen-pron-I — личные, притяжательные, изменение по падежам."""
+    return _card("pron", PRONOUNS, parts)
+
+
+def _syn(*parts):
+    """Синтаксис: gen-syn-I — подлежащее, сказуемое, вид по цели высказывания."""
+    return _card("syn", SYNTAX, parts)
+
+
 GEN = {"mul": _mul, "div": _div, "ord": _ord, "add4": _add4, "sub4": _sub4, "add6": _add6, "sub6": _sub6,
        "mul2": _mul2, "mul22": _mul22, "div2": _div2, "rem": _rem, "units": _units, "motion": _motion,
-       "frac": _frac, "peri": _peri, "area": _area, "rud": _rud}
+       "frac": _frac, "peri": _peri, "area": _area, "rud": _rud,
+       "nend": _nend, "aend": _aend, "conj": _conj, "pron": _pron, "syn": _syn}
 
 
 def task_by_id(task_id):
@@ -456,18 +650,24 @@ def count_solved(done, grade, subject):
     return sum(1 for d in done if d.startswith(prefixes))
 
 
-def task_by_id(task_id):
-    """Собирает задание из id. Неизвестный или некорректный id — None (маршрут даст 404)."""
-    if not task_id or not task_id.startswith("gen-"):
-        return None
-    parts = task_id.split("-")
-    if len(parts) < 3 or parts[1] not in GEN:
-        return None
-    try:
-        task = GEN[parts[1]](*parts[2:])
-    except (ValueError, TypeError):
-        return None
-    return task if task and task["id"] == task_id else None
+def _r_nend(r, grade):
+    return _nend(str(r.randrange(len(NOUNS))), str(r.randint(2, 6)))
+
+
+def _r_aend(r, grade):
+    return _aend(str(r.randrange(len(ADJECTIVES))), str(r.randrange(3)), str(r.randint(2, 6)))
+
+
+def _r_conj(r, grade):
+    return _conj(str(r.randrange(len(VERBS))), str(r.randint(1, 3)), str(r.randint(0, 1)))
+
+
+def _r_pron(r, grade):
+    return _pron(str(r.randrange(len(PRONOUNS))))
+
+
+def _r_syn(r, grade):
+    return _syn(str(r.randrange(len(SYNTAX))))
 
 
 def _r_rud(r, grade):
@@ -531,6 +731,11 @@ def _r_rect(r, grade):
 # Как выбрать случайные параметры вида: вид → (random, класс) → задание или None.
 _RANDOM = {
     "rud": _r_rud,
+    "nend": _r_nend,
+    "aend": _r_aend,
+    "conj": _r_conj,
+    "pron": _r_pron,
+    "syn": _r_syn,
     "mul": lambda r, g: _mul(str(r.randint(2, 9)), str(r.randint(2, 9))),
     "div": _r_div,
     "ord": _r_ord,

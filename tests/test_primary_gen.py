@@ -10,6 +10,8 @@ from app.primary import check, get_task, next_open, public
 
 # новые математические виды 4 класса (порядок как в KINDS_BY_SUBJECT)
 NEW_MATH = ("add6", "sub6", "mul22", "div2", "motion", "units", "frac", "peri", "area")
+# новые русские виды 4 класса — пересчёт по банкам отдельно, в test_primary_ru_gen.py
+NEW_RU = ("nend", "aend", "conj", "pron", "syn")
 
 
 def _new_math_variants():
@@ -111,8 +113,8 @@ def test_arithmetic_independent():
     for t in _all_variants():
         parts = t["id"].split("-")
         kind, nums = parts[1], [_int(p) for p in parts[2:] if p.isdigit()]
-        if kind == "rud":
-            continue  # словарные слова проверяются отдельным тестом
+        if kind == "rud" or kind in NEW_RU:
+            continue  # словарные слова и новые русские виды проверяются отдельными тестами
         if kind in NEW_MATH:
             assert t["accept"][0] == str(_recompute(kind, parts[2:])), t["id"]
             continue

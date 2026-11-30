@@ -80,7 +80,10 @@ def test_eighth_grader_path(client, monkeypatch):  # noqa: F811
     lab = client.get("/u2/lab").text
     assert "Электрическая цепь" in lab or "закон Ома" in lab
     ohm = client.get("/u2/lab/ohm").text
-    assert "закон Ома" in ohm and "<script src=" in ohm and "cdn" not in ohm.lower()
+    assert "закон Ома" in ohm and "<script src=" in ohm
+    # «cdn» может случайно встретиться в CSRF; проверяем, что скрипты и стили не с внешнего CDN
+    assert not re.search(r"""(?:src|href)=["']https?://[^"']*cdn""", ohm, re.I)
+
     me = client.get("/u2/me").text
     assert _badge(me, "Первый номер") == "on" and _badge(me, "Первый опыт") == "on"
     assert _badge(me, "Первый пробник") == "off"

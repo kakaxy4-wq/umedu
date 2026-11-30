@@ -1,9 +1,13 @@
 """Банки карточек литературного чтения 4 класса (primary_gen): раздел учебника = вид генератора = тема программы.
 
 Учебник: «Литературное чтение. 4 класс», Л. Ф. Климанова, В. Г. Горецкий и др. («Школа России»).
-Название раздела — в SECTION_TITLES, карточки раздела — в банке вида, банк — в BANKS. Новый раздел
-добавляется записью в BANKS: генератор (primary_gen) сам даёт ему TOPICS, GEN, _RANDOM и место
-в KINDS_BY_SUBJECT[(4, "reading")]; в curriculum.TOPICS тему добавляют отдельным шагом.
+Название раздела — в SECTION_TITLES, карточки раздела — в банке вида, банк — в BANKS. Разделы лежат в
+primary_lit_q2.py (lpoet1, ltales), primary_lit_q3.py (ltime, lchild, lnature), primary_lit_q3b.py
+(lpoet2, lpoet3, lhome), primary_lit_q4.py (lfant, lworld, lfable); lchron и lclas — в этом файле.
+BANKS собирается строго в порядке SECTION_TITLES (порядок учебника). Новый раздел добавляется записью
+в BANKS: генератор (primary_gen) сам даёт ему TOPICS, GEN, _RANDOM и место в KINDS_BY_SUBJECT[(4,
+"reading")]; в curriculum.TOPICS тему добавляют отдельным шагом. Импорты без циклов: модули разделов
+не импортируют primary_lit_banks.
 
 Карточка — кортеж из 6 полей: (type, prompt, choices, answer, hint, explain)
   - type — вид вопроса, TYPES: text — понимание короткого отрывка, author — автор ↔ произведение,
@@ -337,11 +341,18 @@ LCLAS = (
      "в Америку — но их нашли и вернули домой."),
 )
 
-# вид → банк карточек. Порядок — как в учебнике: он же становится порядком видов предмета.
-BANKS = {
-    "lchron": LCHRON,
-    "lclas": LCLAS,
-}
+from .primary_lit_q2 import BANKS_PART as _Q2
+from .primary_lit_q3 import BANKS_PART as _Q3
+from .primary_lit_q3b import BANKS_PART as _Q3B
+from .primary_lit_q4 import BANKS_PART as _Q4
+
+# вид → банк карточек. Порядок — строго как в учебнике (SECTION_TITLES): он же становится порядком видов предмета.
+_BANKS_BY_KIND = {"lchron": LCHRON, "lclas": LCLAS}
+_BANKS_BY_KIND.update(_Q2)
+_BANKS_BY_KIND.update(_Q3)
+_BANKS_BY_KIND.update(_Q3B)
+_BANKS_BY_KIND.update(_Q4)
+BANKS = {kind: _BANKS_BY_KIND[kind] for kind in SECTION_TITLES}
 
 
 def _key(s):
@@ -353,6 +364,8 @@ def _validate():
     """Банки целостны: индексы в id на них ссылаются, поэтому ошибки ловим при импорте, а не в задании."""
     if len(SECTION_TITLES) != 13:
         raise RuntimeError("в учебнике 13 разделов, в SECTION_TITLES — %d" % len(SECTION_TITLES))
+    if tuple(BANKS) != tuple(SECTION_TITLES):
+        raise RuntimeError("BANKS должны содержать все 13 видов строго в порядке SECTION_TITLES")
     for kind, bank in BANKS.items():
         if not kind.isascii() or not kind.isalnum():
             raise RuntimeError("вид — латиница без дефисов: %s" % kind)

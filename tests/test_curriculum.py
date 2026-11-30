@@ -58,9 +58,16 @@ def test_topics_match_program_and_cover_all_quarters():
     reading = curriculum.topics_for("school_russia", 4, "reading")
     assert [t["id"] for t in math] == ["m4numbers", "m4muldiv", "m4units", "m4motion", "m4frac", "m4measure"]
     assert [t["id"] for t in russian] == ["m4spell", "m4ncase", "m4adj", "m4pron", "m4verb", "m4syn"]
-    for subject in ("math", "russian"):
+    for subject in ("math", "russian", "reading"):
         assert {t["quarter"] for t in curriculum.topics_for("school_russia", 4, subject)} == {1, 2, 3, 4}
-    assert [t["id"] for t in reading] == [tid for tid, _q, _kind in _READING]      # разделы чтения — только с банком
+    assert len(reading) == 13
+    assert [t["quarter"] for t in reading].count(1) == 2
+    assert [t["quarter"] for t in reading].count(2) == 2
+    assert [t["quarter"] for t in reading].count(3) == 4
+    assert [t["quarter"] for t in reading].count(4) == 5
+    assert [t["id"] for t in reading] == ["r4chron", "r4clas", "r4poet1", "r4tales",
+                                          "r4time", "r4child", "r4poet2", "r4nature",
+                                          "r4poet3", "r4home", "r4fant", "r4world", "r4fable"]
     assert [t["id"] for t in curriculum.topics_for("school_russia", 4)] == (
         [t["id"] for t in math] + [t["id"] for t in russian] + [t["id"] for t in reading])
     assert curriculum.topics_for("school_russia", 3) == []
@@ -95,6 +102,7 @@ def test_default_topic_is_first_topic_of_current_quarter():
     today = date(2026, 11, 30)
     assert curriculum.default_topic("school_russia", 4, "math", today)["id"] == "m4muldiv"
     assert curriculum.default_topic("school_russia", 4, "russian", today)["id"] == "m4ncase"
+    assert curriculum.default_topic("school_russia", 4, "reading", today)["id"] == "r4poet1"
     assert curriculum.default_topic("school_russia", 4, "math") == curriculum.default_topic(
         "school_russia", 4, "math", date.today())
     assert curriculum.default_topic("school_russia", 4, "math", date(2026, 9, 1))["id"] == "m4numbers"

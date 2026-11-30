@@ -33,18 +33,18 @@ def _reading(conn, sid):
 def test_reading_topics_are_in_curriculum_by_quarters():
     assert "reading" in curriculum.SUBJECTS
     assert curriculum.PROGRAMS["school_russia"]["authors"]["reading"] == "Л. Ф. Климанова, В. Г. Горецкий"
-    # темы — разделы учебника в его порядке; раздел без банка в реестр не попадает (появится с банком сам)
+    # темы — разделы учебника в его порядке; все 13 разделов уже с банками
     assert curriculum.READING_SECTIONS == TEXTBOOK
-    assert set(BANKS) <= {kind for _tid, _q, kind in TEXTBOOK}
+    assert set(BANKS) == {kind for _tid, _q, kind in TEXTBOOK}
     topics = curriculum.topics_for("school_russia", 4, "reading")
-    assert topics, "банки литературного чтения уже есть — темы должны быть в реестре"
     assert [(t["id"], t["quarter"], t["kinds"]) for t in topics] == [
-        (tid, quarter, (kind,)) for tid, quarter, kind in TEXTBOOK if kind in BANKS]
+        (tid, quarter, (kind,)) for tid, quarter, kind in TEXTBOOK]
     for t in topics:
         assert (t["subject"], t["grade"], t["program"]) == ("reading", 4, "school_russia")
         assert t["title"] == SECTION_TITLES[t["kinds"][0]] and t["id"].isascii() and t["id"].isalnum()
     quarters = [t["quarter"] for t in topics]
-    assert quarters == sorted(quarters) and set(quarters) <= {1, 2, 3, 4}
+    assert len(topics) == 13
+    assert quarters.count(1) == 2 and quarters.count(2) == 2 and quarters.count(3) == 4 and quarters.count(4) == 5
     assert curriculum.topics_for("school_russia", 3, "reading") == []
     # каждый вид темы собирается генератором — с названием раздела
     from app import primary
@@ -54,17 +54,13 @@ def test_reading_topics_are_in_curriculum_by_quarters():
 
 def test_reading_default_topic_is_current_quarter_or_first_available():
     topics = curriculum.topics_for("school_russia", 4, "reading")
-    default = curriculum.default_topic("school_russia", 4, "reading", TODAY)
-    second = [t for t in topics if t["quarter"] == 2]
-    if second:                                                        # банки 2-й четверти уже есть
-        assert default["id"] == second[0]["id"]
-    else:                                                             # иначе — ближайшая тема из доступных
-        assert default in topics and default["quarter"] < 2
-    first_quarter = [t for t in topics if t["quarter"] == 1]
-    if first_quarter:
-        assert curriculum.default_topic("school_russia", 4, "reading", date(2026, 9, 1)) == first_quarter[0]
+    assert curriculum.default_topic("school_russia", 4, "reading", TODAY)["id"] == "r4poet1"
+    assert curriculum.default_topic("school_russia", 4, "reading", date(2026, 9, 1))["id"] == "r4chron"
+    assert curriculum.default_topic("school_russia", 4, "reading", date(2027, 2, 10))["id"] == "r4time"
+    assert curriculum.default_topic("school_russia", 4, "reading", date(2027, 5, 15))["id"] == "r4poet3"
     assert curriculum.default_topic("school_russia", 3, "reading", TODAY) is None
     assert curriculum.default_topic("school_russia", 4, "world", TODAY) is None
+    assert curriculum.default_topic("school_russia", 4, "reading", TODAY) == topics[2]
 
 
 def test_reading_focus_rejects_foreign_topics(client, monkeypatch):  # noqa: F811

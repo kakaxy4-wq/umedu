@@ -36,7 +36,7 @@ def _tasks_of(kind):
 
 def test_section_titles_cover_all_sections():
     assert len(SECTION_TITLES) == 13                                   # 13 разделов учебника
-    assert set(KINDS) <= set(SECTION_TITLES) and KINDS                  # банки есть пока не у всех разделов
+    assert tuple(BANKS) == tuple(SECTION_TITLES) == KINDS              # все разделы собраны в порядке учебника
     assert all(title and title == title.strip() for title in SECTION_TITLES.values())
     assert all(kind.isascii() and kind.isalnum() for kind in SECTION_TITLES)   # вид — латиница без дефисов
     assert set(TYPES) == {"text", "author", "genre", "hero", "word", "moral", "order"}
@@ -45,12 +45,17 @@ def test_section_titles_cover_all_sections():
 
 def test_banks_are_big_enough():
     # банки идут в порядке разделов учебника; минимум по спецификации — 16 карточек на вид, всего ≥ 220
-    assert KINDS == tuple(k for k in SECTION_TITLES if k in BANKS)
+    assert KINDS == tuple(SECTION_TITLES)
     assert all(len(BANKS[kind]) >= 16 for kind in KINDS)
-    if len(KINDS) == len(SECTION_TITLES):
-        assert sum(len(BANKS[kind]) for kind in KINDS) >= 220
+    assert sum(len(BANKS[kind]) for kind in KINDS) >= 220
     for kind in ("lchron", "lclas"):                                    # банки первого шага: 18–22 карточки
         assert 18 <= len(BANKS[kind]) <= 22, kind
+
+
+def test_prompts_are_unique_within_kind():
+    for kind in KINDS:
+        prompts = [_key(card[1]) for card in BANKS[kind]]
+        assert len(prompts) == len(set(prompts)), "повторяющиеся prompt в виде: " + kind
 
 
 def test_every_card_builds_the_same_task_by_id():

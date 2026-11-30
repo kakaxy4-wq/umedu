@@ -773,3 +773,18 @@ def make_random(grade, subject="math", exclude=(), tries=12, kinds=None):
         if task and task["id"] not in exclude:
             return task
     return None
+
+
+def _check_curriculum_kinds():
+    """Каждый вид из реестра тем должен собираться и уметь выпадать случайно."""
+    from . import curriculum
+    missing = []
+    for topic in curriculum.TOPICS:
+        for kind in topic["kinds"]:
+            if kind not in GEN or kind not in _RANDOM:
+                missing.append("%s:%s" % (topic["id"], kind))
+    if missing:
+        raise RuntimeError("вид темы нет в генераторе: " + ", ".join(missing))
+
+
+_check_curriculum_kinds()

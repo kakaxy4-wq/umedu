@@ -930,10 +930,17 @@ button.ru-bword:hover { background: var(--bg2); }
 .jr-chip { min-height: 48px; padding: 10px 16px; border-radius: 14px; border: 2px solid var(--line);
   background: var(--card); color: var(--text); font: 600 16px var(--font); cursor: pointer; }
 .jr-chip:hover, .jr-chip:focus-visible { border-color: var(--accent); }
-.jr-chip.on { background: #3a2bff; border-color: #3a2bff; color: #fff; }
+.jr-chip.on { background: #C6FF1A; border-color: #14112A; color: #14112A; }
 .jr-quarter { margin: 12px 0; }
 .jr-details { margin-top: 10px; }
 .jr-details summary { padding: 6px 0; color: var(--accent); cursor: pointer; }
+.jr-chosen { margin: 8px 0 12px; font-weight: 700; }
+/* кабинет родителя: светлая страница umedu-auth, чипы и текст читаются и в тёмной ОС */
+body.umedu-auth .jr-school { color: #14112A; }
+body.umedu-auth .jr-school .muted,
+body.umedu-auth .jr-school .jr-lead { color: #5c5878; }
+body.umedu-auth .jr-school a { color: #3a2bff; }
+body.umedu-auth .jr-school .jr-details summary { color: #3a2bff; }
 .join-card { text-align: left; }
 .join-card h1, .join-card .login-hero { text-align: center; }
 .parent-invite { text-decoration: none; color: inherit; }

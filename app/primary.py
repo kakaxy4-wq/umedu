@@ -90,17 +90,23 @@ def get_pref(conn, sid, key, default=None):
     return row[0] if row else default
 
 
-def set_pref(conn, sid, key, value):
+def set_pref(conn, sid, key, value, grade=None, program=None):
     """Пишет предпочтение, только если значение — id из реестра (allowlist). Чужое — False, в базу не попадает.
+    Для темы передавайте grade и program — иначе тема другого класса/программы может попасть в базу.
     Вызывать внутри `with conn`."""
     if key not in PREF_KEYS:
         return False
     value = str(value or "")
     if key == "program":
-        ok = value in curriculum.PROGRAMS
+        prog = curriculum.PROGRAMS.get(value)
+        ok = bool(prog) and (grade is None or grade in prog["grades"])
     elif key.startswith("topic_"):
         topic = curriculum.topic_by_id(value)
         ok = bool(topic) and topic["subject"] == key[len("topic_"):]
+        if ok and grade is not None:
+            ok = topic["grade"] == grade
+        if ok and program is not None:
+            ok = topic["program"] == program
     else:
         ok = False
     if not ok:
@@ -140,7 +146,7 @@ def set_focus(conn, sid, grade, subject, topic_id, today=None):
         return False
     if get_pref(conn, sid, "topic_" + subject) == topic["id"]:
         return True                                   # тема та же — план дня не трогаем
-    set_pref(conn, sid, "topic_" + subject, topic["id"])
+    set_pref(conn, sid, "topic_" + subject, topic["id"], grade=grade, program=topic["program"])
     today = today or config.today()
     solved = _solved_on(conn, sid, today)
     day = today.isoformat()
@@ -148,6 +154,31 @@ def set_focus(conn, sid, grade, subject, topic_id, today=None):
         task = get_task(r["task_id"])
         if task and task["subject"] == subject and r["task_id"] not in solved:
             conn.execute("DELETE FROM primary_day WHERE student_id = ? AND day = ? AND slot = ?", (sid, day, r["slot"]))
+    return True
+
+
+def switch_program(conn, sid, grade, program_id, today=None):
+    """Сменить программу класса: только если она есть для этого класса. Темы и нерешённые
+    слоты сегодняшнего плана сбрасываются, чтобы не тащить выбор из другой программы.
+    UI переключателя пока нет (одна программа «Школа России») — функция нужна, когда
+    появится Петерсон. Вызывать внутри `with conn`."""
+    prog = curriculum.PROGRAMS.get(program_id)
+    if not prog or grade not in prog["grades"]:
+        return False
+    if get_program(conn, sid, grade) == program_id and get_pref(conn, sid, "program") == program_id:
+        return True
+    if not set_pref(conn, sid, "program", program_id, grade=grade):
+        return False
+    conn.execute("DELETE FROM primary_pref WHERE student_id = ? AND key IN ('topic_math', 'topic_russian')",
+                 (sid,))
+    today = today or config.today()
+    solved = _solved_on(conn, sid, today)
+    day = today.isoformat()
+    for r in list(conn.execute("SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ?",
+                               (sid, day))):
+        if r["task_id"] not in solved:
+            conn.execute("DELETE FROM primary_day WHERE student_id = ? AND day = ? AND slot = ?",
+                         (sid, day, r["slot"]))
     return True
 
 
@@ -460,7 +491,14 @@ def subject_view(conn, sid, grade, subject_id, today=None):
     pool = tasks_for(grade, subject_id)
     focus = get_focus_topic(conn, sid, grade, subject_id, today)
     program = curriculum.PROGRAMS.get(get_program(conn, sid, grade)) if focus else None
-    return {"subject": subj, "groups": groups(grade, subject_id, solved),
+    grouped = groups(grade, subject_id, solved)
+    titles = _topic_titles(focus) if focus else set()
+    for g in grouped:
+        g["current"] = g["topic"] in titles
+    has_current = any(g["current"] for g in grouped)
+    if has_current:
+        grouped.sort(key=lambda g: (not g["current"],))
+    return {"subject": subj, "groups": grouped, "has_current": has_current,
             "done": sum(1 for t in pool if t["id"] in solved), "total": len(pool),
             "program": dict(program) if program else None, "focus": focus["id"] if focus else None,
             "focus_topic": focus,

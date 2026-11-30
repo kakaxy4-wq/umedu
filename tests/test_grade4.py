@@ -1,5 +1,6 @@
 """4 класс: выбор темы программы учеником и родителем, «Ещё», практика и безопасность входа."""
 import random
+from datetime import date
 import re
 from pathlib import Path
 
@@ -13,6 +14,8 @@ def _umedu(monkeypatch):
     monkeypatch.setattr(config, "CHEM_SITE", False)
     monkeypatch.setattr(config, "SIGNUP", True)
     monkeypatch.setattr(config, "OPEN_SIGNUP", True)
+    # тесты 4 класса завязаны на конец 2-й четверти, иначе с 1 января дефолтная тема сменится
+    monkeypatch.setattr(config, "today", lambda: date(2026, 11, 30))
 
 
 def _student(client, name, grade=4):
@@ -45,6 +48,7 @@ def test_grade4_focus_plan_practice_more_and_hint(client, monkeypatch):  # noqa:
     assert "Умножение и деление" in today and "Падежи существительных" in today
     assert "Другие четверти" in today and "Школа России" in today
     assert "Три задания на сегодня" in today and "Хочешь больше — жми Ещё" in today
+    assert "Выбрано: Умножение и деление" in today
 
     csrf = _csrf(today)
     assert client.post("/u2/today/focus", data={"csrf": csrf, "subject": "math",
@@ -103,6 +107,7 @@ def test_grade4_parent_switches_topic_to_fractions(client, monkeypatch):  # noqa
     sid = connect().execute("SELECT id FROM users WHERE username = 'yaromir4p'").fetchone()[0]
     card = client.get("/family/child/%d" % sid).text
     assert "Что сейчас проходим в школе?" in card and "Доли" in card
+    assert "Выбрано:" in card
 
     r = client.post("/family/child/%d/topic" % sid,
                     data={"csrf": _fam_csrf(card), "subject": "math", "topic": "m4frac"},
@@ -191,3 +196,27 @@ def test_chips_styles_are_large_and_contrasty():
     assert "@media (max-width: 420px)" in css
     parent_css = (root / "app/static/css/app.css").read_text(encoding="utf-8")
     assert ".jr-chip.on {" in parent_css
+    assert "#C6FF1A" in parent_css and "#14112A" in parent_css
+    assert "background: var(--card)" in css  # пустые точки прогресса не светятся в тёмной теме
+
+
+def test_grade4_set_pref_and_switch_program(client, monkeypatch):  # noqa: F811
+    from app import primary
+    from app.db import connect
+    _umedu(monkeypatch)
+    sid = _student(client, "yaromir4sw")
+    with connect() as conn:
+        assert primary.set_pref(conn, sid, "topic_math", "m4muldiv", grade=3) is False
+        assert primary.get_pref(conn, sid, "topic_math") is None
+        assert primary.set_pref(conn, sid, "topic_math", "m4muldiv", grade=4, program="nope") is False
+        assert primary.set_pref(conn, sid, "topic_math", "m4muldiv", grade=4, program="school_russia") is True
+        assert primary.switch_program(conn, sid, 4, "no-such") is False
+        assert primary.get_pref(conn, sid, "topic_math") == "m4muldiv"
+        # первая запись программы сбрасывает темы из прошлого выбора
+        assert primary.switch_program(conn, sid, 4, "school_russia") is True
+        assert primary.get_pref(conn, sid, "program") == "school_russia"
+        assert primary.get_pref(conn, sid, "topic_math") is None
+        primary.set_pref(conn, sid, "topic_math", "m4frac", grade=4, program="school_russia")
+        assert primary.switch_program(conn, sid, 4, "school_russia") is True
+        assert primary.get_pref(conn, sid, "topic_math") == "m4frac"
+        assert primary.switch_program(conn, sid, 3, "school_russia") is False

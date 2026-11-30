@@ -44,6 +44,7 @@
         aria-pressed="{{ 'true' if s.focus and s.focus.id == t.id else 'false' }}">{{ t.title }}</button>
       {% endfor %}
     </div>
+    {% if s.focus %}<p class="jr-chosen">Выбрано: {{ s.focus.title }}</p>{% endif %}
     {% if s.later %}
     <details class="jr-details"><summary>Другие четверти</summary>
       {% for q in s.later %}

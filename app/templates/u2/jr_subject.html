@@ -7,6 +7,16 @@
 {% if view.program %}
 <section class="u2-card jr-school">
   <h2>{{ view.program.title }}{% if view.program.authors[view.subject.id] %} · {{ view.program.authors[view.subject.id] }}{% endif %}</h2>
+  {% if view.focus_topic %}
+  <p class="jr-chosen">Выбрано: {{ view.focus_topic.title }}</p>
+  <form method="post" action="/u2/today/focus" class="jr-more">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}">
+    <input type="hidden" name="subject" value="{{ view.subject.id }}">
+    <input type="hidden" name="topic" value="{{ view.focus_topic.id }}">
+    <input type="hidden" name="practice" value="1">
+    <button class="u2-btn">Тренировать эту тему</button>
+  </form>
+  {% endif %}
   {% for q in view.quarters %}
   <form method="post" action="/u2/today/focus" class="jr-focus">
     <input type="hidden" name="csrf" value="{{ user.csrf }}">
@@ -22,23 +32,25 @@
     </div>
   </form>
   {% endfor %}
-  {% if view.focus_topic %}
-  <form method="post" action="/u2/today/focus" class="jr-more">
-    <input type="hidden" name="csrf" value="{{ user.csrf }}">
-    <input type="hidden" name="subject" value="{{ view.subject.id }}">
-    <input type="hidden" name="topic" value="{{ view.focus_topic.id }}">
-    <input type="hidden" name="practice" value="1">
-    <button class="u2-btn">Тренировать эту тему</button>
-  </form>
-  {% endif %}
 </section>
 {% endif %}
 {% for g in view.groups %}
-<h2 class="u2-h2">{{ g.topic }}</h2>
+{% if g.current or not view.has_current %}
+<h2 class="u2-h2">{{ g.topic }}{% if g.current %} <span class="u2-chip">эту тему</span>{% endif %}</h2>
 <ul class="jr-list">
   {% for t in g.tasks %}
   <li><a href="/u2/p/{{ view.subject.id }}/{{ t.id }}">{% if t.done %}<span class="jr-ok" aria-hidden="true">✓</span>{% endif %}{{ t.prompt }}</a></li>
   {% endfor %}
 </ul>
+{% else %}
+<details class="jr-details">
+  <summary>{{ g.topic }}</summary>
+  <ul class="jr-list">
+    {% for t in g.tasks %}
+    <li><a href="/u2/p/{{ view.subject.id }}/{{ t.id }}">{% if t.done %}<span class="jr-ok" aria-hidden="true">✓</span>{% endif %}{{ t.prompt }}</a></li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
 {% endfor %}
 {% endblock %}

@@ -153,11 +153,16 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
         extra = junior.day_extra(conn, sid) if mod is junior else 0
         with conn:
             day = mod.today_plan(conn, sid, st["grade"], extra=extra) if mod is junior else mod.today_plan(conn, sid, st["grade"])
-        used_line = ", ".join("%s — %d мин" % (mod.SUBJECT_BY_ID[k]["title"], v)
-                              for k, v in (day.get("used") or {}).items() if k in mod.SUBJECT_BY_ID)
+        mins_line = ""
+        if mod is junior:
+            total = day.get("minutes_total")
+            if total is None:
+                total = sum(int(it.get("minutes") or 0) for it in (day.get("recommended") or day.get("items") or [])
+                            if not it.get("over"))
+            mins_line = "На сегодня около %s. Хочешь больше — жми «Ещё»." % junior.ru_minutes(total)
         return _page(request, conn, user, "today", "u2/jr_today.html",
                      plan=day["items"], day=day, grade=st["grade"], can_more=(mod is junior),
-                     used_line=used_line)
+                     mins_line=mins_line)
     sid, today = need_sid(conn, user), config.today()
     cards = _cards(conn, sid, today)
     if not cards:

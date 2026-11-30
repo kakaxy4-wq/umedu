@@ -470,7 +470,7 @@ html.u2.junior .u2-seg button { font-size: 16px; padding: 12px 14px; }
 .jr-start-form label { display: grid; gap: 6px; font: 600 14px var(--body); color: var(--muted); }
 .jr-start-form select { min-height: 44px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line);
   background: var(--card); color: var(--text); font: 600 16px var(--body); }
-.jr-mins { color: var(--muted); font-size: 15px; margin: -4px 0 16px; }
+.jr-mins { color: var(--muted); font-size: 15px; margin: -4px 0 16px; hyphens: none; -webkit-hyphens: none; }
 .jr-more { margin: 20px 0 8px; }
 html.u2.junior .jr-over { opacity: 0.92; }
 html.u2.junior .jr-card { margin-bottom: 12px; }

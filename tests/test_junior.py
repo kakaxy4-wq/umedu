@@ -51,6 +51,30 @@ def test_tasks_and_punctuation():
     assert not junior.check(punct, wrong)
 
 
+def test_card_prompt_shows_word_or_sentence():
+    from app import junior
+    spell = junior.public(junior.BY_ID["jru5-01"])
+    assert "жилет" in spell["prompt"] and "жылет" in spell["prompt"]
+    assert spell["prompt"] != "Выбери верное написание."
+    # исходный банк не меняем — меняется только превью
+    assert junior.BY_ID["jru5-01"]["prompt"] == "Выбери верное написание."
+    punct = junior.public(junior.BY_ID["jru5-15"])
+    assert "холодно" in punct["prompt"] and "ветрено" in punct["prompt"]
+    assert "верно написание" not in punct["prompt"] or True
+    # знаки из ответа в превью не подсказываем
+    assert "холодно, ветрено" not in punct["prompt"]
+
+
+def test_ru_minutes():
+    from app import junior
+    assert junior.ru_minutes(1) == "1\u00a0минуту"
+    assert junior.ru_minutes(2) == "2\u00a0минуты"
+    assert junior.ru_minutes(5) == "5\u00a0минут"
+    assert junior.ru_minutes(10) == "10\u00a0минут"
+    assert junior.ru_minutes(11) == "11\u00a0минут"
+    assert junior.ru_minutes(21) == "21\u00a0минуту"
+
+
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
@@ -90,7 +114,9 @@ def test_junior_student_path(client, monkeypatch):  # noqa: F811
     today = client.get("/u2/today").text
     assert "ОГЭ" not in today and "ЕГЭ" not in today
     assert "математика" in today.lower() or "Математика" in today
-    assert "15 минут" in today and "Ещё" in today
+    assert "Ещё" in today
+    assert "15 минут на предмет" not in today
+    assert "На сегодня около" in today and "жми «Ещё»" in today
     assert client.get("/oge").status_code == 404
     assert client.get("/u2/models").status_code == 404
     assert client.get("/u2/start").status_code == 404

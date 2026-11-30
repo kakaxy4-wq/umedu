@@ -3,7 +3,7 @@
 {% block content %}
 <h1 class="u2-h1">Сегодня, {{ grade }} класс</h1>
 <p class="jr-lead">Цель дня: {{ day.done }} из {{ day.goal }}.</p>
-{% if used_line %}<p class="jr-mins">По плану около 15 минут на предмет ({{ used_line }}). Это рекомендация, а не запрет.</p>{% endif %}
+{% if mins_line %}<p class="jr-mins">{{ mins_line }}</p>{% endif %}
 <div class="jr-dots" aria-label="{{ day.done }} из {{ day.goal }}">
   {% for i in range(day.goal) %}<i class="{{ 'on' if i < day.done else '' }}"></i>{% endfor %}
 </div>

@@ -20,6 +20,17 @@ REVIEW_INTERVALS = [1, 3, 7, 14]
 SUBJECT_DAY_MINUTES = 15
 TASK_MINUTES = 3
 
+
+def ru_minutes(n):
+    n = int(n)
+    if 11 <= n % 100 <= 14:
+        word = "минут"
+    else:
+        r = n % 10
+        word = "минуту" if r == 1 else ("минуты" if r in (2, 3, 4) else "минут")
+    return "%d\u00a0%s" % (n, word)
+
+
 SUBJECTS = (
     {"id": "math", "title": "Математика", "emoji": "🔢"},
     {"id": "russian", "title": "Русский язык", "emoji": "📖"},
@@ -61,10 +72,34 @@ def tasks_for(grade, subject=None):
     return [t for t in TASKS if t["grade"] == grade and (subject is None or t["subject"] == subject)]
 
 
+_BARE_SPELL = (
+    "Выбери верное написание.",
+    "Выбери верное написание наречия со суффиксом.",
+)
+_BARE_VARIANT = (
+    "Выбери верный вариант.",
+    "Выбери верный вариант с обращением.",
+)
+
+
+def card_prompt(task):
+    """Превью на карточке: у «голых» формулировок показываем слово, варианты или предложение без знаков."""
+    prompt = task.get("prompt") or ""
+    choices = list(task.get("choices") or [])
+    if prompt in _BARE_SPELL and choices:
+        return prompt.rstrip(".") + ": " + " / ".join(choices) + "."
+    if prompt in _BARE_VARIANT and (choices or task.get("accept")):
+        base = str((task.get("accept") or [choices[0]])[0])
+        raw = re.sub(r"\s*[,;—]+\s*", " ", base)
+        raw = re.sub(r"\s+", " ", raw).strip().rstrip(".")
+        return "Выбери верный вариант: «%s»." % raw
+    return prompt
+
+
 def public(task):
     numeric = not task["choices"] and all(re.fullmatch(r"-?\d+", a) for a in task["accept"])
     return {"id": task["id"], "grade": task["grade"], "subject": task["subject"], "topic": task["topic"],
-            "prompt": task["prompt"], "choices": task["choices"], "numeric": numeric,
+            "prompt": card_prompt(task), "choices": task["choices"], "numeric": numeric,
             "hint": task.get("hint", ""),
             "letter": not task["choices"] and not numeric and all(len(a) == 1 for a in task["accept"])}
 
@@ -248,9 +283,10 @@ def today_plan(conn, sid, grade, today=None, extra=0):
     extra_items = [it for it in items if it.get("over")]
     done_n = sum(1 for it in recommended if it["done"])
     goal = max(1, len(recommended))
+    minutes_total = sum(int(it.get("minutes") or 0) for it in recommended)
     return {"items": items, "recommended": recommended, "extra_items": extra_items,
             "done": done_n, "goal": goal, "finished": done_n >= goal and goal > 0,
-            "used": used, "extra": extra}
+            "used": used, "extra": extra, "minutes_total": minutes_total}
 
 
 def day_extra(conn, sid, today=None):

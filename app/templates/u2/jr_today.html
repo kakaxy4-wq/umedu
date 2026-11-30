@@ -11,7 +11,11 @@
 <section class="u2-card u2-res ok">
   {% if can_more %}
   <h2>На сегодня по плану всё</h2>
-  <p>Можно закончить или взять ещё задания кнопкой «Ещё».</p>
+  <p>Можно закончить или взять ещё задания.</p>
+  <form method="post" action="/u2/today/more" class="jr-more">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}">
+    <button class="u2-btn">Ещё</button>
+  </form>
   {% else %}
   <h2>На сегодня всё</h2>
   <p>Три задания дня сделаны. Завтра здесь будут новые.</p>
@@ -25,10 +29,44 @@
   <p class="jr-prompt">{% if it.done %}<span class="jr-ok" aria-hidden="true">✓</span> {% endif %}{{ it.prompt }}</p>
 </a>
 {% endfor %}
-{% if can_more %}
+{% if can_more and not day.finished %}
 <form method="post" action="/u2/today/more" class="jr-more">
   <input type="hidden" name="csrf" value="{{ user.csrf }}">
   <button class="u2-btn ghost">Ещё</button>
 </form>
+{% endif %}
+{% if school %}
+<section class="u2-card jr-school">
+  <h2>Что сейчас проходим в школе?</h2>
+  <p class="jr-lead">{{ school.program.title }} · {{ school.quarter_title }}</p>
+  {% for s in school.subjects %}
+  <form method="post" action="/u2/today/focus" class="jr-focus">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}">
+    <input type="hidden" name="subject" value="{{ s.id }}">
+    <h3>{{ s.emoji }} {{ s.title }}</h3>
+    <div class="jr-chips">
+      {% for t in s.now %}
+      <button class="jr-chip{{ ' on' if s.focus and s.focus.id == t.id else '' }}" name="topic" value="{{ t.id }}"
+        aria-pressed="{{ 'true' if s.focus and s.focus.id == t.id else 'false' }}">{{ t.title }}</button>
+      {% endfor %}
+    </div>
+    {% if s.focus %}<p class="jr-chosen">Выбрано: {{ s.focus.title }}</p>{% endif %}
+    {% if s.later %}
+    <details class="jr-details"><summary>Другие четверти</summary>
+      {% for q in s.later %}
+      <div class="jr-quarter"><b>{{ q.title }}</b>
+        <div class="jr-chips">
+          {% for t in q.topics %}
+          <button class="jr-chip{{ ' on' if s.focus and s.focus.id == t.id else '' }}" name="topic" value="{{ t.id }}"
+            aria-pressed="{{ 'true' if s.focus and s.focus.id == t.id else 'false' }}">{{ t.title }}</button>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </details>
+    {% endif %}
+  </form>
+  {% endfor %}
+</section>
 {% endif %}
 {% endblock %}

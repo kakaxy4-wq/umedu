@@ -492,6 +492,15 @@ CREATE TABLE IF NOT EXISTS primary_day (
     task_id TEXT NOT NULL,
     PRIMARY KEY (student_id, day, slot)
 );
+-- «Что сейчас проходим в школе» (4 класс): программа и выбранная тема по предмету. Значения — только id
+-- из реестра app/content/curriculum.py (allowlist в primary.set_pref), сырого ввода здесь не бывает.
+-- Откат без потери остальных данных: DROP TABLE IF EXISTS primary_pref;
+CREATE TABLE IF NOT EXISTS primary_pref (
+    student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    value TEXT NOT NULL,
+    PRIMARY KEY (student_id, key)
+);
 -- «К уроку» (issue: путь внешнего репетитора, раз в неделю, Google Meet):
 -- ссылка кабинета (meet_url) и задания, заданные преподавателем, до первой верной попытки, максимум 7 дней.
 -- Откат без потери остальных данных: DROP TABLE IF EXISTS teacher_pref; DROP TABLE IF EXISTS teacher_task;

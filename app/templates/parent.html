@@ -29,6 +29,39 @@
   </ul>
 </section>
 {% endif %}
+{% if school and fam %}
+<section class="card jr-school">
+  <h2>Что сейчас проходим в школе?</h2>
+  <p class="muted">{{ school.program.title }} · {{ school.quarter_title }}. Выбери тему — задания в кабинете ребёнка будут по ней.</p>
+  {% for s in school.subjects %}
+  <form method="post" action="/family/child/{{ st.id }}/topic" class="jr-focus">
+    {{ fam_csrf(fam) }}
+    <input type="hidden" name="subject" value="{{ s.id }}">
+    <h3>{{ s.emoji }} {{ s.title }}</h3>
+    <div class="jr-chips">
+      {% for t in s.now %}
+      <button class="jr-chip{{ ' on' if s.focus and s.focus.id == t.id else '' }}" name="topic" value="{{ t.id }}"
+        aria-pressed="{{ 'true' if s.focus and s.focus.id == t.id else 'false' }}">{{ t.title }}</button>
+      {% endfor %}
+    </div>
+    {% if s.later %}
+    <details class="jr-details"><summary>Другие четверти</summary>
+      {% for q in s.later %}
+      <div class="jr-quarter"><b>{{ q.title }}</b>
+        <div class="jr-chips">
+          {% for t in q.topics %}
+          <button class="jr-chip{{ ' on' if s.focus and s.focus.id == t.id else '' }}" name="topic" value="{{ t.id }}"
+            aria-pressed="{{ 'true' if s.focus and s.focus.id == t.id else 'false' }}">{{ t.title }}</button>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </details>
+    {% endif %}
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
 {% if grade_choices and in_family %}
 <section class="card">
   <h2>Класс</h2>

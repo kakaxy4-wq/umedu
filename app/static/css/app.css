@@ -923,6 +923,17 @@ button.ru-bword:hover { background: var(--bg2); }
 .hw-text { white-space: pre-wrap; }
 .grade-pick { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; display: flex; gap: 16px; flex-wrap: wrap; }
 .grade-pick legend { font-weight: 600; font-size: .93rem; padding: 0 4px; }
+/* выбор тем программы 4 класса: и в кабинете родителя, и в младшем UI */
+.jr-school h2 { font-size: 1.2rem; }
+.jr-school h3 { margin: 16px 0 8px; font-size: 1.05rem; }
+.jr-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.jr-chip { min-height: 48px; padding: 10px 16px; border-radius: 14px; border: 2px solid var(--line);
+  background: var(--card); color: var(--text); font: 600 16px var(--font); cursor: pointer; }
+.jr-chip:hover, .jr-chip:focus-visible { border-color: var(--accent); }
+.jr-chip.on { background: #3a2bff; border-color: #3a2bff; color: #fff; }
+.jr-quarter { margin: 12px 0; }
+.jr-details { margin-top: 10px; }
+.jr-details summary { padding: 6px 0; color: var(--accent); cursor: pointer; }
 .join-card { text-align: left; }
 .join-card h1, .join-card .login-hero { text-align: center; }
 .parent-invite { text-decoration: none; color: inherit; }

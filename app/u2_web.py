@@ -150,9 +150,9 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
     found = _school_student(conn, user)
     if found:
         sid, st, mod = found
-        extra = junior.day_extra(conn, sid) if mod is junior else 0
+        extra = mod.day_extra(conn, sid)
         with conn:
-            day = mod.today_plan(conn, sid, st["grade"], extra=extra) if mod is junior else mod.today_plan(conn, sid, st["grade"])
+            day = mod.today_plan(conn, sid, st["grade"], extra=extra)
         mins_line = ""
         if mod is junior:
             total = day.get("minutes_total")
@@ -160,9 +160,12 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
                 total = sum(int(it.get("minutes") or 0) for it in (day.get("recommended") or day.get("items") or [])
                             if not it.get("over"))
             mins_line = "На сегодня около %s. Хочешь больше — жми «Ещё»." % junior.ru_minutes(total)
+        elif mod is primary:
+            mins_line = "Три задания на сегодня. Хочешь больше — жми Ещё."
+        school = primary.school_view(conn, sid, st["grade"]) if mod is primary else None
         return _page(request, conn, user, "today", "u2/jr_today.html",
-                     plan=day["items"], day=day, grade=st["grade"], can_more=(mod is junior),
-                     mins_line=mins_line)
+                     plan=day["items"], day=day, grade=st["grade"], can_more=True,
+                     mins_line=mins_line, school=school)
     sid, today = need_sid(conn, user), config.today()
     cards = _cards(conn, sid, today)
     if not cards:
@@ -189,14 +192,31 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
 
 @router.post("/today/more")
 def u2_today_more(conn=Depends(get_db), user=Depends(auth.check_csrf)):
-    """Кнопка «Ещё»: ещё одно задание сверх мягкого лимита 15 минут."""
+    """Кнопка «Ещё»: ещё одно задание сверх лимита дня (у младших — 15 минут на предмет)."""
     only_student(user)
     found = _school_student(conn, user)
-    if not found or found[2] is not junior:
+    if not found:
+        raise HTTPException(404)
+    sid, st, mod = found
+    with conn:
+        mod.today_plan(conn, sid, st["grade"], extra=mod.day_extra(conn, sid) + 1)
+    return back("/u2/today")
+
+
+@router.post("/today/focus")
+def u2_today_focus(subject: str = Form(""), topic: str = Form(""), practice: str = Form(""),
+                   conn=Depends(get_db), user=Depends(auth.check_csrf)):
+    """Что сейчас проходим в школе: ученик выбирает тему своей программы (только 4 класс)."""
+    only_student(user)
+    found = _school_student(conn, user)
+    if not found or found[2] is not primary:
         raise HTTPException(404)
     sid, st, _mod = found
     with conn:
-        junior.today_plan(conn, sid, st["grade"], extra=junior.day_extra(conn, sid) + 1)
+        if not primary.set_focus(conn, sid, st["grade"], subject, topic):
+            raise HTTPException(400, "Такой темы нет")
+    if practice == "1":
+        return back("/u2/p/%s/practice" % subject)
     return back("/u2/today")
 
 
@@ -957,6 +977,23 @@ def u2_primary_subject(subject_id: str, request: Request, conn=Depends(get_db), 
         raise HTTPException(404)
     view = mod.subject_view(conn, sid, st["grade"], subject_id)
     return _page(request, conn, user, "subjects", "u2/jr_subject.html", view=view, grade=st["grade"])
+
+
+@router.get("/p/{subject_id}/practice", response_class=HTMLResponse)
+def u2_primary_practice(subject_id: str, request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
+    """«Тренировать эту тему»: взять задание выбранной темы и открыть его как обычное.
+    Маршрут объявлен до /p/{subject_id}/{task_id}, иначе «practice» считается id задания."""
+    found = _school_student(conn, user)
+    if not found or found[2] is not primary:
+        raise HTTPException(404)
+    sid, st, mod = found
+    if subject_id not in mod.SUBJECT_BY_ID:
+        raise HTTPException(404)
+    with conn:
+        task = mod.practice_task(conn, sid, st["grade"], subject_id)
+    if not task:
+        raise HTTPException(404)
+    return back("/u2/p/%s/%s" % (subject_id, task["id"]))
 
 
 @router.get("/p/{subject_id}/{task_id}", response_class=HTMLResponse)

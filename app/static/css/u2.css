@@ -474,3 +474,19 @@ html.u2.junior .u2-seg button { font-size: 16px; padding: 12px 14px; }
 .jr-more { margin: 20px 0 8px; }
 html.u2.junior .jr-over { opacity: 0.92; }
 html.u2.junior .jr-card { margin-bottom: 12px; }
+
+/* 4 класс: крупные чипы тем программы. Выбранная тема — лайм по тёмному тексту,
+   в светлой и тёмной теме контраст такой же, как у u2-chip. */
+html.u2.junior .jr-school h2 { font-size: 22px; }
+html.u2.junior .jr-school h3 { font: 700 20px var(--head); margin: 18px 0 10px; }
+html.u2.junior .jr-school .jr-lead { font-size: 17px; }
+html.u2.junior .jr-chip { flex: 1 1 150px; min-height: 52px; padding: 12px 16px;
+  border: 2px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text);
+  font: 600 19px/1.25 var(--body); cursor: pointer; }
+html.u2.junior .jr-chip.on { background: var(--lime); border-color: var(--ink); color: var(--ink); }
+html.u2.junior .jr-quarter { margin: 14px 0; }
+html.u2.junior .jr-quarter b { display: block; margin-bottom: 8px; }
+html.u2.junior .jr-details summary { font-size: 18px; color: var(--link); min-height: 44px; }
+@media (max-width: 420px) {
+  html.u2.junior .jr-chip { flex-basis: 100%; min-height: 56px; font-size: 20px; }
+}

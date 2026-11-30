@@ -31,4 +31,37 @@
   <button class="u2-btn ghost">Ещё</button>
 </form>
 {% endif %}
+{% if school %}
+<section class="u2-card jr-school">
+  <h2>Что сейчас проходим в школе?</h2>
+  <p class="jr-lead">{{ school.program.title }} · {{ school.quarter_title }}</p>
+  {% for s in school.subjects %}
+  <form method="post" action="/u2/today/focus" class="jr-focus">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}">
+    <input type="hidden" name="subject" value="{{ s.id }}">
+    <h3>{{ s.emoji }} {{ s.title }}</h3>
+    <div class="jr-chips">
+      {% for t in s.now %}
+      <button class="jr-chip{{ ' on' if s.focus and s.focus.id == t.id else '' }}" name="topic" value="{{ t.id }}"
+        aria-pressed="{{ 'true' if s.focus and s.focus.id == t.id else 'false' }}">{{ t.title }}</button>
+      {% endfor %}
+    </div>
+    {% if s.later %}
+    <details class="jr-details"><summary>Другие четверти</summary>
+      {% for q in s.later %}
+      <div class="jr-quarter"><b>{{ q.title }}</b>
+        <div class="jr-chips">
+          {% for t in q.topics %}
+          <button class="jr-chip{{ ' on' if s.focus and s.focus.id == t.id else '' }}" name="topic" value="{{ t.id }}"
+            aria-pressed="{{ 'true' if s.focus and s.focus.id == t.id else 'false' }}">{{ t.title }}</button>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </details>
+    {% endif %}
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
 {% endblock %}

@@ -249,7 +249,9 @@ def test_gallery_nickname_only_with_consent(client, monkeypatch):
     monkeypatch.setattr(config, "UMEDU2", True)
     students._signups.clear()
     client.cookies.clear()
-    child = {"pname": "Бабушка", "plogin": "baba", "ppassword": "dlinnyi-parol", "name": "Оля", "grade": 7,
+    # 8 класс при регистрации остаётся на экзаменационном пути; 5–7 сразу идут в младший,
+    # и /portfolio им закрыт. Этот тест про галерею несовершеннолетнего на экзаменационном пути.
+    child = {"pname": "Бабушка", "plogin": "baba", "ppassword": "dlinnyi-parol", "name": "Оля", "grade": 8,
              "login": "olya", "password": "kot-luna-27", "consent": "1"}
     assert client.post("/family/new-child", data=child, follow_redirects=False).status_code == 303
     kid = conn.execute("SELECT id FROM users WHERE username = 'olya'").fetchone()[0]

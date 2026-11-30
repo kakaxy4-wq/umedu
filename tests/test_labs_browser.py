@@ -2,6 +2,7 @@
 
 Нужны пакет playwright и chromium. Без них тест пропускается, остальные проверки живут в test_labs.py.
 """
+import os
 import shutil
 import socket
 import threading
@@ -12,8 +13,8 @@ import pytest
 
 from app import config
 
-SHOTS = Path("/opt/cursor/artifacts/screenshots")
-VIDEO = Path("/opt/cursor/artifacts/lab-ohm-cycle.webm")
+SHOTS = Path(os.environ.get("CQ_LAB_SHOTS", "/tmp/umedu-lab-shots"))
+VIDEO = Path(os.environ.get("CQ_LAB_VIDEO", "/tmp/umedu-lab-ohm-cycle.webm"))
 
 
 @pytest.fixture()

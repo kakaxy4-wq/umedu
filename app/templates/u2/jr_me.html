@@ -4,21 +4,21 @@
 <h1 class="u2-h1">{{ student_name }}</h1>
 <section class="u2-card">
   <h2>Класс</h2>
-  {% if user.role == 'student' %}
+  {% if grade_locked %}
   <p class="jr-lead">Класс: {{ grade }}. Меняет родитель в своём кабинете.</p>
   {% else %}
+  <p class="jr-lead">Можно сменить класс, если аккаунт заводил ты сам.</p>
   <form method="post" action="/u2/me/grade" class="u2-seg">
     <input type="hidden" name="csrf" value="{{ user.csrf }}">
     {% for g, title in grades.items() %}
-    <button name="grade" value="{{ g }}" disabled aria-pressed="{{ 'true' if subject and subject.grade == g else 'false' }}">{{ title }}</button>
+    <button name="grade" value="{{ g }}" aria-pressed="{{ 'true' if grade == g else 'false' }}"{% if user.role != 'student' %} disabled{% endif %}>{{ title }}</button>
     {% endfor %}
-    <p class="u2-hint">Класс меняет родитель. Отсюда его не переключить.</p>
   </form>
   {% endif %}
 </section>
 <section class="u2-card">
   <h2>Как заниматься</h2>
-  <p class="jr-lead">Каждый день три задания. Сначала новое, потом то, что ещё не получилось.</p>
+  <p class="jr-lead">Каждый день — математика и русский, около 15 минут на предмет. Сначала «Разобраться», потом задание. Если хочется ещё — кнопка «Ещё» в плане дня.</p>
 </section>
 <section class="u2-card">
   <h2>Оформление</h2>

@@ -3,20 +3,32 @@
 {% block content %}
 <h1 class="u2-h1">Сегодня, {{ grade }} класс</h1>
 <p class="jr-lead">Цель дня: {{ day.done }} из {{ day.goal }}.</p>
+{% if mins_line %}<p class="jr-mins">{{ mins_line }}</p>{% endif %}
 <div class="jr-dots" aria-label="{{ day.done }} из {{ day.goal }}">
   {% for i in range(day.goal) %}<i class="{{ 'on' if i < day.done else '' }}"></i>{% endfor %}
 </div>
 {% if day.finished %}
 <section class="u2-card u2-res ok">
+  {% if can_more %}
+  <h2>На сегодня по плану всё</h2>
+  <p>Можно закончить или взять ещё задания кнопкой «Ещё».</p>
+  {% else %}
   <h2>На сегодня всё</h2>
   <p>Три задания дня сделаны. Завтра здесь будут новые.</p>
+  {% endif %}
 </section>
 {% endif %}
 {% for it in plan %}
-<a class="u2-card u2-link jr-card" href="/u2/p/{{ it.subject }}/{{ it.id }}">
+<a class="u2-card u2-link jr-card{% if it.over %} jr-over{% endif %}" href="{{ it.href or ('/u2/p/' ~ it.subject ~ '/' ~ it.id) }}">
   <div class="u2-card-head"><h2>{{ it.emoji }} {{ it.subject_title }}</h2>
-    <span class="u2-chip">{{ 'готово' if it.done else it.why }}</span></div>
+    <span class="u2-chip">{{ 'готово' if it.done else it.why }}{% if it.minutes %} · {{ it.minutes }} мин{% endif %}</span></div>
   <p class="jr-prompt">{% if it.done %}<span class="jr-ok" aria-hidden="true">✓</span> {% endif %}{{ it.prompt }}</p>
 </a>
 {% endfor %}
+{% if can_more %}
+<form method="post" action="/u2/today/more" class="jr-more">
+  <input type="hidden" name="csrf" value="{{ user.csrf }}">
+  <button class="u2-btn ghost">Ещё</button>
+</form>
+{% endif %}
 {% endblock %}

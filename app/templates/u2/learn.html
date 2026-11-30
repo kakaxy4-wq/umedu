@@ -1,7 +1,7 @@
 {% extends "u2/base.html" %}
 {% block title %}Разобраться · {{ t.label }} · {{ c.title }}{% endblock %}
 {% block content %}
-<a class="u2-back" href="/u2/train/{{ c.id }}/{{ t.key }}">← {{ t.label }} · {{ c.title }}</a>
+<a class="u2-back" href="{{ next_href or ('/u2/train/' ~ c.id ~ '/' ~ t.key) }}">← {{ t.label }} · {{ c.title }}</a>
 <header class="th-hero">
   <p class="th-kicker">Разобраться · {{ t.label }}</p>
   <h1 class="th-title">{{ th.topic }}</h1>
@@ -38,7 +38,9 @@
 {% endif %}
 
 <div class="th-cta">
-  {% if solvable %}
+  {% if next_href %}
+  <a class="u2-btn th-go" href="{{ next_href }}">Понятно — к заданию <span aria-hidden="true">→</span></a>
+  {% elif solvable %}
   <a class="u2-btn th-go" href="/u2/train/{{ c.id }}/{{ t.key }}">Понятно — к заданию <span aria-hidden="true">→</span></a>
   {% else %}
   <a class="u2-btn th-go" href="/u2/subject/{{ c.id }}">К номерам предмета <span aria-hidden="true">→</span></a>

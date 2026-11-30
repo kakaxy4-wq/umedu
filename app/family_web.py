@@ -80,13 +80,22 @@ def _parent_ctx(conn, st):
                 (config.today() - timedelta(days=i) for i in range(13, -1, -1))]
     plans = conn.execute("SELECT COUNT(*) FROM xp_events WHERE student_id = ? AND kind = 'drop' AND ref LIKE 'today:%' "
                          "AND created_at >= ?", (sid, since)).fetchone()[0]
-    primary = students.is_primary_grade(st.get("grade"))
+    is_primary = students.is_primary_grade(st.get("grade"))
+    is_junior = students.is_junior_path(st)
+    primary = is_primary or is_junior
     jr = None
-    if primary:
+    school_title = "Начальная школа"
+    school_lead = "Математика, русский язык и окружающий мир. ОГЭ, программирование и интерактивные модели этому классу не показываются."
+    if is_primary:
         from . import primary as primary_mod
         jr = primary_mod.summary(conn, sid, st["grade"])
+    elif is_junior:
+        from . import junior as junior_mod
+        jr = junior_mod.summary(conn, sid, st["grade"])
+        school_title = "Младший путь"
+        school_lead = "Математика и русский, без ОГЭ и ЕГЭ. Каждый день — короткие задания и шаг «Разобраться»."
     return dict(st=st, me=game.stats(conn, sid), lessons=lessons, states=states, u2=_u2_cards(conn, sid),
-                primary=primary, jr=jr,
+                primary=primary, jr=jr, school_title=school_title, school_lead=school_lead,
                 fc=forecast.forecast(oge_progress(conn, sid)) if "python" in subj else None,
                 ru_ov=russian.overview(conn, sid) if "russian" in subj else None, activity=activity, plans=plans,
                 results=[(CHECK_BY_ID[r["check_id"]], r) for r in results if r["check_id"] in CHECK_BY_ID],

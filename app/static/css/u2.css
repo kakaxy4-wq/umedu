@@ -463,3 +463,14 @@ html.u2.junior .u2-seg button { font-size: 16px; padding: 12px 14px; }
 .th-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 4px 2px 12px; color: var(--muted); font-size: 13px; }
 .th-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .th-legend b { margin-left: auto; color: var(--text); font: 600 13px var(--mono); }
+
+/* младший путь 5–8: карточка выбора и план дня (цвета подсказок не трогаем) */
+.jr-start { margin: 0 0 20px; }
+.jr-start-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin: 12px 0 0; }
+.jr-start-form label { display: grid; gap: 6px; font: 600 14px var(--body); color: var(--muted); }
+.jr-start-form select { min-height: 44px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text); font: 600 16px var(--body); }
+.jr-mins { color: var(--muted); font-size: 15px; margin: -4px 0 16px; hyphens: none; -webkit-hyphens: none; }
+.jr-more { margin: 20px 0 8px; }
+html.u2.junior .jr-over { opacity: 0.92; }
+html.u2.junior .jr-card { margin-bottom: 12px; }

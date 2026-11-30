@@ -170,13 +170,14 @@ def _plural(n, one, few, many):
 def child_text(w):
     st = w["student"]
     lines = ["👤 %s" % st["display_name"]]
-    if students.is_primary_grade(st.get("grade")):
+    if students.is_primary_grade(st.get("grade")) or students.is_junior_path(st):
         n, ok = w.get("primary_n") or 0, w.get("primary_ok") or 0
+        label = "Младший путь" if students.is_junior_path(st) else "Начальная школа"
         if not n:
-            lines.append("😴 На этой неделе заданий ещё не было. Хватит трёх коротких заданий в день.")
+            lines.append("😴 На этой неделе заданий ещё не было. Хватит коротких заданий в день.")
         else:
-            lines.append("• Начальная школа, %s класс: %s, верно %d." % (
-                st["grade"], _plural(n, "задание", "задания", "заданий"), ok))
+            lines.append("• %s, %s класс: %s, верно %d." % (
+                label, st["grade"], _plural(n, "задание", "задания", "заданий"), ok))
         if config.BASE_URL:
             lines.append("Подробнее: %s/family/child/%d" % (config.BASE_URL, st["id"]))
         return "\n".join(lines)

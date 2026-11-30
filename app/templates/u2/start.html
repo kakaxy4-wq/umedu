@@ -4,6 +4,23 @@
 {% if not step %}
 <h1 class="u2-h1">Какой экзамен сдаёшь?</h1>
 <p class="u2-hint">Сначала ОГЭ или ЕГЭ, потом предмет. Цель можно поменять позже.</p>
+{% if can_junior %}
+<section class="u2-card u2-pick jr-start">
+  <div class="u2-card-head"><h2>Я учусь в 5–8 классе</h2><span class="u2-chip">без ОГЭ</span></div>
+  <p>Математика и русский, шаг «Разобраться» и план примерно на 15 минут в день. Экзамены можно выбрать позже.</p>
+  <form method="post" action="/u2/start/junior" class="jr-start-form">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}">
+    <label>Класс
+      <select name="grade">
+        {% for g, title in junior_grades.items() %}
+        <option value="{{ g }}"{% if g == grade %} selected{% endif %}>{{ title }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="u2-btn">Перейти на младший путь</button>
+  </form>
+</section>
+{% endif %}
 <div class="u2-start-grid">
   <a class="u2-card u2-link" href="/u2/start?step=ОГЭ"><h2>ОГЭ</h2><p>9 класс</p></a>
   <a class="u2-card u2-link" href="/u2/start?step=ЕГЭ"><h2>ЕГЭ</h2><p>11 класс</p></a>

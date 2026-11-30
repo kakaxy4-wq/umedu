@@ -1,4 +1,4 @@
-"""Генераторы заданий для 3–4 классов: математика и русский язык.
+"""Генераторы заданий для 3–4 классов: математика, русский язык и литературное чтение.
 
 Вариант кодируется в id: gen-<вид>-<параметры>. Один и тот же id всегда даёт
 одно и то же задание — попытка в primary_attempt пишется по этому же id, поэтому
@@ -9,9 +9,13 @@
 тем по четвертям, здесь — как собрать задание по id. Словарные слова — в RU_WORDS,
 остальные банки русского языка (падежи, прилагательные, глаголы, местоимения,
 синтаксис) — в primary_ru_banks: формы там прописаны заранее, индексы входят в id.
+Литературное чтение 4 класса — только генератор-банк, без статики: раздел учебника
+= вид = тема (названия в SECTION_TITLES, карточки в BANKS — primary_lit_banks).
 """
 import ast
 
+from .primary_lit_banks import BANKS as LIT_BANKS
+from .primary_lit_banks import SECTION_TITLES as LIT_SECTION_TITLES
 from .primary_ru_banks import (ADJECTIVES, CASES, GENDERS, NOUNS, NOUN_BY_NAME, PRONOUNS, SYNTAX, VERBS,
                                adjective_forms)
 
@@ -80,6 +84,9 @@ KINDS_BY_SUBJECT = {
     # порядок видов задан задачей:rud, nend, aend, conj, pron, syn (в curriculum темы идут по четвертям,
     # поэтому там местоимения раньше глаголов — порядок там и здесь не обязаны совпадать)
     (4, "russian"): ("rud", "nend", "aend", "conj", "pron", "syn"),
+    # литературное чтение: виды = разделы учебника в его порядке (порядок ключей BANKS); новый раздел
+    # добавляется только записью в primary_lit_banks.BANKS — здесь ничего дописывать не нужно
+    (4, "reading"): tuple(LIT_BANKS),
 }
 
 
@@ -594,18 +601,28 @@ def _conj(*parts):
     return t
 
 
-def _card(kind, bank, parts):
-    """Задание из готовой карточки банка: gen-<вид>-I (I — карточка)."""
+def _card(kind, bank, parts, subject="russian"):
+    """Задание из готовой карточки банка: gen-<вид>-I (I — карточка).
+    Карточки русского языка — 5 полей (задание, кнопки, ответ, подсказка, разбор); литературного чтения — 6,
+    первое поле type (вид вопроса: text, author, genre, hero, word, moral, order) в условие не попадает —
+    сохраняем его в qtype (в public() его нет), по нему можно отбирать вопросы нужного вида."""
     if len(parts) != 1:
         return None
     i = _int(parts[0])
     if not 0 <= i < len(bank):
         return None
-    prompt, choices, answer, hint, explain = bank[i]
+    card = bank[i]
+    if len(card) == 6:
+        qtype, prompt, choices, answer, hint, explain = card
+    else:
+        qtype = None
+        prompt, choices, answer, hint, explain = card
     if answer not in choices:
         return None
-    t = _row(kind, 4, prompt, answer, hint, explain, subject="russian")
+    t = _row(kind, 4, prompt, answer, hint, explain, subject=subject)
     t["choices"] = list(choices)
+    if qtype:
+        t["qtype"] = qtype
     t["id"] = "gen-%s-%d" % (kind, i)
     return t
 
@@ -753,6 +770,34 @@ _RANDOM = {
     "peri": lambda r, g: _peri(*_r_rect(r, g)),
     "area": lambda r, g: _area(*_r_rect(r, g)),
 }
+
+
+# ------------------------------------------------------- литературное чтение 4 класса: банки в primary_lit_banks
+
+def _lit_gen(kind, bank):
+    """Сборщик вида литературного чтения: gen-<вид>-I — карточка I банка (класс 4, subject reading)."""
+    def gen(*parts):
+        return _card(kind, bank, parts, subject="reading")
+    return gen
+
+
+def _lit_random(kind, bank):
+    """Случайная карточка банка — для _RANDOM: вид → (random, класс) → задание или None."""
+    def random_card(r, grade):
+        return _card(kind, bank, (str(r.randrange(len(bank))),), subject="reading")
+    return random_card
+
+
+def _register_lit_kinds():
+    """Каждый банк литературного чтения — вид генератора: тема, сборщик заданий и случайный выбор.
+    Новый раздел учебника добавляется только записью в BANKS — здесь он подхватывается сам."""
+    for kind, bank in LIT_BANKS.items():
+        TOPICS[kind] = LIT_SECTION_TITLES[kind]
+        GEN[kind] = _lit_gen(kind, bank)
+        _RANDOM[kind] = _lit_random(kind, bank)
+
+
+_register_lit_kinds()
 
 
 def make_random(grade, subject="math", exclude=(), tries=12, kinds=None):

@@ -52,7 +52,25 @@ BASE = "http://127.0.0.1:%d" % PORT
 def shot(page, name, w=1280, h=900):
     page.set_viewport_size({"width": w, "height": h})
     path = SHOTS / name
+    # на 375 full_page склеивает fixed-таббар посередине страницы — на время снимка делаем его обычным
+    if w <= 420:
+        page.evaluate("""() => {
+          document.querySelectorAll('*').forEach(el => {
+            const p = getComputedStyle(el).position;
+            if (p === 'fixed' || p === 'sticky') {
+              el.setAttribute('data-shot-pos', el.style.position);
+              el.style.position = 'static';
+            }
+          });
+        }""")
     page.screenshot(path=str(path), full_page=True)
+    if w <= 420:
+        page.evaluate("""() => {
+          document.querySelectorAll('[data-shot-pos]').forEach(el => {
+            el.style.position = el.getAttribute('data-shot-pos');
+            el.removeAttribute('data-shot-pos');
+          });
+        }""")
     print("wrote", path, path.stat().st_size)
 
 
@@ -118,9 +136,24 @@ with sync_playwright() as p:
             page.click('button.u2-btn, button:has-text("Проверить")')
         page.wait_for_load_state("networkidle")
         shot(page, "grade4-task-retry.png")
+        shot(page, "grade4-task-retry-375.png", 375, 812)
 
     page.goto(BASE + "/u2/p/russian", wait_until="networkidle")
     shot(page, "grade4-subject-russian.png")
+    shot(page, "grade4-subject-russian-375.png", 375, 812)
+
+    page.set_viewport_size({"width": 1280, "height": 900})
+    rtask = page.locator('a[href^="/u2/p/russian/"]').first
+    if rtask.count():
+        rtask.click()
+        page.wait_for_load_state("networkidle")
+        shot(page, "grade4-task-russian.png")
+        shot(page, "grade4-task-russian-375.png", 375, 812)
+
+    # выбор темы на узком экране
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(BASE + "/u2/today", wait_until="networkidle")
+    shot(page, "grade4-today-focus-375.png", 375, 812)
 
     browser.close()
 

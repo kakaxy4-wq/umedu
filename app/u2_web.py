@@ -145,12 +145,18 @@ def _school_student(conn, user):
     return sid, st, mod
 
 
+def _day_extra(conn, sid, st, mod):
+    """Взято слотов «Ещё» за день. У начальной школы базовых слотов зависит от класса (4 класс — четыре,
+    с литературным чтением), поэтому передаём класс; у младшего пути — как раньше."""
+    return mod.day_extra(conn, sid, grade=st["grade"]) if mod is primary else mod.day_extra(conn, sid)
+
+
 @router.get("/today", response_class=HTMLResponse)
 def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
     found = _school_student(conn, user)
     if found:
         sid, st, mod = found
-        extra = mod.day_extra(conn, sid)
+        extra = _day_extra(conn, sid, st, mod)
         with conn:
             day = mod.today_plan(conn, sid, st["grade"], extra=extra)
         mins_line = ""
@@ -199,7 +205,7 @@ def u2_today_more(conn=Depends(get_db), user=Depends(auth.check_csrf)):
         raise HTTPException(404)
     sid, st, mod = found
     with conn:
-        mod.today_plan(conn, sid, st["grade"], extra=mod.day_extra(conn, sid) + 1)
+        mod.today_plan(conn, sid, st["grade"], extra=_day_extra(conn, sid, st, mod) + 1)
     return back("/u2/today")
 
 

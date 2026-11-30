@@ -1,0 +1,236 @@
+"""Литературное чтение 4 класса: темы программы, выбор темы, план дня с четвёртым слотом, «Ещё» доходит
+до чтения, пустой статический пул не мешает (задания даёт генератор, повтор — не подряд одно и то же)."""
+import random
+from datetime import date
+
+from test_app import client, login  # noqa: F401
+from test_grade4 import _csrf, _kind, _student, _umedu
+
+from app.content import curriculum
+from app.content.primary_lit_banks import BANKS, SECTION_TITLES
+
+TODAY = date(2026, 11, 30)                 # конец 2-й четверти, как в test_grade4
+CARDS = sum(len(bank) for bank in BANKS.values())
+# разделы учебника в его порядке: (id темы, четверть, вид генератора) — из спецификации предмета
+TEXTBOOK = (
+    ("r4chron", 1, "lchron"), ("r4clas", 1, "lclas"),
+    ("r4poet1", 2, "lpoet1"), ("r4tales", 2, "ltales"),
+    ("r4time", 3, "ltime"), ("r4child", 3, "lchild"), ("r4poet2", 3, "lpoet2"), ("r4nature", 3, "lnature"),
+    ("r4poet3", 4, "lpoet3"), ("r4home", 4, "lhome"), ("r4fant", 4, "lfant"), ("r4world", 4, "lworld"),
+    ("r4fable", 4, "lfable"),
+)
+
+
+def _all_ids():
+    return ["gen-%s-%d" % (kind, i) for kind in BANKS for i in range(len(BANKS[kind]))]
+
+
+def _reading(conn, sid):
+    from app import primary
+    return next(s for s in primary.summary(conn, sid, 4)["subjects"] if s["id"] == "reading")
+
+
+def test_reading_topics_are_in_curriculum_by_quarters():
+    assert "reading" in curriculum.SUBJECTS
+    assert curriculum.PROGRAMS["school_russia"]["authors"]["reading"] == "Л. Ф. Климанова, В. Г. Горецкий"
+    # темы — разделы учебника в его порядке; раздел без банка в реестр не попадает (появится с банком сам)
+    assert curriculum.READING_SECTIONS == TEXTBOOK
+    assert set(BANKS) <= {kind for _tid, _q, kind in TEXTBOOK}
+    topics = curriculum.topics_for("school_russia", 4, "reading")
+    assert topics, "банки литературного чтения уже есть — темы должны быть в реестре"
+    assert [(t["id"], t["quarter"], t["kinds"]) for t in topics] == [
+        (tid, quarter, (kind,)) for tid, quarter, kind in TEXTBOOK if kind in BANKS]
+    for t in topics:
+        assert (t["subject"], t["grade"], t["program"]) == ("reading", 4, "school_russia")
+        assert t["title"] == SECTION_TITLES[t["kinds"][0]] and t["id"].isascii() and t["id"].isalnum()
+    quarters = [t["quarter"] for t in topics]
+    assert quarters == sorted(quarters) and set(quarters) <= {1, 2, 3, 4}
+    assert curriculum.topics_for("school_russia", 3, "reading") == []
+    # каждый вид темы собирается генератором — с названием раздела
+    from app import primary
+    for t in topics:
+        assert primary.get_task("gen-%s-0" % t["kinds"][0])["topic"] == t["title"]
+
+
+def test_reading_default_topic_is_current_quarter_or_first_available():
+    topics = curriculum.topics_for("school_russia", 4, "reading")
+    default = curriculum.default_topic("school_russia", 4, "reading", TODAY)
+    second = [t for t in topics if t["quarter"] == 2]
+    if second:                                                        # банки 2-й четверти уже есть
+        assert default["id"] == second[0]["id"]
+    else:                                                             # иначе — ближайшая тема из доступных
+        assert default in topics and default["quarter"] < 2
+    first_quarter = [t for t in topics if t["quarter"] == 1]
+    if first_quarter:
+        assert curriculum.default_topic("school_russia", 4, "reading", date(2026, 9, 1)) == first_quarter[0]
+    assert curriculum.default_topic("school_russia", 3, "reading", TODAY) is None
+    assert curriculum.default_topic("school_russia", 4, "world", TODAY) is None
+
+
+def test_reading_focus_rejects_foreign_topics(client, monkeypatch):  # noqa: F811
+    from app import primary
+    from app.db import connect
+    _umedu(monkeypatch)
+    sid = _student(client, "yaromir4r")
+    own = curriculum.topics_for("school_russia", 4, "reading")[0]["id"]
+    with connect() as conn:
+        for key, foreign in (("topic_reading", "m4muldiv"), ("topic_reading", "m4ncase"),     # темы математики и русского
+                             ("topic_reading", "no-such"), ("topic_reading", ""),              # не из реестра
+                             ("topic_math", own), ("topic_russian", own)):                    # тема чтения — не им
+            assert primary.set_pref(conn, sid, key, foreign, grade=4, program="school_russia") is False, (key, foreign)
+        assert primary.set_focus(conn, sid, 4, "reading", "m4muldiv") is False
+        assert primary.set_focus(conn, sid, 4, "reading", "m4ncase") is False
+        assert primary.set_focus(conn, sid, 4, "math", own) is False
+        assert primary.set_focus(conn, sid, 3, "reading", own) is False                       # чтения в 3 классе нет
+        assert primary.get_pref(conn, sid, "topic_reading") is None
+        assert primary.get_focus_topic(conn, sid, 3, "reading", TODAY) is None
+        assert primary.school_view(conn, sid, 3) is None
+        # своя тема выбирается, чужому классу не записывается
+        assert primary.set_focus(conn, sid, 4, "reading", own) is True
+        assert primary.get_focus_topic(conn, sid, 4, "reading", TODAY)["id"] == own
+        assert primary.set_pref(conn, sid, "topic_reading", own, grade=3) is False
+        assert primary.get_pref(conn, sid, "topic_reading") == own
+        # смена программы сбрасывает и тему чтения
+        assert primary.switch_program(conn, sid, 4, "school_russia") is True
+        assert primary.get_pref(conn, sid, "topic_reading") is None
+        assert primary.get_focus_topic(conn, sid, 4, "reading", TODAY)["id"] == curriculum.default_topic(
+            "school_russia", 4, "reading", TODAY)["id"]
+    # те же правила через маршрут ученика: чужая тема — 400 и в базе пусто, своя — записывается
+    page = client.get("/u2/today").text
+    assert "Литературное чтение" in page
+    csrf = _csrf(page)
+    bad = client.post("/u2/today/focus", data={"csrf": csrf, "subject": "reading", "topic": "m4muldiv"},
+                      follow_redirects=False)
+    assert bad.status_code == 400 and primary.get_pref(connect(), sid, "topic_reading") is None
+    good = client.post("/u2/today/focus", data={"csrf": csrf, "subject": "reading", "topic": own},
+                       follow_redirects=False)
+    assert good.status_code == 303 and primary.get_pref(connect(), sid, "topic_reading") == own
+    practice = client.get("/u2/p/reading/practice", follow_redirects=False)
+    assert practice.status_code == 303 and "/u2/p/reading/gen-" in practice.headers["location"]
+
+
+def test_grade4_day_plan_has_four_slots_with_reading_and_grade3_three(client, monkeypatch):  # noqa: F811
+    from app import primary
+    from app.db import connect
+    _umedu(monkeypatch)
+    assert primary.day_goal(3) == 3 and primary.day_goal(4) == 4 == len(primary.subjects_for(4))
+    assert [s["id"] for s in primary.subjects_for(3)] == ["math", "russian", "world"]
+    assert [s["id"] for s in primary.subjects_for(4)] == ["math", "russian", "reading", "world"]
+    sid4 = _student(client, "yaromir4plan")
+    with connect() as conn:
+        plan = primary.today_plan(conn, sid4, 4)
+        focus = primary.get_focus_topic(conn, sid4, 4, "reading", TODAY)
+    assert plan["goal"] == 4 and plan["done"] == 0 and plan["extra"] == 0 and not plan["finished"]
+    assert [it["subject"] for it in plan["items"]] == ["math", "russian", "reading", "world"]
+    assert [it["extra"] for it in plan["items"]] == [False] * 4
+    reading = plan["items"][2]
+    assert reading["subject_title"] == "Литературное чтение" and reading["emoji"] == "📚"
+    assert _kind(reading["id"]) in BANKS and len(reading["choices"]) == 3 and not reading["numeric"]
+    assert _kind(reading["id"]) in curriculum.kinds_for(focus)       # базовый слот — по теме, которую сейчас проходим
+    page = client.get("/u2/today").text
+    assert "Цель дня: 0 из 4" in page and "📚 Литературное чтение" in page
+    # 3 класс — как раньше: три слота, без литературного чтения
+    sid3 = _student(client, "yaromir3plan", grade=3)
+    with connect() as conn:
+        plan3 = primary.today_plan(conn, sid3, 3)
+        subjects = [s["id"] for s in primary.summary(conn, sid3, 3)["subjects"]]
+        school = primary.school_view(conn, sid3, 3)
+    assert plan3["goal"] == 3 and len(plan3["items"]) == 3
+    assert [it["subject"] for it in plan3["items"]] == ["math", "russian", "world"]
+    assert subjects == ["math", "russian", "world"] and school is None
+    page3 = client.get("/u2/today").text
+    assert "Цель дня: 0 из 3" in page3 and "Литературное чтение" not in page3
+
+
+def test_grade4_more_reaches_reading_on_third_extra_slot(client, monkeypatch):  # noqa: F811
+    from app import primary
+    from app.db import connect
+    _umedu(monkeypatch)
+    assert [primary._slot_subject(s, 4) for s in range(10)] == [
+        "math", "russian", "reading", "world", "math", "russian", "reading", "math", "russian", "reading"]
+    assert [primary._slot_subject(s, 3) for s in range(7)] == [
+        "math", "russian", "world", "math", "russian", "math", "russian"]
+    sid = _student(client, "yaromir4more")
+    # кнопка «Ещё» трижды: счётчик дополнительных слотов знает про четвёртый базовый слот 4 класса
+    csrf = _csrf(client.get("/u2/today").text)
+    for n in (1, 2, 3):
+        assert client.post("/u2/today/more", data={"csrf": csrf}, follow_redirects=False).status_code == 303
+        with connect() as conn:
+            assert primary.day_extra(conn, sid, grade=4) == n
+            assert len(primary.today_plan(conn, sid, 4, extra=n)["items"]) == 4 + n
+    with connect() as conn:
+        plan = primary.today_plan(conn, sid, 4, extra=3)
+    assert plan["goal"] == 4 and plan["extra"] == 3 and len(plan["items"]) == 7
+    assert [it["subject"] for it in plan["items"]] == ["math", "russian", "reading", "world", "math", "russian", "reading"]
+    assert [it["extra"] for it in plan["items"]] == [False] * 4 + [True] * 3
+    assert _kind(plan["items"][6]["id"]) in BANKS
+
+
+def test_reading_more_and_practice_never_repeat_same_card_in_a_row(client, monkeypatch):  # noqa: F811
+    from app import primary
+    from app.db import connect
+    _umedu(monkeypatch)
+    sid = _student(client, "yaromir4gen")
+    random.seed(20261130)
+    # 20 «Ещё» подряд: слоты чтения — 2-й базовый и каждый третий дополнительный, все с разными карточками
+    with connect() as conn:
+        plan = primary.today_plan(conn, sid, 4, extra=20)
+    reading = [it["id"] for it in plan["items"] if it["subject"] == "reading"]
+    assert len(reading) == 7 and len(set(reading)) == 7            # слоты 2, 6, 9, 12, 15, 18, 21
+    assert all(_kind(i) in BANKS for i in reading)
+    # 20 подряд «Тренировать эту тему» с верным ответом после каждого: пока есть нерешённые — без повторов,
+    # «Дальше» после ответа — другая карточка чтения
+    with connect() as conn:
+        ids = []
+        for _ in range(20):
+            task = primary.practice_task(conn, sid, 4, "reading")
+            assert task is not None and task["subject"] == "reading" and task["grade"] == 4
+            assert not ids or task["id"] != ids[-1]
+            ids.append(task["id"])
+            ok, nxt, _note = primary.answer(conn, sid, task, task["accept"][0])
+            assert ok and nxt is not None and nxt["subject"] == "reading" and nxt["id"] != task["id"]
+        assert len(set(ids)) == len(ids)
+    # всё решено — повтор допустим, но не подряд один id: любая карточка предмета, кроме последних попыток
+    with connect() as conn:
+        for task_id in _all_ids():
+            primary.record(conn, sid, primary.get_task(task_id), True, "ок")
+        assert _reading(conn, sid)["done"] == CARDS
+        repeats = []
+        for _ in range(20):
+            task = primary.practice_task(conn, sid, 4, "reading")
+            assert task is not None and task["subject"] == "reading"
+            assert task["id"] not in repeats[-primary.RECENT_LIMIT:]                # не из последних попыток
+            repeats.append(task["id"])
+            nxt = primary.next_open(4, "reading", task["id"], set(_all_ids()), exclude=repeats[-primary.RECENT_LIMIT:])
+            assert nxt is not None and nxt["subject"] == "reading" and nxt["id"] != task["id"]
+            primary.record(conn, sid, task, True, task["accept"][0])
+        assert len(set(repeats)) > 1
+
+
+def test_reading_progress_counts_generator_cards(client, monkeypatch):  # noqa: F811
+    from app import primary
+    from app.db import connect
+    _umedu(monkeypatch)
+    sid = _student(client, "yaromir4sum")
+    quarters = {t["quarter"] for t in curriculum.topics_for("school_russia", 4, "reading")}
+    with connect() as conn:
+        assert primary.tasks_for(4, "reading") == [] and primary.groups(4, "reading", set()) == []
+        subj = _reading(conn, sid)
+        assert (subj["done"], subj["total"], subj["title"], subj["emoji"]) == (0, CARDS, "Литературное чтение", "📚")
+        assert [s["id"] for s in primary.summary(conn, sid, 4)["subjects"]] == ["math", "russian", "reading", "world"]
+        view = primary.subject_view(conn, sid, 4, "reading")
+        assert (view["done"], view["total"], view["groups"]) == (0, CARDS, [])
+        assert view["program"]["authors"]["reading"] == "Л. Ф. Климанова, В. Г. Горецкий"
+        assert view["focus"] and len(view["quarters"]) == len(quarters)
+        assert [s["id"] for s in primary.school_view(conn, sid, 4)["subjects"]] == ["math", "russian", "reading"]
+    task = primary.get_task(_all_ids()[0])
+    with connect() as conn:
+        assert primary.answer(conn, sid, task, task["accept"][0])[0] is True
+        assert (_reading(conn, sid)["done"], primary.subject_view(conn, sid, 4, "reading")["done"]) == (1, 1)
+        assert [r["title"] for r in primary.summary(conn, sid, 4)["recent"]] == ["Литературное чтение"]
+    # страница предмета, «Уроки» и «Успехи» открываются с чтением — пустой пул статики не мешает
+    page = client.get("/u2/p/reading")
+    assert page.status_code == 200 and "Литературное чтение" in page.text and "Л. Ф. Климанова" in page.text
+    assert "Верно 1 из %d" % CARDS in page.text
+    assert "📚 Литературное чтение" in client.get("/u2/subjects").text
+    assert "📚 Литературное чтение" in client.get("/u2/progress").text

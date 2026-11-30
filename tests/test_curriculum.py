@@ -4,6 +4,7 @@ from datetime import date, datetime
 from test_app import client  # noqa: F401  — добавляет корень в sys.path
 
 from app.content import curriculum, primary_gen
+from app.content.primary_lit_banks import BANKS, SECTION_TITLES
 
 # id → (четверть, название, виды генератора) — как в программе «Школа России»
 _EXPECTED = {
@@ -20,6 +21,9 @@ _EXPECTED = {
     "m4verb": (4, "Спряжение глаголов", ("conj",)),
     "m4syn": (4, "Синтаксис", ("syn",)),
 }
+# литературное чтение: раздел учебника = вид = тема; в реестре только разделы, чей банк уже есть
+_READING = tuple((tid, q, kind) for tid, q, kind in curriculum.READING_SECTIONS if kind in BANKS)
+_EXPECTED.update({tid: (q, SECTION_TITLES[kind], (kind,)) for tid, q, kind in _READING})
 
 
 def test_quarter_follows_school_terms():
@@ -51,11 +55,14 @@ def test_default_program_and_switcher_list():
 def test_topics_match_program_and_cover_all_quarters():
     math = curriculum.topics_for("school_russia", 4, "math")
     russian = curriculum.topics_for("school_russia", 4, "russian")
+    reading = curriculum.topics_for("school_russia", 4, "reading")
     assert [t["id"] for t in math] == ["m4numbers", "m4muldiv", "m4units", "m4motion", "m4frac", "m4measure"]
     assert [t["id"] for t in russian] == ["m4spell", "m4ncase", "m4adj", "m4pron", "m4verb", "m4syn"]
     for subject in ("math", "russian"):
         assert {t["quarter"] for t in curriculum.topics_for("school_russia", 4, subject)} == {1, 2, 3, 4}
-    assert [t["id"] for t in curriculum.topics_for("school_russia", 4)] == [t["id"] for t in math] + [t["id"] for t in russian]
+    assert [t["id"] for t in reading] == [tid for tid, _q, _kind in _READING]      # разделы чтения — только с банком
+    assert [t["id"] for t in curriculum.topics_for("school_russia", 4)] == (
+        [t["id"] for t in math] + [t["id"] for t in russian] + [t["id"] for t in reading])
     assert curriculum.topics_for("school_russia", 3) == []
     assert curriculum.topics_for("school_russia", 4, "world") == []
     assert curriculum.topics_for("нет-такой-программы", 4) == []
@@ -67,7 +74,7 @@ def test_topic_fields_are_complete_and_stable():
     for t in curriculum.TOPICS:
         assert set(t) == {"id", "program", "grade", "subject", "quarter", "title", "kinds"}
         assert t["program"] == curriculum.DEFAULT_PROGRAM and t["grade"] == 4
-        assert t["subject"] in ("math", "russian") and t["title"]
+        assert t["subject"] in ("math", "russian", "reading") and t["title"]
         quarter, title, kinds = _EXPECTED[t["id"]]
         assert (t["quarter"], t["title"], t["kinds"]) == (quarter, title, kinds), t["id"]
         assert t["id"].isascii() and t["id"].isalnum()                 # без дефисов: не путать с gen-...

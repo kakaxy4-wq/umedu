@@ -6,8 +6,15 @@
 
 Учебные четверти РФ (типичные каникулы): 1-я — 1 сен—31 окт, 2-я — 1 ноя—31 дек,
 3-я — 1 янв—31 мар, 4-я — 1 апр—31 авг (май—август считаем 4-й четвертью, летом — тоже).
+
+Литературное чтение 4 класса: раздел учебника = вид генератора = тема программы. Тема попадает
+в реестр только когда банк вида уже есть (primary_lit_banks.BANKS) — иначе генератор не смог бы
+собрать её задания; с появлением банка тема появляется сама.
 """
 from datetime import date
+
+from .primary_lit_banks import BANKS as _LIT_BANKS
+from .primary_lit_banks import SECTION_TITLES as _LIT_TITLES
 
 DEFAULT_PROGRAM = "school_russia"
 
@@ -15,12 +22,13 @@ PROGRAMS = {
     "school_russia": {
         "id": "school_russia",
         "title": "Школа России",
-        "authors": {"math": "М. И. Моро", "russian": "В. П. Канакина, В. Г. Горецкий"},
+        "authors": {"math": "М. И. Моро", "russian": "В. П. Канакина, В. Г. Горецкий",
+                    "reading": "Л. Ф. Климанова, В. Г. Горецкий"},
         "grades": (4,),
     },
 }
 
-SUBJECTS = ("math", "russian")
+SUBJECTS = ("math", "russian", "reading")
 QUARTERS = (1, 2, 3, 4)
 
 
@@ -45,6 +53,28 @@ TOPICS = [
     _t("m4verb", 4, "Спряжение глаголов", ("conj",), subject="russian"),
     _t("m4syn", 4, "Синтаксис", ("syn",), subject="russian"),
 ]
+
+# ------------------------------------------------------------- литературное чтение, 4 класс
+# Разделы учебника в его порядке: (id темы, четверть, вид генератора — банк раздела). Название тема берёт
+# из SECTION_TITLES. В TOPICS раздел попадает, только когда его банк уже есть в BANKS.
+READING_SECTIONS = (
+    ("r4chron", 1, "lchron"),
+    ("r4clas", 1, "lclas"),
+    ("r4poet1", 2, "lpoet1"),
+    ("r4tales", 2, "ltales"),
+    ("r4time", 3, "ltime"),
+    ("r4child", 3, "lchild"),
+    ("r4poet2", 3, "lpoet2"),
+    ("r4nature", 3, "lnature"),
+    ("r4poet3", 4, "lpoet3"),
+    ("r4home", 4, "lhome"),
+    ("r4fant", 4, "lfant"),
+    ("r4world", 4, "lworld"),
+    ("r4fable", 4, "lfable"),
+)
+
+TOPICS += [_t(tid, quarter, _LIT_TITLES[kind], (kind,), subject="reading")
+           for tid, quarter, kind in READING_SECTIONS if kind in _LIT_BANKS]
 
 _BY_ID = {t["id"]: t for t in TOPICS}
 
@@ -116,6 +146,20 @@ def _validate():
             raise RuntimeError("id темы — латиница и цифры без дефисов: %s" % t["id"])
         if not t["kinds"] or any(not isinstance(k, str) or not k or "-" in k for k in t["kinds"]):
             raise RuntimeError("у темы нет видов генератора: %s" % t["id"])
+    # разделы литературного чтения: id и четверти корректны, у каждого банка есть раздел (тема) в учебнике
+    ids, kinds = set(), set()
+    for tid, quarter, kind in READING_SECTIONS:
+        if tid in ids or not tid.isascii() or not tid.isalnum() or quarter not in QUARTERS:
+            raise RuntimeError("ошибка в разделе литературного чтения: %s" % tid)
+        if kind not in _LIT_TITLES:
+            raise RuntimeError("у раздела литературного чтения нет названия: %s" % kind)
+        ids.add(tid)
+        kinds.add(kind)
+    if set(_LIT_BANKS) - kinds:
+        raise RuntimeError("банк литературного чтения без раздела в учебнике: %s" % ", ".join(sorted(set(_LIT_BANKS) - kinds)))
+    for tid in ids & set(_BY_ID):
+        if _BY_ID[tid]["subject"] != "reading":
+            raise RuntimeError("id раздела литературного чтения занят темой другого предмета: %s" % tid)
 
 
 _validate()

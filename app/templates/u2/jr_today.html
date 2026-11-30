@@ -18,7 +18,7 @@
   </form>
   {% else %}
   <h2>На сегодня всё</h2>
-  <p>Три задания дня сделаны. Завтра здесь будут новые.</p>
+  <p>{% if day.goal == 1 %}Задание дня сделано.{% else %}{{ goal_phrase }} дня сделаны.{% endif %} Завтра здесь будут новые.</p>
   {% endif %}
 </section>
 {% endif %}
@@ -44,12 +44,14 @@
     <input type="hidden" name="csrf" value="{{ user.csrf }}">
     <input type="hidden" name="subject" value="{{ s.id }}">
     <h3>{{ s.emoji }} {{ s.title }}</h3>
-    <div class="jr-chips">
+    {% if s.now %}
+    <div class="jr-chips" role="group" aria-label="Темы предмета">
       {% for t in s.now %}
       <button class="jr-chip{{ ' on' if s.focus and s.focus.id == t.id else '' }}" name="topic" value="{{ t.id }}"
         aria-pressed="{{ 'true' if s.focus and s.focus.id == t.id else 'false' }}">{{ t.title }}</button>
       {% endfor %}
     </div>
+    {% endif %}
     {% if s.focus %}<p class="jr-chosen">Выбрано: {{ s.focus.title }}</p>{% endif %}
     {% if s.later %}
     <details class="jr-details"><summary>Другие четверти</summary>

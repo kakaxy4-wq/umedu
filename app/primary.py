@@ -48,6 +48,18 @@ def subjects_for(grade):
     плюс литературное чтение (тема — только у 4 класса, поэтому и план дня у него длиннее)."""
     return tuple(s for s in SUBJECTS if not GRADE_ONLY.get(s["id"]) or grade in GRADE_ONLY[s["id"]])
 
+
+def has_subject(grade, subject_id):
+    """Есть ли предмет в этом классе (литературного чтения в 3 классе нет — страница предмета даёт 404)."""
+    return any(s["id"] == subject_id for s in subjects_for(grade))
+
+
+def subjects_line(grade):
+    """Предметы класса одной строкой для текстов интерфейса: «Математика, русский язык, литературное
+    чтение и окружающий мир»."""
+    titles = [s["title"] for s in subjects_for(grade)]
+    return titles[0] if len(titles) < 2 else ", ".join(titles[:-1]) + " и " + titles[-1]
+
 # Страницы средних классов и игр. /u2/subjects не прячем: это не /u2/subject/.
 _HIDE = re.compile(
     r"^/(?:oge|bots|season|shop|playground|trainer|lesson|task|homework|today|checks|map|"
@@ -514,16 +526,39 @@ def _quarter_title(quarter):
     return "%d-я четверть" % quarter
 
 
-def _quarters(program, grade, subject, focus, today):
-    """Темы предмета по четвертям: current — текущая четверть, focus — тему сейчас проходим."""
+def _topic_progress(grade, topic, solved):
+    """(решено, всего) по теме, у которой виды — банки карточек (литературное чтение: раздел = банк,
+    каждую карточку решают отдельно). У процедурных видов и статики — (0, 0): конечного «всего» нет."""
+    kinds = [k for k in curriculum.kinds_for(topic) if k in _LIT_BANKS]
+    if not kinds:
+        return 0, 0
+    done = sum(1 for k in kinds for i in range(len(_LIT_BANKS[k])) if "gen-%s-%d" % (k, i) in solved)
+    return done, sum(len(_LIT_BANKS[k]) for k in kinds)
+
+
+def _quarters(program, grade, subject, focus, today, solved=()):
+    """Темы предмета по четвертям: current — текущая четверть, focus — тему сейчас проходим.
+    solved — решённые id: теме-банку добавляем done/total (для списка тем предмета)."""
     current = curriculum.current_quarter(today)
     out = []
     for t in curriculum.topics_for(program, grade, subject):
         if not out or out[-1]["quarter"] != t["quarter"]:
             out.append({"quarter": t["quarter"], "title": _quarter_title(t["quarter"]),
                         "current": t["quarter"] == current, "topics": []})
-        out[-1]["topics"].append({**t, "focus": bool(focus) and t["id"] == focus["id"]})
+        done, total = _topic_progress(grade, t, solved)
+        out[-1]["topics"].append({**t, "focus": bool(focus) and t["id"] == focus["id"],
+                                  "done": done, "total": total})
     return out
+
+
+def _chips_quarter(quarters, focus):
+    """Четверть, чьи темы показываем чипами сверху: текущая; если в ней тем предмета нет (у литературного
+    чтения раздел четверти появляется вместе с банком карточек) — четверть темы по умолчанию, чтобы
+    выбранная тема не пряталась в «Других четвертях», а ряд чипов не оставался пустым."""
+    shown = next((q for q in quarters if q["current"] and q["topics"]), None)
+    if shown is None and focus:
+        shown = next((q for q in quarters if any(t["id"] == focus["id"] for t in q["topics"])), None)
+    return shown
 
 
 def school_view(conn, sid, grade, today=None):
@@ -540,15 +575,16 @@ def school_view(conn, sid, grade, today=None):
             continue
         focus = get_focus_topic(conn, sid, grade, subj["id"], today)
         quarters = _quarters(program["id"], grade, subj["id"], focus, today)
+        shown = _chips_quarter(quarters, focus)
         subjects.append({**subj, "focus": focus, "quarters": quarters,
-                         "now": next((q["topics"] for q in quarters if q["current"]), []),
-                         "later": [q for q in quarters if not q["current"]]})
+                         "now": shown["topics"] if shown else [],
+                         "later": [q for q in quarters if q is not shown]})
     return {"program": dict(program), "quarter": quarter, "quarter_title": _quarter_title(quarter), "subjects": subjects}
 
 
 def subject_view(conn, sid, grade, subject_id, today=None):
     subj = SUBJECT_BY_ID.get(subject_id)
-    if not subj:
+    if not subj or not has_subject(grade, subject_id):
         return None
     today = today or config.today()
     solved = _solved(conn, sid)
@@ -566,7 +602,7 @@ def subject_view(conn, sid, grade, subject_id, today=None):
             "done": done, "total": total,
             "program": dict(program) if program else None, "focus": focus["id"] if focus else None,
             "focus_topic": focus,
-            "quarters": _quarters(program["id"], grade, subject_id, focus, today) if program else []}
+            "quarters": _quarters(program["id"], grade, subject_id, focus, today, solved) if program else []}
 
 
 def answer(conn, sid, task, given):

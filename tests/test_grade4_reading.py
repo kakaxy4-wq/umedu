@@ -234,3 +234,106 @@ def test_reading_progress_counts_generator_cards(client, monkeypatch):  # noqa: 
     assert "Верно 1 из %d" % CARDS in page.text
     assert "📚 Литературное чтение" in client.get("/u2/subjects").text
     assert "📚 Литературное чтение" in client.get("/u2/progress").text
+
+
+def test_grade4_today_has_reading_card_and_four_cards(client, monkeypatch):  # noqa: F811
+    _umedu(monkeypatch)
+    _student(client, "yaromir4today")
+    page = client.get("/u2/today").text
+    assert "Литературное чтение" in page
+    assert "Цель дня: 0 из 4" in page
+    assert page.count('class="u2-card u2-link jr-card') >= 4
+
+
+def test_grade3_today_has_no_reading(client, monkeypatch):  # noqa: F811
+    _umedu(monkeypatch)
+    _student(client, "yaromir3noread", grade=3)
+    page = client.get("/u2/today").text
+    assert "Литературное чтение" not in page
+    assert "Цель дня: 0 из 3" in page
+    assert page.count('class="u2-card u2-link jr-card') == 3
+
+
+def test_reading_subject_page_no_zero_of_zero(client, monkeypatch):  # noqa: F811
+    _umedu(monkeypatch)
+    _student(client, "yaromir4subj")
+    page = client.get("/u2/p/reading")
+    assert page.status_code == 200
+    assert "Литературное чтение" in page.text
+    assert "0 из 0" not in page.text
+    assert "Верно 0 из 0" not in page.text
+
+
+def test_reading_topic_choice_student_and_parent_and_rejects(client, monkeypatch):  # noqa: F811
+    from app import primary
+    from app.db import connect
+    from test_app import _fam_csrf
+    from test_primary import _child
+
+    _umedu(monkeypatch)
+    sid = _student(client, "yaromir4topic")
+    topics = curriculum.topics_for("school_russia", 4, "reading")
+    own = topics[1]["id"] if len(topics) > 1 else topics[0]["id"]
+
+    # ученик меняет тему чтения (с CSRF)
+    page = client.get("/u2/today").text
+    csrf = _csrf(page)
+    r = client.post("/u2/today/focus", data={"csrf": csrf, "subject": "reading", "topic": own},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    assert primary.get_pref(connect(), sid, "topic_reading") == own
+
+    # чужая тема / чужой предмет — отказ
+    for bad_topic in ("m4muldiv", "m4ncase", "no-such"):
+        r = client.post("/u2/today/focus", data={"csrf": csrf, "subject": "reading", "topic": bad_topic},
+                        follow_redirects=False)
+        assert r.status_code == 400
+    r = client.post("/u2/today/focus", data={"subject": "reading", "topic": own})
+    assert r.status_code == 403  # без CSRF
+
+    # родитель меняет тему чтения (с CSRF)
+    client.cookies.clear()
+    from app import students
+    students._signups.clear()
+    form = {"pname": "Мама", "plogin": "mama4r", "ppassword": "dlinnyi-parol", "name": "Яромир",
+            "grade": 4, "login": "yaromir4ptopic", "password": "kot-luna-27", "consent": "1"}
+    r = client.post("/family/new-child", data=form, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    sid2 = connect().execute("SELECT id FROM users WHERE username = 'yaromir4ptopic'").fetchone()[0]
+    card = client.get("/family/child/%d" % sid2).text
+    assert "Литературное чтение" in card
+    r = client.post("/family/child/%d/topic" % sid2,
+                    data={"csrf": _fam_csrf(card), "subject": "reading", "topic": own},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    assert primary.get_pref(connect(), sid2, "topic_reading") == own
+    # чужая тема/предмет для родителя — отказ
+    for bad_subject, bad_topic in (("reading", "m4muldiv"), ("math", own), ("world", own)):
+        r = client.post("/family/child/%d/topic" % sid2,
+                        data={"csrf": _fam_csrf(card), "subject": bad_subject, "topic": bad_topic},
+                        follow_redirects=False)
+        assert r.status_code in (400, 404)
+
+
+def test_reading_answer_route_counts(client, monkeypatch):  # noqa: F811
+    from app import primary
+    from app.db import connect
+
+    _umedu(monkeypatch)
+    sid = _student(client, "yaromir4ans")
+    page = client.get("/u2/today").text
+    csrf = _csrf(page)
+    with connect() as conn:
+        plan = primary.today_plan(conn, sid, 4)
+    reading = next(it for it in plan["items"] if it["subject"] == "reading")
+    task = primary.get_task(reading["id"])
+    assert task and task["subject"] == "reading"
+    r = client.post("/u2/p/reading/%s" % reading["id"],
+                    data={"csrf": csrf, "answer": task["accept"][0]})
+    assert r.status_code == 200
+    assert "Верно" in r.text
+    with connect() as conn:
+        done = conn.execute(
+            "SELECT ok FROM primary_attempt WHERE student_id=? AND task_id=? ORDER BY id DESC LIMIT 1",
+            (sid, reading["id"])).fetchone()
+    assert done and done[0] == 1

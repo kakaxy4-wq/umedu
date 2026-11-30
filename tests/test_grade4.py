@@ -47,7 +47,7 @@ def test_grade4_focus_plan_practice_more_and_hint(client, monkeypatch):  # noqa:
     assert "Что сейчас проходим в школе?" in today
     assert "Умножение и деление" in today and "Падежи существительных" in today
     assert "Другие четверти" in today and "Школа России" in today
-    assert "Три задания на сегодня" in today and "Хочешь больше — жми Ещё" in today
+    assert "Четыре задания на сегодня" in today and "Хочешь больше — жми Ещё" in today
     assert "Выбрано: Умножение и деление" in today
 
     csrf = _csrf(today)

@@ -25,7 +25,7 @@
   <h2>{{ school_title or "Начальная школа" }}</h2>
   <p>{{ school_lead or "Математика, русский язык и окружающий мир. ОГЭ, программирование и интерактивные модели этому классу не показываются." }}</p>
   <ul>
-    {% for s in jr.subjects %}<li>{{ s.emoji }} {{ s.title }}: верно {{ s.done }} из {{ s.total }}</li>{% endfor %}
+    {% for s in jr.subjects %}<li>{{ s.emoji }} {{ s.title }}{% if s.total %}: верно {{ s.done }} из {{ s.total }}{% endif %}</li>{% endfor %}
   </ul>
 </section>
 {% endif %}
@@ -38,12 +38,14 @@
     {{ fam_csrf(fam) }}
     <input type="hidden" name="subject" value="{{ s.id }}">
     <h3>{{ s.emoji }} {{ s.title }}</h3>
-    <div class="jr-chips">
+    {% if s.now %}
+    <div class="jr-chips" role="group" aria-label="Темы предмета">
       {% for t in s.now %}
       <button class="jr-chip{{ ' on' if s.focus and s.focus.id == t.id else '' }}" name="topic" value="{{ t.id }}"
         aria-pressed="{{ 'true' if s.focus and s.focus.id == t.id else 'false' }}">{{ t.title }}</button>
       {% endfor %}
     </div>
+    {% endif %}
     {% if s.focus %}<p class="jr-chosen">Выбрано: {{ s.focus.title }}</p>{% endif %}
     {% if s.later %}
     <details class="jr-details"><summary>Другие четверти</summary>

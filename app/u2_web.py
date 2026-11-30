@@ -151,6 +151,18 @@ def _day_extra(conn, sid, st, mod):
     return mod.day_extra(conn, sid, grade=st["grade"]) if mod is primary else mod.day_extra(conn, sid)
 
 
+_NUM_WORDS = ("ноль", "одно", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять", "десять")
+
+
+def _tasks_phrase(n):
+    """Число заданий словами, как пишут в начале предложения: «Три задания» (3 класс), «Четыре задания»
+    (4 класс), «Пять заданий»; больше десяти — цифрой."""
+    n = max(0, int(n))
+    many = 11 <= n % 100 <= 14 or n % 10 == 0 or n % 10 >= 5
+    noun = "заданий" if many else ("задание" if n % 10 == 1 else "задания")
+    return ("%s %s" % (_NUM_WORDS[n] if n < len(_NUM_WORDS) else n, noun)).capitalize()
+
+
 @router.get("/today", response_class=HTMLResponse)
 def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
     found = _school_student(conn, user)
@@ -167,11 +179,12 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
                             if not it.get("over"))
             mins_line = "На сегодня около %s. Хочешь больше — жми «Ещё»." % junior.ru_minutes(total)
         elif mod is primary:
-            mins_line = "Три задания на сегодня. Хочешь больше — жми Ещё."
+            # число заданий словами и по классу: 3 класс — три, 4 класс — четыре (с литературным чтением)
+            mins_line = "%s на сегодня. Хочешь больше — жми Ещё." % _tasks_phrase(day["goal"])
         school = primary.school_view(conn, sid, st["grade"]) if mod is primary else None
         return _page(request, conn, user, "today", "u2/jr_today.html",
                      plan=day["items"], day=day, grade=st["grade"], can_more=True,
-                     mins_line=mins_line, school=school)
+                     mins_line=mins_line, goal_phrase=_tasks_phrase(day["goal"]), school=school)
     sid, today = need_sid(conn, user), config.today()
     cards = _cards(conn, sid, today)
     if not cards:
@@ -966,11 +979,18 @@ def _primary_task(conn, user, subject_id, task_id):
         raise HTTPException(404)
     sid, st, mod = found
     task = mod.get_task(task_id)
-    if subject_id not in mod.SUBJECT_BY_ID or not task:
+    if not task or not _primary_subject_ok(mod, st, subject_id):
         raise HTTPException(404)
     if task["subject"] != subject_id or task["grade"] != st["grade"]:
         raise HTTPException(404)
     return sid, st, task, mod
+
+
+def _primary_subject_ok(mod, st, subject_id):
+    """Предмет есть у модуля и в этом классе: литературного чтения в 3 классе нет — 404, как и чужой предмет."""
+    if subject_id not in mod.SUBJECT_BY_ID:
+        return False
+    return primary.has_subject(st["grade"], subject_id) if mod is primary else True
 
 
 @router.get("/p/{subject_id}", response_class=HTMLResponse)
@@ -979,7 +999,7 @@ def u2_primary_subject(subject_id: str, request: Request, conn=Depends(get_db), 
     if not found:
         raise HTTPException(404)
     sid, st, mod = found
-    if subject_id not in mod.SUBJECT_BY_ID:
+    if not _primary_subject_ok(mod, st, subject_id):
         raise HTTPException(404)
     view = mod.subject_view(conn, sid, st["grade"], subject_id)
     return _page(request, conn, user, "subjects", "u2/jr_subject.html", view=view, grade=st["grade"])
@@ -993,7 +1013,7 @@ def u2_primary_practice(subject_id: str, request: Request, conn=Depends(get_db),
     if not found or found[2] is not primary:
         raise HTTPException(404)
     sid, st, mod = found
-    if subject_id not in mod.SUBJECT_BY_ID:
+    if not _primary_subject_ok(mod, st, subject_id):
         raise HTTPException(404)
     with conn:
         task = mod.practice_task(conn, sid, st["grade"], subject_id)

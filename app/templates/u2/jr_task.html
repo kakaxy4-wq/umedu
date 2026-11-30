@@ -3,7 +3,8 @@
 {% block content %}
 <p class="u2-back"><a href="/u2/today">← Сегодня</a></p>
 <p class="jr-topic">{{ course.emoji }} {{ task.topic }}</p>
-<h1 class="u2-h1 jr-prompt">{{ task.prompt }}</h1>
+{# строки цитат в условии разделены « / » (как в учебнике) — показываем каждую строку с новой строки #}
+<h1 class="u2-h1 jr-prompt{% if task.prompt|length > 80 %} long{% endif %}">{% for line in task.prompt.split(' / ') %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</h1>
 {% if res and res.ok %}
 <section class="u2-card u2-res ok">
   <h2>Верно!</h2>

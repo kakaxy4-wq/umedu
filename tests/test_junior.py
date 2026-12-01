@@ -37,6 +37,7 @@ def test_tasks_and_punctuation():
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
     expected[(8, "math")] = 144  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in) + 24 «Степень с целым показателем» (jm8pw)
     expected[(8, "geom")] = 72  # «Четырёхугольники» (jg8qd) + «Подобие треугольников» (jg8sm) + «Окружность» (jg8cr)
+    expected[(8, "russian")] = 44  # 24 старых + 20 «Словосочетание» (jru8ph)
     assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:
@@ -83,7 +84,7 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 40
+    assert len(items) == 41
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]
@@ -539,5 +540,27 @@ def test_grade8_circle_block():
         assert " / " not in t["prompt"], t["id"]
         if t.get("figure"):
             assert junior.figure_ok(t["figure"]), t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+def test_grade8_phrase_block():
+    """jru8ph-01…20 — тема «Словосочетание»; теория к ней — пятый номер jr-rus-8. Старые ключи 1–4 на месте."""
+    from app import junior, theory
+    rus8 = junior.tasks_for(8, "russian")
+    ph = [t for t in rus8 if t["id"].startswith("jru8ph-")]
+    assert [t["id"] for t in ph] == ["jru8ph-%02d" % n for n in range(1, 21)]
+    assert [t["id"] for t in rus8[:24]] == ["jru8-%02d" % n for n in range(1, 25)]
+    assert rus8[24:44] == ph
+    assert {t["topic"] for t in ph} == {"Словосочетание"}
+    keys = junior.topic_keys(8, "russian")
+    assert keys["Вводные слова"] == 1 and keys["Словосочетание"] == 5
+    assert junior.theory_key_exists("jr-rus-8", 5) and theory.get("jr-rus-8", 5)["topic"] == "Словосочетание"
+    assert len({t["prompt"] for t in ph}) == 20
+    for t in ph:
+        first = t["accept"][0]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        assert "числа" not in junior.hint_for(t).lower(), t["id"]
         for a in t["accept"]:
             assert junior.check(t, a), (t["id"], a)

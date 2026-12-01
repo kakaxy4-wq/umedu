@@ -1,5 +1,5 @@
 {% extends "u2/base.html" %}
-{% block title %}Выбор экзамена{% endblock %}
+{% block title %}{% if grade == 8 and not step %}Как будем заниматься?{% else %}Выбор экзамена{% endif %}{% endblock %}
 {% block content %}
 {% if not step %}
 {% if grade == 8 %}
@@ -20,10 +20,12 @@
   <a class="u2-card u2-link u2-start-choice" href="/u2/start?step=Переводной">
     <h2>Переводной в 9 класс</h2>
     <p>Математика весной: 15 заданий по формату сильных школ, прогноз оценки.</p>
+    <span class="u2-btn ghost u2-start-choice-btn" aria-hidden="true">Выбрать предмет →</span>
   </a>
   <a class="u2-card u2-link u2-start-choice" href="/u2/start?step=ОГЭ">
     <h2>ОГЭ — заранее</h2>
     <p>Формат 9 класса: начни с тем, которые уже прошёл.</p>
+    <span class="u2-btn ghost u2-start-choice-btn" aria-hidden="true">Выбрать предмет →</span>
   </a>
 </div>
 {% else %}

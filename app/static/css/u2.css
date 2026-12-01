@@ -157,14 +157,17 @@ html.u2 .cb-bar { flex-wrap: nowrap; overflow-x: auto; }
 html.u2 .cb-input .btn { background: #fff; color: var(--ultra); border: 1px solid var(--line); border-radius: 12px; }
 .u2-timer { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--line); padding: 8px 0; font-weight: 700; }
 .u2-start-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.u2-start-grid-8 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.u2-start-grid-8 { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; }
 .u2-start-choice { display: flex; flex-direction: column; }
 .u2-start-choice p { flex: 1; }
 .u2-start-choice form { margin-top: auto; }
 .u2-start-choice-btn { width: 100%; margin-top: 12px; }
+.u2-start-choice .u2-start-choice-btn { display: block; text-align: center; }
 @media (max-width: 700px) {
   .u2-start-grid { grid-template-columns: 1fr; }
   .u2-start-grid-8 { grid-template-columns: 1fr; }
+  .u2-path .u2-seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .u2-path .u2-seg button { flex: 1 1 140px; }
 }
 .u2-tab.on { color: var(--text); font-weight: 600; }
 .u2-tab.on .u2-dot { background: var(--ultra); }

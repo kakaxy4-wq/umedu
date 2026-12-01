@@ -36,7 +36,7 @@ def test_tasks_and_punctuation():
     from app import junior
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
     expected[(8, "math")] = 144  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in) + 24 «Степень с целым показателем» (jm8pw)
-    expected[(8, "geom")] = 24  # «Четырёхугольники» (jg8qd)
+    expected[(8, "geom")] = 48  # «Четырёхугольники» (jg8qd) + «Подобие треугольников» (jg8sm)
     assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:
@@ -83,7 +83,7 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 38
+    assert len(items) == 39
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]
@@ -487,5 +487,33 @@ def test_grade8_quadrilaterals_block():
         assert " / " not in t["prompt"], t["id"]
         if t.get("figure"):
             assert junior.figure_ok(t["figure"]), t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+def test_grade8_similarity_block():
+    """jg8sm-01…24 — тема «Подобие треугольников»; теория к ней — второй номер jr-geom-8."""
+    from math import gcd
+    from app import junior, theory
+    geom8 = junior.tasks_for(8, "geom")
+    sm = [t for t in geom8 if t["id"].startswith("jg8sm-")]
+    assert [t["id"] for t in sm] == ["jg8sm-%02d" % n for n in range(1, 25)]
+    assert geom8[24:48] == sm
+    assert {t["topic"] for t in sm} == {"Подобие треугольников"}
+    assert {t["subject"] for t in sm} == {"geom"}
+    keys = junior.topic_keys(8, "geom")
+    assert keys["Четырёхугольники"] == 1 and keys["Подобие треугольников"] == 2
+    assert junior.theory_key_exists("jr-geom-8", 2) and theory.get("jr-geom-8", 2)["topic"] == "Подобие треугольников"
+    assert len({t["prompt"] for t in sm}) == 24 and len({t["accept"][0] for t in sm}) == 24
+    for t in sm:
+        first = t["accept"][0]
+        assert "expr" in t, t["id"]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        if t.get("figure"):
+            assert junior.figure_ok(t["figure"]), t["id"]
+        if "/" in first:
+            num, den = first.split("/")
+            assert gcd(abs(int(num.replace("−", "-"))), int(den)) == 1, t["id"]
         for a in t["accept"]:
             assert junior.check(t, a), (t["id"], a)

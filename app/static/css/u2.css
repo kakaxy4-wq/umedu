@@ -493,3 +493,17 @@ html.u2.junior .jr-details summary { font-size: 18px; color: var(--link); min-he
 @media (max-width: 420px) {
   html.u2.junior .jr-chip { flex-basis: 100%; min-height: 56px; font-size: 20px; }
 }
+
+/* 4 класс, литературное чтение: строки стихов в условии («строка / строка») — отдельный блок-цитата
+   с акцентной полосой слева, каждая строка с новой строки; вопрос после неё — заголовок задания.
+   Цвета только через переменные: в тёмной теме полоса и фон светлеют вместе с --link и --card. */
+.jr-quote-lead { margin: 12px 0 10px; }
+.jr-quote { margin: 0; padding: 14px 18px 14px 20px; border-left: 4px solid var(--link); border-radius: 0 16px 16px 0;
+  background: color-mix(in srgb, var(--link) 7%, var(--card)); font: 500 18px/1.5 var(--body); color: var(--text); }
+.jr-quote-line { display: block; padding-left: 1.1em; text-indent: -1.1em; }   /* перенос длинной строки — с отступом */
+.jr-quote-line + .jr-quote-line { margin-top: 4px; }
+html.u2.junior .jr-quote { font-size: 22px; line-height: 1.45; }
+html.u2.junior h1.jr-prompt.after-quote { margin-top: 18px; }
+@media (max-width: 420px) {
+  html.u2.junior .jr-quote { padding: 12px 14px 12px 16px; font-size: 21px; }
+}

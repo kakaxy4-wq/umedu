@@ -1,6 +1,8 @@
 """Литературное чтение 4 класса: темы программы, выбор темы, план дня с четвёртым слотом, «Ещё» доходит
-до чтения, пустой статический пул не мешает (задания даёт генератор, повтор — не подряд одно и то же)."""
+до чтения, пустой статический пул не мешает (задания даёт генератор, повтор — не подряд одно и то же),
+строки стихов в условии — отдельным блоком-цитатой, в ленте родителя условие короткое."""
 import random
+import re
 from datetime import date
 
 from test_app import client, login  # noqa: F401
@@ -333,3 +335,96 @@ def test_reading_answer_route_counts(client, monkeypatch):  # noqa: F811
             "SELECT ok FROM primary_attempt WHERE student_id=? AND task_id=? ORDER BY id DESC LIMIT 1",
             (sid, reading["id"])).fetchone()
     assert done and done[0] == 1
+
+
+def test_split_quote_breaks_verse_prompt_into_lead_lines_question():
+    from app import primary
+
+    split = primary.split_quote
+    # цитата со « / »: вводная часть, строки стихов и вопрос после цитаты
+    assert split("Прочитай строки: «Подруга дней моих суровых, / Голубка дряхлая моя!» Кому они обращены?") == {
+        "lead": "Прочитай строки:", "lines": ["Подруга дней моих суровых,", "Голубка дряхлая моя!"],
+        "question": "Кому они обращены?"}
+    # название в «ёлочках» — не цитата: берём ту, где есть « / »; точку после неё пропускаем, вопрос — с заглавной
+    assert split("Прочитай строки из стихотворения А. С. Пушкина «Туча»: «Последняя туча рассеянной бури! / "
+                 "Одна ты несёшься по ясной лазури…». Что такое лазурь?") == {
+        "lead": "Прочитай строки из стихотворения А. С. Пушкина «Туча»:",
+        "lines": ["Последняя туча рассеянной бури!", "Одна ты несёшься по ясной лазури…"],
+        "question": "Что такое лазурь?"}
+    assert split("В строках «Ещё земли печален вид, / А воздух уж весну дышит» что происходит раньше: земля "
+                 "красивее или воздух весенний?") == {
+        "lead": "В строках", "lines": ["Ещё земли печален вид,", "А воздух уж весну дышит"],
+        "question": "Что происходит раньше: земля красивее или воздух весенний?"}
+    # вопрос стоит перед цитатой («…»?) — заголовком идёт он, вводной части нет
+    assert split("Кто написал строки «Есть в осени первоначальной / Короткая, но дивная пора…»?") == {
+        "lead": "", "lines": ["Есть в осени первоначальной", "Короткая, но дивная пора…"],
+        "question": "Кто написал строки?"}
+    # без цитаты, цитата без « / », пустая строка — None: задание показываем как раньше
+    assert split("Сколько будет 2 + 2?") is None
+    assert split("Прочитай строку летописи: «И повесил Олег щит свой на вратах Царьграда». Что означал щит?") is None
+    assert split("") is None and split(None) is None
+    assert split("«строка / »") is None                             # одна строка — не стихи
+    # все карточки чтения с « / » внутри цитаты разбираются: строки без разделителя, вопрос есть
+    quoted = [i for i in _all_ids() if split(primary.get_task(i)["prompt"])]
+    assert len(quoted) >= 10
+    for i in quoted:
+        q = split(primary.get_task(i)["prompt"])
+        assert len(q["lines"]) >= 2 and all(" / " not in ln for ln in q["lines"]) and q["question"], i
+
+
+def test_reading_task_page_shows_verse_quote_as_block(client, monkeypatch):  # noqa: F811
+    from app import primary
+    _umedu(monkeypatch)
+    _student(client, "yaromir4quote")
+    task = primary.get_task("gen-lclas-1")                           # Ершов: три строки, «О ком они?»
+    q = primary.split_quote(task["prompt"])
+    assert q and len(q["lines"]) == 3 and " / " in task["prompt"]
+    html = client.get("/u2/p/reading/gen-lclas-1").text
+    assert '<p class="jr-quote-lead">%s</p>' % q["lead"] in html
+    assert '<blockquote class="jr-quote">' in html
+    for n, line in enumerate(q["lines"]):                            # каждая строка отдельно, без « / »
+        shown = ("«" if n == 0 else "") + line + ("»" if n == len(q["lines"]) - 1 else "")
+        assert '<span class="jr-quote-line">%s</span>' % shown in html
+    assert '<h1 class="u2-h1 jr-prompt after-quote">%s</h1>' % q["question"] in html
+    assert task["prompt"] not in html and " / " not in html
+    # страница после верного ответа — с той же шапкой условия
+    csrf = _csrf(client.get("/u2/today").text)
+    r = client.post("/u2/p/reading/gen-lclas-1", data={"csrf": csrf, "answer": task["accept"][0]})
+    assert r.status_code == 200 and "Верно" in r.text and '<blockquote class="jr-quote">' in r.text
+    # цитата без « / » и задание математики — как раньше: один заголовок с условием, блока цитаты нет
+    single = next(primary.get_task(i) for i in _all_ids()
+                  if "«" in primary.get_task(i)["prompt"] and not primary.split_quote(primary.get_task(i)["prompt"]))
+    math = primary.tasks_for(4, "math")[0]
+    for other in (single, math):
+        html = client.get("/u2/p/%s/%s" % (other["subject"], other["id"])).text
+        assert "jr-quote" not in html and '<h1 class="u2-h1 jr-prompt' in html and other["prompt"] in html
+    # вывод экранирован: разметки в частях условия на странице нет
+    monkeypatch.setattr(primary, "split_quote", lambda _p: {
+        "lead": "<b>вести</b>", "lines": ["<i>строка</i>", "строка 2"], "question": "<s>вопрос?</s>"})
+    html = client.get("/u2/p/reading/gen-lclas-1").text
+    for raw, escaped in (("<b>вести</b>", "&lt;b&gt;вести&lt;/b&gt;"), ("<i>строка</i>", "&lt;i&gt;строка&lt;/i&gt;"),
+                         ("<s>вопрос?</s>", "&lt;s&gt;вопрос?&lt;/s&gt;")):
+        assert raw not in html and escaped in html
+
+
+def test_parent_feed_shortens_long_prompt(client, monkeypatch):  # noqa: F811
+    from app import primary
+    from app.db import connect
+
+    _umedu(monkeypatch)
+    sid = _student(client, "yaromir4feed")
+    # самое длинное задание чтения с цитатой (Пушкин, «Свет мой, зеркальце!»): верный ответ
+    task = max((primary.get_task(i) for i in _all_ids() if primary.split_quote(primary.get_task(i)["prompt"])),
+               key=lambda t: len(t["prompt"]))
+    assert len(task["prompt"]) > 100
+    with connect() as conn:
+        assert primary.answer(conn, sid, task, task["accept"][0])[0] is True
+    client.cookies.clear()
+    r = client.post("/family/login", data={"username": "mama4", "password": "dlinnyi-parol"}, follow_redirects=False)
+    assert r.status_code == 303
+    page = client.get("/family/child/%d" % sid).text
+    feed = re.search(r'<b class="plus">Верно</b> ([^<]*?) <small class="muted">([^<]*)</small>', page)
+    assert feed and "Литературное чтение" in feed.group(1) and task["topic"] in feed.group(1)
+    short = feed.group(2)
+    assert task["prompt"] not in page                            # целиком условие в ленте нет
+    assert short.endswith("…") and len(short) <= 70 and task["prompt"].startswith(short[:-1])

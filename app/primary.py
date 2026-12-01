@@ -105,6 +105,38 @@ def get_task(task_id):
     return BY_ID.get(task_id) or _gen_task(task_id)
 
 
+# ------------------------------------------------------------------ условие с цитатой из строк стихотворения
+_QUOTED = re.compile(r"«([^»]+)»")
+_VERSE_SLASH = re.compile(r"(?<=\s)/\s*|\s*/(?=\s)")     # « / » между строками стихов (не «и/или» внутри строки)
+_PUNCT_ONLY = re.compile(r"[\s.,;:!?…—-]*")
+_TAIL_PUNCT = " .,;:!?…—-"
+
+
+def split_quote(prompt):
+    """Условие с цитатой из строк стихотворения — тремя частями для экрана задания (литературное
+    чтение: «Прочитай строки: «строка / строка». О ком они?» одним h1 на телефоне — стена текста):
+    {"lead": вводная часть до цитаты, "lines": строки стихов, "question": вопрос после цитаты,
+    с заглавной буквы — он заголовок задания}. Если после цитаты только знак («…»?), вопрос стоит
+    перед ней: заголовком идёт он, lead пустой. Цитаты со « / » в тексте нет (математика, русский,
+    вопросы без стихов) или текст пустой — None: задание показываем как раньше."""
+    text = str(prompt or "").strip()
+    found = next((m for m in _QUOTED.finditer(text) if _VERSE_SLASH.search(m.group(1))), None)
+    if not found:
+        return None
+    lines = [s.strip() for s in _VERSE_SLASH.split(found.group(1))]
+    lines = [s for s in lines if s]
+    lead, tail = text[:found.start()].strip(), text[found.end():].strip()
+    if _PUNCT_ONLY.fullmatch(tail):
+        if not lead:
+            return None
+        lead, tail = "", lead + tail
+    else:
+        tail = tail.lstrip(_TAIL_PUNCT)
+    if not tail or len(lines) < 2:
+        return None
+    return {"lead": lead, "lines": lines, "question": tail[:1].upper() + tail[1:]}
+
+
 # ------------------------------------------------------------------ предпочтения ученика: что проходят в школе
 TOPIC_SUBJECTS = ("math", "russian", "reading")   # темы программы есть только по этим предметам
 _TOPIC_KEYS = tuple("topic_" + s for s in TOPIC_SUBJECTS)

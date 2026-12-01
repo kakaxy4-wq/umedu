@@ -176,7 +176,7 @@
 <h2>Последние успехи</h2>
 {% if primary and jr and jr.recent %}
 {% set wins = jr.recent|selectattr('ok')|list %}
-{% if wins %}<ul class="feed">{% for r in wins %}<li><b class="plus">Верно</b> {{ r.title }} · {{ r.topic }} <small class="muted">{{ r.prompt }}</small></li>{% endfor %}</ul>
+{% if wins %}<ul class="feed">{% for r in wins %}<li><b class="plus">Верно</b> {{ r.title }} · {{ r.topic }} <small class="muted">{{ r.prompt|truncate(70, False, '…', 0) }}</small></li>{% endfor %}</ul>
 {% else %}<p class="muted">Верных ответов пока нет. Ошибки в этот список не попадают.</p>{% endif %}
 {% elif recent %}
 <ul class="feed">{% for e in recent if e.amount >= 0 %}<li><b class="plus">+{{ e.amount }}</b> {{ e.reason }} <small class="muted">{{ e.created_at|dt }}</small></li>{% else %}<li class="muted">Пока нет начислений. Списания сюда не попадают.</li>{% endfor %}</ul>

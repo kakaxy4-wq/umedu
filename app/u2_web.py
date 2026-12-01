@@ -1032,7 +1032,7 @@ def u2_primary_task(subject_id: str, task_id: str, request: Request, conn=Depend
         res = {"ok": False, "reveal": False, "retry": True, "answer": "", "hint": mod.hint_for(task),
                "explain": "", "given": "", "next_id": None, "offer": False, "theory_url": ""}
     return _page(request, conn, user, "today", "u2/jr_task.html", task=mod.public(task), res=res,
-                 course=mod.SUBJECT_BY_ID[subject_id], grade=st["grade"])
+                 quote=primary.split_quote(task["prompt"]), course=mod.SUBJECT_BY_ID[subject_id], grade=st["grade"])
 
 
 @router.post("/p/{subject_id}/{task_id}", response_class=HTMLResponse)
@@ -1054,7 +1054,7 @@ def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: s
         if tkey:
             theory_url = "/u2/learn/%s/%s" % (junior.exam_id_of(task["grade"], task["subject"]), tkey)
     return _page(request, conn, user, "today", "u2/jr_task.html", task=mod.public(task),
-                 course=mod.SUBJECT_BY_ID[subject_id], grade=st["grade"],
+                 quote=primary.split_quote(task["prompt"]), course=mod.SUBJECT_BY_ID[subject_id], grade=st["grade"],
                  res={"ok": ok, "reveal": reveal, "retry": not ok and not reveal,
                       "answer": task["accept"][0] if reveal else "",
                       "hint": mod.hint_for(task), "explain": task["explain"] if reveal else "",

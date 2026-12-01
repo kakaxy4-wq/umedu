@@ -32,7 +32,9 @@ def test_grades_follow_umedu_flag(monkeypatch):
 
 def test_tasks_and_punctuation():
     from app import junior
-    assert junior.counts() == {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
+    expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
+    expected[(8, "math")] = 144  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in) + 24 «Степень с целым показателем» (jm8pw)
+    assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:
         assert junior.check(t, t["accept"][0]), t["id"]
@@ -78,13 +80,177 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 32
+    assert len(items) == 37
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]
         for part in ("rule", "example", "mistakes"):
             assert len(str(it[part])) > 200, (it["slug"], part, len(str(it[part])))
         assert 2 <= it["minutes"] <= 6
+
+
+def _finite_decimal(den):
+    den = int(den)
+    while den % 2 == 0:
+        den //= 2
+    while den % 5 == 0:
+        den //= 5
+    return den == 1
+
+
+def test_grade8_rational_fractions_block():
+    """jm8rd-01…24 — одна тема «Рациональные дроби» сразу после jm8-24; теория к ней — пятый номер."""
+    from math import gcd
+    from app import junior, theory
+    math8 = junior.tasks_for(8, "math")
+    rd = [t for t in math8 if t["id"].startswith("jm8rd-")]
+    assert [t["id"] for t in rd] == ["jm8rd-%02d" % n for n in range(1, 25)]
+    assert [t["id"] for t in math8[:24]] == ["jm8-%02d" % n for n in range(1, 25)]
+    assert math8[24:48] == rd  # следующие темы алгебры идут после этого блока
+    assert {t["topic"] for t in rd} == {"Рациональные дроби"}
+    assert junior.topic_keys(8, "math")["Рациональные дроби"] == 5
+    assert junior.theory_key_exists("jr-math-8", 5) and theory.get("jr-math-8", 5)["topic"] == "Рациональные дроби"
+    assert len({t["prompt"] for t in rd}) == 24 and len({t["accept"][0] for t in rd}) == 24   # без дублей
+    for t in rd:
+        first = t["accept"][0]
+        assert "expr" in t, t["id"]
+        assert first in t["explain"] and first not in t["hint"], t["id"]   # разбор — с ответом, подсказка — без
+        assert first not in junior.hint_for(t), t["id"]                   # и после первой ошибки ответ не покажется
+        assert " / " not in t["prompt"], t["id"]                          # « / » в условии — перенос строки
+        if first.startswith("-"):
+            assert "−" + first[1:] in t["accept"], t["id"]                 # и ASCII-минус, и «−»
+        if "/" in first:
+            num, den = first.split("/")                                   # несократимая запись через слэш
+            assert gcd(abs(int(num.replace("−", "-"))), int(den)) == 1, t["id"]
+            assert _finite_decimal(den), t["id"]                          # иначе expr не сверить с accept
+            decimals = {a for a in t["accept"] if "," in a or "." in a}
+            assert {a.replace(",", ".") for a in decimals} == {"%.15g" % (int(num.replace("−", "-")) / int(den))}, t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+
+def test_grade8_square_roots_block():
+    """jm8sr-01…24 — одна тема «Квадратные корни» сразу после jm8rd-24; теория к ней — шестой номер."""
+    from app import junior, theory
+    math8 = junior.tasks_for(8, "math")
+    sr = [t for t in math8 if t["id"].startswith("jm8sr-")]
+    assert [t["id"] for t in sr] == ["jm8sr-%02d" % n for n in range(1, 25)]
+    assert math8[48:72] == sr  # после блока рациональных дробей
+    assert {t["topic"] for t in sr} == {"Квадратные корни"}
+    assert junior.topic_keys(8, "math")["Квадратные корни"] == 6
+    assert junior.theory_key_exists("jr-math-8", 6) and theory.get("jr-math-8", 6)["topic"] == "Квадратные корни"
+    assert len({t["prompt"] for t in sr}) == 24 and len({t["accept"][0] for t in sr}) == 24   # без дублей
+    for t in sr:
+        first = t["accept"][0]
+        assert "expr" in t, t["id"]
+        assert re.fullmatch(r"-?\d+(?:[.,]\d+)?", first), t["id"]           # ответ — число, не «2√3»
+        assert first in t["explain"] and first not in t["hint"], t["id"]   # разбор — с ответом, подсказка — без
+        assert first not in junior.hint_for(t), t["id"]                   # и после первой ошибки ответ не покажется
+        assert " / " not in t["prompt"], t["id"]                          # « / » в условии — перенос строки
+        if first.startswith("-"):
+            assert "−" + first[1:] in t["accept"], t["id"]                 # и ASCII-минус, и «−»
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+
+def test_grade8_quadratic_equations_block():
+    """jm8qe-01…24 — одна тема «Квадратные уравнения» сразу после jm8sr-24; теория к ней — седьмой номер."""
+    from app import junior, theory
+    math8 = junior.tasks_for(8, "math")
+    qe = [t for t in math8 if t["id"].startswith("jm8qe-")]
+    assert [t["id"] for t in qe] == ["jm8qe-%02d" % n for n in range(1, 25)]
+    assert math8[72:96] == qe  # после блока квадратных корней
+    assert {t["topic"] for t in qe} == {"Квадратные уравнения"}
+    assert junior.topic_keys(8, "math")["Квадратные уравнения"] == 7
+    assert junior.theory_key_exists("jr-math-8", 7) and theory.get("jr-math-8", 7)["topic"] == "Квадратные уравнения"
+    assert len({t["prompt"] for t in qe}) == 24 and len({t["accept"][0] for t in qe}) == 24   # без дублей
+    for t in qe:
+        first = t["accept"][0]
+        assert "x²" in t["prompt"] and "= 0" in t["prompt"], t["id"]        # в условии — квадратное уравнение
+        assert "expr" in t, t["id"]
+        assert re.fullmatch(r"-?\d+(?:[.,]\d+)?", first), t["id"]           # ответ — одно число
+        assert first in t["explain"] and first not in t["hint"], t["id"]   # разбор — с ответом, подсказка — без
+        assert first not in junior.hint_for(t), t["id"]                   # и после первой ошибки ответ не покажется
+        assert " / " not in t["prompt"], t["id"]                          # « / » в условии — перенос строки
+        if first.startswith("-"):
+            assert "−" + first[1:] in t["accept"], t["id"]                 # и ASCII-минус, и «−»
+        if "," in first or "." in first:                                   # десятичная дробь: запятая и точка равнозначны
+            assert any("," in a for a in t["accept"]) and any("." in a for a in t["accept"]), t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+
+def test_grade8_inequalities_block():
+    """jm8in-01…24 — одна тема «Неравенства» сразу после jm8qe-24 и до jru5-01; теория к ней — восьмой номер.
+
+    Старая тема «Линейные неравенства» (jm8-01…06, ключ 1) осталась на месте — её не расширяем и не переименовываем.
+    """
+    from app import junior, theory
+    math8 = junior.tasks_for(8, "math")
+    it = [t for t in math8 if t["id"].startswith("jm8in-")]
+    assert [t["id"] for t in it] == ["jm8in-%02d" % n for n in range(1, 25)]
+    assert math8[96:120] == it  # после блока квадратных уравнений
+    ids = [t["id"] for t in junior.TASKS]
+    assert ids.index("jm8qe-24") < ids.index("jm8in-01") and ids.index("jm8in-24") < ids.index("jru5-01")
+    keys = junior.topic_keys(8, "math")
+    assert keys["Линейные неравенства"] == 1 and keys["Неравенства"] == 8
+    assert {t["topic"] for t in it} == {"Неравенства"}
+    assert junior.theory_key_exists("jr-math-8", 8) and theory.get("jr-math-8", 8)["topic"] == "Неравенства"
+    assert len({t["prompt"] for t in it}) == 24 and len({t["accept"][0] for t in it}) == 24   # без дублей
+    for t in it:
+        first = t["accept"][0]
+        assert "expr" in t, t["id"]
+        assert re.fullmatch(r"-?\d+", first), t["id"]                           # ответ — целое число
+        assert first in t["explain"] and first not in t["hint"], t["id"]   # разбор — с ответом, подсказка — без
+        assert first not in junior.hint_for(t), t["id"]                   # и после первой ошибки ответ не покажется
+        assert " / " not in t["prompt"], t["id"]                          # « / » в условии — перенос строки
+        if first.startswith("-"):
+            assert "−" + first[1:] in t["accept"], t["id"]                 # и ASCII-минус, и «−»
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+
+def test_grade8_integer_exponents_block():
+    """jm8pw-01…24 — одна тема «Степень с целым показателем» сразу после jm8in-24 и до jru5-01; теория к ней — девятый номер.
+
+    Ответ — число: целое, десятичная дробь или несократимая дробь с конечной десятичной записью.
+    «Детских» примеров только с натуральными показателями — не больше трёх, остальные с отрицательным показателем,
+    свойствами и стандартным видом.
+    """
+    from math import gcd
+    from app import junior, theory
+    math8 = junior.tasks_for(8, "math")
+    pw = [t for t in math8 if t["id"].startswith("jm8pw-")]
+    assert [t["id"] for t in pw] == ["jm8pw-%02d" % n for n in range(1, 25)]
+    assert math8[120:144] == pw  # после блока неравенств
+    ids = [t["id"] for t in junior.TASKS]
+    assert ids.index("jm8in-24") < ids.index("jm8pw-01") and ids.index("jm8pw-24") < ids.index("jru5-01")
+    keys = junior.topic_keys(8, "math")
+    assert keys["Неравенства"] == 8 and keys["Степень с целым показателем"] == 9
+    assert {t["topic"] for t in pw} == {"Степень с целым показателем"}
+    assert junior.theory_key_exists("jr-math-8", 9) and theory.get("jr-math-8", 9)["topic"] == "Степень с целым показателем"
+    assert len({t["prompt"] for t in pw}) == 24 and len({t["accept"][0] for t in pw}) == 24   # без дублей
+    simple = [t["id"] for t in pw if "⁻" not in t["prompt"] and "10ⁿ" not in t["prompt"]]
+    assert len(simple) <= 3, simple                                           # без отрицательного показателя и без 10ⁿ — только разминка
+    for t in pw:
+        first = t["accept"][0]
+        assert "expr" in t, t["id"]
+        assert re.fullmatch(r"-?\d+(?:[.,]\d+)?|-?\d+/\d+", first), t["id"]   # целое, десятичная или обыкновенная дробь
+        assert first in t["explain"] and first not in t["hint"], t["id"]   # разбор — с ответом, подсказка — без
+        assert first not in junior.hint_for(t), t["id"]                   # и после первой ошибки ответ не покажется
+        assert " / " not in t["prompt"], t["id"]                          # « / » в условии — перенос строки
+        if first.startswith("-"):
+            assert "−" + first[1:] in t["accept"], t["id"]                 # и ASCII-минус, и «−»
+        if "/" in first:
+            num, den = first.split("/")                                   # несократимая запись через слэш
+            assert gcd(abs(int(num.replace("−", "-"))), int(den)) == 1, t["id"]
+            assert _finite_decimal(den), t["id"]                          # иначе expr не сверить с accept
+            decimals = {a for a in t["accept"] if "," in a or "." in a}
+            assert {a.replace(",", ".") for a in decimals} == {"%.15g" % (int(num.replace("−", "-")) / int(den))}, t["id"]
+        if "," in first or "." in first:                                   # десятичная дробь: запятая и точка равнозначны
+            assert any("," in a for a in t["accept"]) and any("." in a for a in t["accept"]), t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
 
 
 def _join(client, grade, login_name, name="Лена"):

@@ -33,7 +33,7 @@ def test_grades_follow_umedu_flag(monkeypatch):
 def test_tasks_and_punctuation():
     from app import junior
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
-    expected[(8, "math")] = 96  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe)
+    expected[(8, "math")] = 120  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in)
     assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:
@@ -80,7 +80,7 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 35
+    assert len(items) == 36
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]
@@ -176,6 +176,36 @@ def test_grade8_quadratic_equations_block():
             assert "−" + first[1:] in t["accept"], t["id"]                 # и ASCII-минус, и «−»
         if "," in first or "." in first:                                   # десятичная дробь: запятая и точка равнозначны
             assert any("," in a for a in t["accept"]) and any("." in a for a in t["accept"]), t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+
+def test_grade8_inequalities_block():
+    """jm8in-01…24 — одна тема «Неравенства» сразу после jm8qe-24 и до jru5-01; теория к ней — восьмой номер.
+
+    Старая тема «Линейные неравенства» (jm8-01…06, ключ 1) осталась на месте — её не расширяем и не переименовываем.
+    """
+    from app import junior, theory
+    math8 = junior.tasks_for(8, "math")
+    it = [t for t in math8 if t["id"].startswith("jm8in-")]
+    assert [t["id"] for t in it] == ["jm8in-%02d" % n for n in range(1, 25)]
+    assert math8[96:120] == it  # после блока квадратных уравнений
+    ids = [t["id"] for t in junior.TASKS]
+    assert ids.index("jm8qe-24") < ids.index("jm8in-01") and ids.index("jm8in-24") < ids.index("jru5-01")
+    keys = junior.topic_keys(8, "math")
+    assert keys["Линейные неравенства"] == 1 and keys["Неравенства"] == 8
+    assert {t["topic"] for t in it} == {"Неравенства"}
+    assert junior.theory_key_exists("jr-math-8", 8) and theory.get("jr-math-8", 8)["topic"] == "Неравенства"
+    assert len({t["prompt"] for t in it}) == 24 and len({t["accept"][0] for t in it}) == 24   # без дублей
+    for t in it:
+        first = t["accept"][0]
+        assert "expr" in t, t["id"]
+        assert re.fullmatch(r"-?\d+", first), t["id"]                           # ответ — целое число
+        assert first in t["explain"] and first not in t["hint"], t["id"]   # разбор — с ответом, подсказка — без
+        assert first not in junior.hint_for(t), t["id"]                   # и после первой ошибки ответ не покажется
+        assert " / " not in t["prompt"], t["id"]                          # « / » в условии — перенос строки
+        if first.startswith("-"):
+            assert "−" + first[1:] in t["accept"], t["id"]                 # и ASCII-минус, и «−»
         for a in t["accept"]:
             assert junior.check(t, a), (t["id"], a)
 

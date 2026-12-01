@@ -1,5 +1,7 @@
-"""Младший путь 5–8 класс: без ОГЭ, математика и русский, теория и мягкий лимит 15 минут."""
+"""Младший путь 5–8 класс: без ОГЭ, математика, геометрия (8 класс) и русский, теория и мягкий лимит 15 минут."""
 import re
+
+import pytest
 
 from app import config
 from test_app import _fam_csrf, client, login  # noqa: F401
@@ -34,6 +36,8 @@ def test_tasks_and_punctuation():
     from app import junior
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
     expected[(8, "math")] = 144  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in) + 24 «Степень с целым показателем» (jm8pw)
+    expected[(8, "geom")] = 72  # «Четырёхугольники» (jg8qd) + «Подобие треугольников» (jg8sm) + «Окружность» (jg8cr)
+    expected[(8, "russian")] = 144  # 24 старых + 20×6 новых тем синтаксиса
     assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:
@@ -80,7 +84,7 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 37
+    assert len(items) == 46
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]
@@ -402,3 +406,266 @@ def test_plan_minutes_theory_and_two_errors(client, monkeypatch):  # noqa: F811
         rec = [it for it in plan["recommended"] if it["subject"] == subj["id"]]
         rec_min = sum(it["minutes"] for it in rec)
         assert rec_min <= junior.SUBJECT_DAY_MINUTES, (subj["id"], rec_min, used)
+
+
+_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" role="img" aria-label="отрезок">'
+        '<line x1="10" y1="40" x2="90" y2="40" stroke="currentColor"/></svg>')
+
+
+def test_grade8_geom_subject_scaffold(monkeypatch):
+    """Каркас геометрии 8 класса без заданий: предмет, id теории, subjects_for, проверка рисунков SVG."""
+    from app import junior
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "russian"]
+    assert junior.SUBJECT_BY_ID["geom"]["title"] == "Геометрия"
+    assert junior.exam_id_of(8, "geom") == "jr-geom-8"
+    assert junior.exam_id_of(8, "russian") == "jr-rus-8" and junior.exam_id_of(5, "math") == "jr-math-5"
+    # чужой предмет и несуществующий класс — False (не падает); ключ 1 появляется вместе с первой темой
+    assert not junior.theory_key_exists("jr-foo-8", 1) and not junior.theory_key_exists("jr-geom-9", 1)
+    assert junior.theory_key_exists("jr-math-8", 1) and junior.theory_key_exists("jr-rus-8", 1)
+    assert junior.theory_key_exists("jr-geom-8", 1)
+    # в 5–7 геометрии нет; в 8 она появляется, когда есть задания
+    for grade in (5, 6, 7):
+        assert [s["id"] for s in junior.subjects_for(grade)] == ["math", "russian"], grade
+    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "russian"]
+
+    # figure_ok: только статический SVG — белый список тегов, без скриптов, обработчиков и ссылок
+    assert junior.figure_ok(_SVG)
+    assert not junior.figure_ok("") and not junior.figure_ok(None)
+    assert not junior.figure_ok("<line/>")                                             # не svg
+    assert not junior.figure_ok(_SVG.replace(' xmlns="http://www.w3.org/2000/svg"', ""))  # без xmlns
+    assert not junior.figure_ok(_SVG.replace(' viewBox="0 0 100 80"', ""))              # без viewBox
+    assert not junior.figure_ok(_SVG.replace("</svg>", "<script>alert(1)</script></svg>"))
+    assert not junior.figure_ok(_SVG.replace("</svg>", "<SCRIPT>alert(1)</SCRIPT></svg>"))
+    assert not junior.figure_ok(_SVG.replace("<svg ", "<svg onload=\"alert(1)\" "))
+    assert not junior.figure_ok(_SVG.replace("<line ", '<g ONCLICK="alert(1)"/><line '))
+    assert not junior.figure_ok(_SVG.replace("<line ", '<text href="javascript:alert(1)" x="1" y="2">x</text><line '))
+    assert not junior.figure_ok(_SVG.replace("<line ", '<text href="  java\tscript:alert(1)" x="1" y="2">x</text><line '))
+    assert not junior.figure_ok(_SVG.replace("<line ", '<text href="&#106;avascript:alert(1)" x="1" y="2">x</text><line '))
+    assert not junior.figure_ok(_SVG.replace("<line ", '<g xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#x"/><line '))
+    # запрещённые теги (tspan — настоящий тег SVG, но в списке его нет)
+    for tag in ("foreignObject", "use", "image", "style", "a", "animate", "iframe", "tspan"):
+        assert not junior.figure_ok(_SVG.replace("</svg>", "<%s/></svg>" % tag)), tag
+    assert not junior.figure_ok(_SVG.replace("<svg ", "<!DOCTYPE svg [<!ENTITY x SYSTEM 'file:///x'>]><svg "))
+    assert not junior.figure_ok(_SVG.replace("</svg>", "</svg><p>x</p>"))               # мусор после корня
+    # многострочный рисунок с g/path/text — нормальный случай банка
+    assert junior.figure_ok(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120">\n'
+        '  <title>Параллелограмм</title>\n'
+        '  <g fill="none" stroke="currentColor" stroke-width="2">\n'
+        '    <polygon points="20,100 80,20 180,20 120,100"/>\n'
+        '  </g>\n'
+        '  <text x="10" y="112" font-size="14" fill="currentColor" font-family="sans-serif">A</text>\n'
+        "</svg>")
+    # без figure ключа в public() нет; с проверенным figure — есть; непроверенный не отдаём
+    plain = junior.public(junior.BY_ID["jm5-01"])
+    assert "figure" not in plain
+    assert junior.public({**junior.BY_ID["jm5-01"], "figure": _SVG})["figure"] == _SVG
+    assert "figure" not in junior.public({**junior.BY_ID["jm5-01"], "figure": "<script/>"})
+    # _validate() не пропускает задание с плохим рисунком
+    monkeypatch.setattr(junior, "TASKS", [{**junior.BY_ID["jm5-01"], "figure": _SVG.replace("</svg>", "<script/></svg>")}])
+    with pytest.raises(RuntimeError, match="рисунок"):
+        junior._validate()
+
+def test_grade8_quadrilaterals_block():
+    """jg8qd-01…24 — тема «Четырёхугольники»; теория к ней — первый номер jr-geom-8."""
+    from app import junior, theory
+    geom8 = junior.tasks_for(8, "geom")
+    qd = [t for t in geom8 if t["id"].startswith("jg8qd-")]
+    assert [t["id"] for t in qd] == ["jg8qd-%02d" % n for n in range(1, 25)]
+    assert geom8[0:24] == qd  # следующие темы геометрии идут после этого блока
+    assert {t["topic"] for t in qd} == {"Четырёхугольники"}
+    assert {t["subject"] for t in qd} == {"geom"}
+    assert junior.topic_keys(8, "geom")["Четырёхугольники"] == 1
+    assert junior.theory_key_exists("jr-geom-8", 1) and theory.get("jr-geom-8", 1)["topic"] == "Четырёхугольники"
+    assert len({t["prompt"] for t in qd}) == 24 and len({t["accept"][0] for t in qd}) == 24
+    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "russian"]
+    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian"]
+    for t in qd:
+        first = t["accept"][0]
+        assert "expr" in t, t["id"]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        if t.get("figure"):
+            assert junior.figure_ok(t["figure"]), t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+def test_grade8_similarity_block():
+    """jg8sm-01…24 — тема «Подобие треугольников»; теория к ней — второй номер jr-geom-8."""
+    from math import gcd
+    from app import junior, theory
+    geom8 = junior.tasks_for(8, "geom")
+    sm = [t for t in geom8 if t["id"].startswith("jg8sm-")]
+    assert [t["id"] for t in sm] == ["jg8sm-%02d" % n for n in range(1, 25)]
+    assert geom8[24:48] == sm
+    assert {t["topic"] for t in sm} == {"Подобие треугольников"}
+    assert {t["subject"] for t in sm} == {"geom"}
+    keys = junior.topic_keys(8, "geom")
+    assert keys["Четырёхугольники"] == 1 and keys["Подобие треугольников"] == 2
+    assert junior.theory_key_exists("jr-geom-8", 2) and theory.get("jr-geom-8", 2)["topic"] == "Подобие треугольников"
+    assert len({t["prompt"] for t in sm}) == 24 and len({t["accept"][0] for t in sm}) == 24
+    for t in sm:
+        first = t["accept"][0]
+        assert "expr" in t, t["id"]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        if t.get("figure"):
+            assert junior.figure_ok(t["figure"]), t["id"]
+        if "/" in first:
+            num, den = first.split("/")
+            assert gcd(abs(int(num.replace("−", "-"))), int(den)) == 1, t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+def test_grade8_circle_block():
+    """jg8cr-01…24 — тема «Окружность»; теория к ней — третий номер jr-geom-8."""
+    from app import junior, theory
+    geom8 = junior.tasks_for(8, "geom")
+    cr = [t for t in geom8 if t["id"].startswith("jg8cr-")]
+    assert [t["id"] for t in cr] == ["jg8cr-%02d" % n for n in range(1, 25)]
+    assert geom8[48:72] == cr
+    assert {t["topic"] for t in cr} == {"Окружность"}
+    assert {t["subject"] for t in cr} == {"geom"}
+    keys = junior.topic_keys(8, "geom")
+    assert keys["Четырёхугольники"] == 1 and keys["Подобие треугольников"] == 2 and keys["Окружность"] == 3
+    assert junior.theory_key_exists("jr-geom-8", 3) and theory.get("jr-geom-8", 3)["topic"] == "Окружность"
+    assert len({t["prompt"] for t in cr}) == 24 and len({t["accept"][0] for t in cr}) == 24
+    for t in cr:
+        first = t["accept"][0]
+        assert "expr" in t, t["id"]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        if t.get("figure"):
+            assert junior.figure_ok(t["figure"]), t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+def test_grade8_phrase_block():
+    """jru8ph-01…20 — тема «Словосочетание»; теория к ней — пятый номер jr-rus-8. Старые ключи 1–4 на месте."""
+    from app import junior, theory
+    rus8 = junior.tasks_for(8, "russian")
+    ph = [t for t in rus8 if t["id"].startswith("jru8ph-")]
+    assert [t["id"] for t in ph] == ["jru8ph-%02d" % n for n in range(1, 21)]
+    assert [t["id"] for t in rus8[:24]] == ["jru8-%02d" % n for n in range(1, 25)]
+    assert rus8[24:44] == ph
+    assert {t["topic"] for t in ph} == {"Словосочетание"}
+    keys = junior.topic_keys(8, "russian")
+    assert keys["Вводные слова"] == 1 and keys["Словосочетание"] == 5
+    assert junior.theory_key_exists("jr-rus-8", 5) and theory.get("jr-rus-8", 5)["topic"] == "Словосочетание"
+    assert len({t["prompt"] for t in ph}) == 20
+    for t in ph:
+        first = t["accept"][0]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        assert "числа" not in junior.hint_for(t).lower(), t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+def test_grade8_members_block():
+    """jru8mb-01…20 — тема «Главные и второстепенные члены»; теория — шестой номер jr-rus-8."""
+    from app import junior, theory
+    rus8 = junior.tasks_for(8, "russian")
+    mb = [t for t in rus8 if t["id"].startswith("jru8mb-")]
+    assert [t["id"] for t in mb] == ["jru8mb-%02d" % n for n in range(1, 21)]
+    assert rus8[44:64] == mb
+    assert {t["topic"] for t in mb} == {"Главные и второстепенные члены"}
+    keys = junior.topic_keys(8, "russian")
+    assert keys["Вводные слова"] == 1 and keys["Словосочетание"] == 5 and keys["Главные и второстепенные члены"] == 6
+    assert junior.theory_key_exists("jr-rus-8", 6) and theory.get("jr-rus-8", 6)["topic"] == "Главные и второстепенные члены"
+    assert len({t["prompt"] for t in mb}) == 20
+    for t in mb:
+        first = t["accept"][0]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        if len(first) > 3:
+            assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+def test_grade8_onepart_block():
+    """jru8os-01…20 — тема «Односоставные предложения»; теория — седьмой номер jr-rus-8."""
+    from app import junior, theory
+    rus8 = junior.tasks_for(8, "russian")
+    os_ = [t for t in rus8 if t["id"].startswith("jru8os-")]
+    assert [t["id"] for t in os_] == ["jru8os-%02d" % n for n in range(1, 21)]
+    assert rus8[64:84] == os_
+    assert {t["topic"] for t in os_} == {"Односоставные предложения"}
+    keys = junior.topic_keys(8, "russian")
+    assert keys["Словосочетание"] == 5 and keys["Односоставные предложения"] == 7
+    assert junior.theory_key_exists("jr-rus-8", 7) and theory.get("jr-rus-8", 7)["topic"] == "Односоставные предложения"
+    assert len({t["prompt"] for t in os_}) == 20
+    for t in os_:
+        first = t["accept"][0]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+def test_grade8_homogeneous_block():
+    """jru8hm-01…20 — тема «Однородные члены»; теория — восьмой номер jr-rus-8."""
+    from app import junior, theory
+    rus8 = junior.tasks_for(8, "russian")
+    hm = [t for t in rus8 if t["id"].startswith("jru8hm-")]
+    assert [t["id"] for t in hm] == ["jru8hm-%02d" % n for n in range(1, 21)]
+    assert rus8[84:104] == hm
+    assert {t["topic"] for t in hm} == {"Однородные члены"}
+    keys = junior.topic_keys(8, "russian")
+    assert keys["Односоставные предложения"] == 7 and keys["Однородные члены"] == 8
+    assert junior.theory_key_exists("jr-rus-8", 8) and theory.get("jr-rus-8", 8)["topic"] == "Однородные члены"
+    others = [t["accept"][0] for t in hm if t["accept"][0] not in ("да", "нет")]
+    assert len(set(others)) == len(others)
+    for t in hm:
+        first = t["accept"][0]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+def test_grade8_address_block():
+    """jru8ad-01…20 — тема «Обращения»; теория — девятый номер jr-rus-8."""
+    from app import junior, theory
+    rus8 = junior.tasks_for(8, "russian")
+    ad = [t for t in rus8 if t["id"].startswith("jru8ad-")]
+    assert [t["id"] for t in ad] == ["jru8ad-%02d" % n for n in range(1, 21)]
+    assert rus8[104:124] == ad
+    assert {t["topic"] for t in ad} == {"Обращения"}
+    keys = junior.topic_keys(8, "russian")
+    assert keys["Однородные члены"] == 8 and keys["Обращения"] == 9
+    assert junior.theory_key_exists("jr-rus-8", 9) and theory.get("jr-rus-8", 9)["topic"] == "Обращения"
+    others = [t["accept"][0] for t in ad if t["accept"][0] not in ("да", "нет")]
+    assert len(set(others)) == len(others)
+    for t in ad:
+        first = t["accept"][0]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+def test_grade8_indirect_speech_block():
+    """jru8is-01…20 — тема «Косвенная речь»; теория — десятый номер jr-rus-8. Старые ключи 1–4 на месте."""
+    from app import junior, theory
+    rus8 = junior.tasks_for(8, "russian")
+    is_ = [t for t in rus8 if t["id"].startswith("jru8is-")]
+    assert [t["id"] for t in is_] == ["jru8is-%02d" % n for n in range(1, 21)]
+    assert rus8[124:144] == is_
+    assert {t["topic"] for t in is_} == {"Косвенная речь"}
+    keys = junior.topic_keys(8, "russian")
+    assert keys["Вводные слова"] == 1 and keys["Обращения"] == 9 and keys["Косвенная речь"] == 10
+    assert junior.theory_key_exists("jr-rus-8", 10) and theory.get("jr-rus-8", 10)["topic"] == "Косвенная речь"
+    others = [t["accept"][0] for t in is_ if t["accept"][0] not in ("да", "нет", "что", "чтобы", "ли")]
+    assert len(set(others)) == len(others)
+    for t in is_:
+        first = t["accept"][0]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        if len(first) > 3:
+            assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)

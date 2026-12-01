@@ -1,12 +1,15 @@
 """Младший путь umedu: 5–8 класс без ОГЭ/ЕГЭ.
 
-Только математика и русский. Ответы в тех же таблицах, что у 3–4 класса
+Математика и русский во всех классах, геометрия — в 8 классе (предмет появляется в плане дня, «Уроках»
+и «Я» только тогда, когда у класса есть его задания: subjects_for). Ответы в тех же таблицах, что у 3–4 класса
 (primary_attempt / primary_review / primary_day), id заданий не пересекаются.
 Теория «Разобраться» и правило двух ошибок — через app.theory.
 Лимит 15 минут на предмет — рекомендация: план дня этой длины, кнопка «Ещё» даёт практику сверх плана.
 """
 import ast
+import math
 import re
+import xml.etree.ElementTree as ET
 from datetime import timedelta
 
 from . import config, game, theory
@@ -33,10 +36,14 @@ def ru_minutes(n):
 
 SUBJECTS = (
     {"id": "math", "title": "Математика", "emoji": "🔢"},
+    {"id": "geom", "title": "Геометрия", "emoji": "📐"},
     {"id": "russian", "title": "Русский язык", "emoji": "📖"},
 )
 SUBJECT_BY_ID = {s["id"]: s for s in SUBJECTS}
 BY_ID = {t["id"]: t for t in TASKS}
+# id предмета → слово в id теории и в ссылке (jr-math-8, jr-geom-8, jr-rus-8); _SUBJECT_BY_SLUG — обратный
+_EXAM_SLUG = {"math": "math", "russian": "rus", "geom": "geom"}
+_SUBJECT_BY_SLUG = {v: k for k, v in _EXAM_SLUG.items()}
 
 # Как у начальной школы: ОГЭ, Python, игры и модели скрыты.
 from .primary import hidden_path  # noqa: F401  — тот же список путей
@@ -72,6 +79,12 @@ def tasks_for(grade, subject=None):
     return [t for t in TASKS if t["grade"] == grade and (subject is None or t["subject"] == subject)]
 
 
+def subjects_for(grade):
+    """Предметы, у которых есть задания этого класса, в порядке плана дня. Геометрия — только там, где
+    есть её задания (8 класс); в 5–7 её нет ни в плане, ни в «Уроках», ни в «Я»."""
+    return tuple(s for s in SUBJECTS if tasks_for(grade, s["id"]))
+
+
 _BARE_SPELL = (
     "Выбери верное написание.",
     "Выбери верное написание наречия со суффиксом.",
@@ -98,10 +111,13 @@ def card_prompt(task):
 
 def public(task):
     numeric = not task["choices"] and all(re.fullmatch(r"-?\d+", a) for a in task["accept"])
-    return {"id": task["id"], "grade": task["grade"], "subject": task["subject"], "topic": task["topic"],
-            "prompt": card_prompt(task), "choices": task["choices"], "numeric": numeric,
-            "hint": task.get("hint", ""),
-            "letter": not task["choices"] and not numeric and all(len(a) == 1 for a in task["accept"])}
+    out = {"id": task["id"], "grade": task["grade"], "subject": task["subject"], "topic": task["topic"],
+           "prompt": card_prompt(task), "choices": task["choices"], "numeric": numeric,
+           "hint": task.get("hint", ""),
+           "letter": not task["choices"] and not numeric and all(len(a) == 1 for a in task["accept"])}
+    if task.get("figure") and figure_ok(task["figure"]):
+        out["figure"] = task["figure"]   # в шаблон идёт через |safe — поэтому только после figure_ok
+    return out
 
 
 def get_task(task_id):
@@ -109,8 +125,7 @@ def get_task(task_id):
 
 
 def exam_id_of(grade, subject):
-    subj = "math" if subject == "math" else "rus"
-    return "jr-%s-%s" % (subj, grade)
+    return "jr-%s-%s" % (_EXAM_SLUG[subject], grade)
 
 
 def topic_keys(grade, subject):
@@ -128,15 +143,75 @@ def theory_key_of(task):
 
 
 def theory_key_exists(exam_id, key):
-    parts = str(exam_id).split("-")  # jr, math|rus, grade
-    if len(parts) != 3 or parts[0] != "jr" or parts[1] not in ("math", "rus"):
+    parts = str(exam_id).split("-")  # jr, math|rus|geom, grade
+    if len(parts) != 3 or parts[0] != "jr" or parts[1] not in _SUBJECT_BY_SLUG:
         return False
-    subject = "math" if parts[1] == "math" else "russian"
+    subject = _SUBJECT_BY_SLUG[parts[1]]
     try:
         grade = int(parts[2])
     except ValueError:
         return False
     return int(key) in topic_keys(grade, subject).values()
+
+
+# Рисунок к заданию — статический SVG из нашего банка (stroke="currentColor", масштаб через CSS).
+# Ученик это поле не вводит, но в шаблон оно попадает как готовая разметка, поэтому белый список строгий:
+# только теги ниже, без script / foreignObject / use / image / style-элемента, обработчиков on*, href
+# и javascript:. Корень — <svg xmlns viewBox>; без width/height (они не запрещены, но и не нужны).
+_FIGURE_NS = "http://www.w3.org/2000/svg"
+_FIGURE_TAGS = frozenset(("svg", "g", "line", "polyline", "polygon", "circle", "ellipse", "rect", "path",
+                          "text", "title", "desc"))
+_FIGURE_URL_ATTRS = frozenset(("href", "src"))
+
+
+def _js_free(value):
+    """«javascript:» ищем без пробелов и управляющих символов: браузеры их в схеме ссылки игнорируют."""
+    return "javascript:" not in re.sub(r"[\s\x00-\x1f\x7f]+", "", str(value or "")).lower()
+
+
+def _viewbox_ok(vb):
+    parts = re.split(r"[\s,]+", str(vb or "").strip())
+    if len(parts) != 4:
+        return False
+    try:
+        x, y, w, h = (float(p) for p in parts)
+    except ValueError:
+        return False
+    return all(math.isfinite(v) for v in (x, y, w, h)) and w != 0 and h != 0
+
+
+def _qname(name):
+    """'{пространство}локальное-имя' → (пространство, локальное-имя); без пространства → ('', name)."""
+    if name.startswith("{"):
+        ns, _, local = name[1:].partition("}")
+        return ns, local
+    return "", name
+
+
+def figure_ok(svg):
+    """True, только если это безопасный статический SVG с корнем <svg xmlns viewBox>. Никогда не бросает.
+    Строка попадает в HTML как есть (|safe), поэтому проверяем и то, как её разберёт HTML-парсер:
+    корень без префикса (<svg:svg> он не узнает), только теги из белого списка — «выбивающие» из SVG
+    HTML-теги (p, div, br…) в него не входят."""
+    s = str(svg or "").strip()
+    # DOCTYPE/сущности/CDATA и инструкции обработки банку не нужны — не разбираем их вовсе
+    if not s or "<!" in s or "<?" in s or not _js_free(s) or not re.match(r"<svg[\s>]", s):
+        return False
+    try:
+        root = ET.fromstring(s)
+    except (ET.ParseError, ValueError):
+        return False
+    if root.tag != "{%s}svg" % _FIGURE_NS or not _viewbox_ok(root.get("viewBox")):
+        return False
+    for el in root.iter():
+        ns, name = _qname(el.tag if isinstance(el.tag, str) else "")
+        if ns != _FIGURE_NS or name.lower() not in _FIGURE_TAGS:
+            return False
+        for k, v in el.attrib.items():
+            attr = _qname(k)[1].lower()
+            if attr.startswith("on") or attr in _FIGURE_URL_ATTRS or not _js_free(v):
+                return False
+    return True
 
 
 def _solved(conn, sid):
@@ -181,9 +256,12 @@ def _pick_subject(conn, sid, grade, subj, done, due):
 def _day_rows(conn, sid, grade, today, extra=0):
     """Задания дня фиксируются при первом заходе. extra — дополнительные слоты по кнопке «Ещё»."""
     day = today.isoformat()
+    subjects = subjects_for(grade)
+    if not subjects:
+        return []
     rows = list(conn.execute(
         "SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ? ORDER BY slot", (sid, day)))
-    want = 2 + max(0, int(extra))  # по одному на предмет, плюс «Ещё»
+    want = len(subjects) + max(0, int(extra))  # по одному на предмет класса, плюс «Ещё»
     tasks = [get_task(r[1]) for r in rows]
     if len(rows) >= want and all(t and t["grade"] == grade for t in tasks):
         return tasks[:want] if len(tasks) > want else tasks
@@ -192,10 +270,10 @@ def _day_rows(conn, sid, grade, today, extra=0):
     existing_ids = {t["id"] for t in tasks if t}
     picks = [t for t in tasks if t and t["grade"] == grade]
     # базовый план: одно задание на предмет
-    if len(picks) < 2:
+    if len(picks) < len(subjects):
         picks = []
         conn.execute("DELETE FROM primary_day WHERE student_id = ? AND day = ?", (sid, day))
-        for subj in SUBJECTS:
+        for subj in subjects:
             pick, why = _pick_subject(conn, sid, grade, subj, done, due)
             if pick:
                 picks.append(pick)
@@ -206,14 +284,15 @@ def _day_rows(conn, sid, grade, today, extra=0):
         existing_ids = {t["id"] for t in picks}
     # дополнительные слоты «Ещё»
     while len(picks) < want:
-        # чередуем предметы
-        subj = SUBJECTS[len(picks) % len(SUBJECTS)]
-        pick, why = _pick_subject(conn, sid, grade, subj, done | existing_ids, due)
-        if not pick or pick["id"] in existing_ids:
-            # возьмём любой другой предмет
-            alt = SUBJECTS[(len(picks) + 1) % len(SUBJECTS)]
-            pick, why = _pick_subject(conn, sid, grade, alt, done | existing_ids, due)
-        if not pick or pick["id"] in existing_ids:
+        # чередуем предметы; не вышло — пробуем остальные по кругу
+        pick = None
+        for k in range(len(subjects)):
+            subj = subjects[(len(picks) + k) % len(subjects)]
+            pick, why = _pick_subject(conn, sid, grade, subj, done | existing_ids, due)
+            if pick and pick["id"] not in existing_ids:
+                break
+            pick = None
+        if not pick:
             break
         picks.append(pick)
         existing_ids.add(pick["id"])
@@ -233,17 +312,18 @@ def _solved_on(conn, sid, today):
 def today_plan(conn, sid, grade, today=None, extra=0):
     """План дня: теория (если не прочитана) и задания, до 15 минут на предмет.
 
-    extra — сколько дополнительных заданий сверх базовых двух (кнопка «Ещё»).
+    extra — сколько дополнительных заданий сверх базовых (по одному на предмет класса; кнопка «Ещё»).
     """
     today = today or config.today()
     solved_today = _solved_on(conn, sid, today)
     due = _due_review(conn, sid, grade)
+    subjects = subjects_for(grade)
     seen = {}
-    for subj in SUBJECTS:
+    for subj in subjects:
         eid = exam_id_of(grade, subj["id"])
         seen[eid] = theory.seen_keys(conn, sid, eid)
     items = []
-    used = {s["id"]: 0 for s in SUBJECTS}
+    used = {s["id"]: 0 for s in subjects}
     planned_topics = set()
     for task in _day_rows(conn, sid, grade, today, extra=extra):
         subj = SUBJECT_BY_ID[task["subject"]]
@@ -251,11 +331,11 @@ def today_plan(conn, sid, grade, today=None, extra=0):
         tkey = theory_key_of(task)
         th = theory.get(eid, tkey) if tkey else None
         topic_mark = (eid, tkey)
-        if th and tkey and str(tkey) not in seen[eid] and topic_mark not in planned_topics:
+        if th and tkey and str(tkey) not in seen.get(eid, set()) and topic_mark not in planned_topics:
             planned_topics.add(topic_mark)
             minutes = th["minutes"]
-            if used[task["subject"]] + minutes <= SUBJECT_DAY_MINUTES:
-                used[task["subject"]] += minutes
+            if used.get(task["subject"], 0) + minutes <= SUBJECT_DAY_MINUTES:
+                used[task["subject"]] = used.get(task["subject"], 0) + minutes
                 items.append({
                     "kind": "theory", "id": "th-%s-%s" % (task["subject"], tkey),
                     "exam_id": eid, "key": tkey, "topic": th["topic"], "minutes": minutes,
@@ -266,6 +346,7 @@ def today_plan(conn, sid, grade, today=None, extra=0):
                 })
         why = "готово" if task["id"] in solved_today else next(("повтори" for t in due if t["id"] == task["id"]), "новое")
         minutes = TASK_MINUTES
+        used.setdefault(task["subject"], 0)
         over = used[task["subject"]] + minutes > SUBJECT_DAY_MINUTES
         used[task["subject"]] += minutes
         items.append({
@@ -276,7 +357,7 @@ def today_plan(conn, sid, grade, today=None, extra=0):
     # отметить теорию выполненной, если ученик её уже открыл (после захода на learn)
     for it in items:
         if it["kind"] == "theory":
-            it["done"] = str(it["key"]) in seen[it["exam_id"]]
+            it["done"] = str(it["key"]) in seen.get(it["exam_id"], set())
             if it["done"]:
                 it["why"] = "готово"
     recommended = [it for it in items if not it.get("over")]
@@ -289,12 +370,16 @@ def today_plan(conn, sid, grade, today=None, extra=0):
             "used": used, "extra": extra, "minutes_total": minutes_total}
 
 
-def day_extra(conn, sid, today=None):
-    """Сколько дополнительных слотов уже взято кнопкой «Ещё»."""
+def day_extra(conn, sid, today=None, grade=None):
+    """Сколько дополнительных слотов уже взято кнопкой «Ещё»: все строки дня сверх базовых
+    (по одному на предмет класса — subjects_for). Без класса берём его из карточки ученика."""
     today = today or config.today()
+    if grade is None:
+        row = conn.execute("SELECT grade FROM users WHERE id = ?", (sid,)).fetchone()
+        grade = row[0] if row else None
     n = conn.execute("SELECT COUNT(*) FROM primary_day WHERE student_id = ? AND day = ?",
                      (sid, today.isoformat())).fetchone()[0]
-    return max(0, n - 2)
+    return max(0, n - len(subjects_for(grade)))
 
 
 def first_open_for_theory(conn, sid, grade, subject, key):
@@ -343,7 +428,7 @@ def groups(grade, subject, solved):
 def summary(conn, sid, grade):
     solved = _solved(conn, sid)
     subjects = []
-    for subj in SUBJECTS:
+    for subj in subjects_for(grade):
         pool = tasks_for(grade, subj["id"])
         subjects.append({**subj, "done": sum(1 for t in pool if t["id"] in solved), "total": len(pool)})
     recent = []
@@ -455,6 +540,8 @@ def _validate():
             raise RuntimeError("кнопки совпадают: " + t["id"])
         if not check(t, t["accept"][0]) or check(t, "___нет___"):
             raise RuntimeError("проверка ответа сломана: " + t["id"])
+        if t.get("figure") and not figure_ok(t["figure"]):
+            raise RuntimeError("рисунок не прошёл проверку: " + t["id"])
         if "expr" in t:
             got = _arith(t["expr"])
             ok_expr = False
@@ -470,10 +557,19 @@ def _validate():
                         break
             if not ok_expr:
                 raise RuntimeError("пример не сходится: %s (%s → %s, ждут %s)" % (t["id"], t["expr"], got, t["accept"]))
+    cnt = counts()
     for grade in (5, 6, 7, 8):
         for subj in SUBJECT_BY_ID:
-            n = counts().get((grade, subj), 0)
+            n = cnt.get((grade, subj), 0)
             topics = {x["topic"] for x in tasks_for(grade, subj)}
+            if subj == "geom":
+                # геометрия — новый предмет: пока заданий нет, пусто — норма; когда появятся — целые темы по 24
+                if n == 0:
+                    continue
+                if len(topics) < 1 or n != 24 * len(topics):
+                    raise RuntimeError("мало контента %s %s: %s заданий, %s тем (нужно по 24 на тему)"
+                                       % (grade, subj, n, len(topics)))
+                continue
             if n < 24 or len(topics) < 4:
                 raise RuntimeError("мало контента %s %s: %s заданий, %s тем" % (grade, subj, n, len(topics)))
 

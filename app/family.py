@@ -18,6 +18,11 @@ CONSENT_VERSION = "2026-10-30"            # меняется вместе с т�
 # Согласие на ник в галерее — отдельное, редакция в app/account.py (GALLERY_CONSENT_VERSION).
 MAX_CHILDREN = 6
 
+# Только колонки ребёнка, которые читают кабинет родителя и недельный отчёт в Telegram.
+# Секреты и служебные заметки (password_hash, parent_token, notes, username) сюда не попадают.
+_CHILD_COLS = ("u.id, u.display_name, u.grade, u.subjects, u.minor, u.last_seen_at, u.next_lesson_at, "
+               "u.gallery_ok, u.gallery_consent_version")
+
 
 def _now():
     return config.now().isoformat()
@@ -122,14 +127,14 @@ def unlink(conn, pid, sid):
 
 def children(conn, pid):
     return [dict(r) for r in conn.execute(
-        "SELECT u.* FROM parent_children c JOIN users u ON u.id = c.student_id "
+        "SELECT " + _CHILD_COLS + " FROM parent_children c JOIN users u ON u.id = c.student_id "
         "WHERE c.parent_id = ? AND u.active = 1 AND u.role = 'student' ORDER BY c.created_at", (pid,))]
 
 
 def child(conn, pid, sid):
     """Ребёнок этого родителя или 404 — чужих детей не видно даже по прямой ссылке."""
     row = conn.execute(
-        "SELECT u.* FROM parent_children c JOIN users u ON u.id = c.student_id "
+        "SELECT " + _CHILD_COLS + " FROM parent_children c JOIN users u ON u.id = c.student_id "
         "WHERE c.parent_id = ? AND c.student_id = ? AND u.active = 1 AND u.role = 'student'", (pid, sid)).fetchone()
     if not row:
         raise HTTPException(404, "Такого ребёнка нет в вашем кабинете.")

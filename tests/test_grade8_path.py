@@ -146,3 +146,33 @@ def test_me_path_card_only_for_grade8(client, monkeypatch):  # noqa: F811
 
     _join(client, 9, "g9card", "Аня")
     assert 'action="/u2/me/path"' not in client.get("/u2/me").text
+
+
+def test_grade8_start_screen_choices(client, monkeypatch):  # noqa: F811
+    _umedu(monkeypatch)
+    _join(client, 8, "g8start", "Вася")
+    page = client.get("/u2/start").text
+    assert "Как будем заниматься?" in page
+    assert 'name="grade" value="8"' in page
+    assert "Школьная программа 8 класса" in page
+    assert "Переводной в 9 класс" in page
+    assert "ОГЭ — заранее" in page
+    assert 'href="/u2/start?step=ЕГЭ"' not in page
+    assert "← Назад" not in page  # only on step view
+
+
+def test_grade8_start_step_back_label(client, monkeypatch):  # noqa: F811
+    _umedu(monkeypatch)
+    _join(client, 8, "g8back", "Вася")
+    page = client.get("/u2/start?step=ОГЭ").text
+    assert "← Назад" in page
+    assert "← ОГЭ или ЕГЭ" not in page
+
+
+def test_grade9_start_screen_unchanged(client, monkeypatch):  # noqa: F811
+    _umedu(monkeypatch)
+    _join(client, 9, "g9start", "Аня")
+    page = client.get("/u2/start").text
+    assert "Какой экзамен сдаёшь?" in page
+    assert "Как будем заниматься?" not in page
+    assert 'href="/u2/start?step=ЕГЭ"' in page

@@ -359,6 +359,12 @@ html.u2.junior .jr-ok { color: var(--good-fg); font-weight: 700; margin-right: 6
 html.u2.junior .jr-bad { color: var(--weak-fg); font-weight: 700; margin-right: 6px; }
 html.u2.junior .u2-seg button { font-size: 16px; padding: 12px 14px; }
 
+/* рисунок к условию (геометрия 8 класс): статический SVG без width/height, масштабируется по ширине колонки,
+   но не шире 420px (на 375 — во всю карточку, за край не вылезает); цвета — currentColor внутри SVG,
+   поэтому в тёмной теме рисунок светлеет вместе с текстом. */
+.jr-figure { width: 100%; max-width: 420px; margin: 4px 0 16px; }
+.jr-figure svg { display: block; width: 100%; height: auto; max-width: 100%; }
+
 .stage-banner { margin: 0; padding: 8px 12px; background: #c6ff1a; color: #14112a; text-align: center;
   font-weight: 700; font-size: 14px; line-height: 1.35; }
 

@@ -3,6 +3,10 @@
 {% block content %}
 <p class="u2-back"><a href="/u2/today">← Сегодня</a></p>
 <p class="jr-topic">{{ course.emoji }} {{ task.topic }}</p>
+{% if task.figure %}
+{# рисунок к условию — статический SVG из банка, проверен junior.figure_ok (белый список тегов), поэтому |safe #}
+<figure class="jr-figure">{{ task.figure|safe }}</figure>
+{% endif %}
 {% if quote %}
 {# литературное чтение: в условии строки стихов («строка / строка») — вводная строка, блок-цитата
    (каждая строка отдельно) и вопрос-заголовок; разбор условия — primary.split_quote, вывод экранирован #}

@@ -1,5 +1,7 @@
-"""Младший путь 5–8 класс: без ОГЭ, математика и русский, теория и мягкий лимит 15 минут."""
+"""Младший путь 5–8 класс: без ОГЭ, математика, геометрия (8 класс) и русский, теория и мягкий лимит 15 минут."""
 import re
+
+import pytest
 
 from app import config
 from test_app import _fam_csrf, client, login  # noqa: F401
@@ -402,3 +404,62 @@ def test_plan_minutes_theory_and_two_errors(client, monkeypatch):  # noqa: F811
         rec = [it for it in plan["recommended"] if it["subject"] == subj["id"]]
         rec_min = sum(it["minutes"] for it in rec)
         assert rec_min <= junior.SUBJECT_DAY_MINUTES, (subj["id"], rec_min, used)
+
+
+_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" role="img" aria-label="отрезок">'
+        '<line x1="10" y1="40" x2="90" y2="40" stroke="currentColor"/></svg>')
+
+
+def test_grade8_geom_subject_scaffold(monkeypatch):
+    """Каркас геометрии 8 класса без заданий: предмет, id теории, subjects_for, проверка рисунков SVG."""
+    from app import junior
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "russian"]
+    assert junior.SUBJECT_BY_ID["geom"]["title"] == "Геометрия"
+    assert junior.exam_id_of(8, "geom") == "jr-geom-8"
+    assert junior.exam_id_of(8, "russian") == "jr-rus-8" and junior.exam_id_of(5, "math") == "jr-math-5"
+    # теории геометрии пока нет: несуществующий ключ — False (не падает), чужой предмет — тоже False
+    assert not junior.theory_key_exists("jr-geom-8", 1)
+    assert not junior.theory_key_exists("jr-foo-8", 1) and not junior.theory_key_exists("jr-geom-9", 1)
+    assert junior.theory_key_exists("jr-math-8", 1) and junior.theory_key_exists("jr-rus-8", 1)
+    # заданий геометрии нет — предмет не появляется ни в одном классе (5–7 его не будет и потом)
+    for grade in (5, 6, 7, 8):
+        assert [s["id"] for s in junior.subjects_for(grade)] == ["math", "russian"], grade
+    assert junior.counts().get((8, "geom")) is None
+
+    # figure_ok: только статический SVG — белый список тегов, без скриптов, обработчиков и ссылок
+    assert junior.figure_ok(_SVG)
+    assert not junior.figure_ok("") and not junior.figure_ok(None)
+    assert not junior.figure_ok("<line/>")                                             # не svg
+    assert not junior.figure_ok(_SVG.replace(' xmlns="http://www.w3.org/2000/svg"', ""))  # без xmlns
+    assert not junior.figure_ok(_SVG.replace(' viewBox="0 0 100 80"', ""))              # без viewBox
+    assert not junior.figure_ok(_SVG.replace("</svg>", "<script>alert(1)</script></svg>"))
+    assert not junior.figure_ok(_SVG.replace("</svg>", "<SCRIPT>alert(1)</SCRIPT></svg>"))
+    assert not junior.figure_ok(_SVG.replace("<svg ", "<svg onload=\"alert(1)\" "))
+    assert not junior.figure_ok(_SVG.replace("<line ", '<g ONCLICK="alert(1)"/><line '))
+    assert not junior.figure_ok(_SVG.replace("<line ", '<text href="javascript:alert(1)" x="1" y="2">x</text><line '))
+    assert not junior.figure_ok(_SVG.replace("<line ", '<text href="  java\tscript:alert(1)" x="1" y="2">x</text><line '))
+    assert not junior.figure_ok(_SVG.replace("<line ", '<text href="&#106;avascript:alert(1)" x="1" y="2">x</text><line '))
+    assert not junior.figure_ok(_SVG.replace("<line ", '<g xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#x"/><line '))
+    # запрещённые теги (tspan — настоящий тег SVG, но в списке его нет)
+    for tag in ("foreignObject", "use", "image", "style", "a", "animate", "iframe", "tspan"):
+        assert not junior.figure_ok(_SVG.replace("</svg>", "<%s/></svg>" % tag)), tag
+    assert not junior.figure_ok(_SVG.replace("<svg ", "<!DOCTYPE svg [<!ENTITY x SYSTEM 'file:///x'>]><svg "))
+    assert not junior.figure_ok(_SVG.replace("</svg>", "</svg><p>x</p>"))               # мусор после корня
+    # многострочный рисунок с g/path/text — нормальный случай банка
+    assert junior.figure_ok(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120">\n'
+        '  <title>Параллелограмм</title>\n'
+        '  <g fill="none" stroke="currentColor" stroke-width="2">\n'
+        '    <polygon points="20,100 80,20 180,20 120,100"/>\n'
+        '  </g>\n'
+        '  <text x="10" y="112" font-size="14" fill="currentColor" font-family="sans-serif">A</text>\n'
+        "</svg>")
+    # без figure ключа в public() нет; с проверенным figure — есть; непроверенный не отдаём
+    plain = junior.public(junior.BY_ID["jm5-01"])
+    assert "figure" not in plain
+    assert junior.public({**junior.BY_ID["jm5-01"], "figure": _SVG})["figure"] == _SVG
+    assert "figure" not in junior.public({**junior.BY_ID["jm5-01"], "figure": "<script/>"})
+    # _validate() не пропускает задание с плохим рисунком
+    monkeypatch.setattr(junior, "TASKS", [{**junior.BY_ID["jm5-01"], "figure": _SVG.replace("</svg>", "<script/></svg>")}])
+    with pytest.raises(RuntimeError, match="рисунок"):
+        junior._validate()

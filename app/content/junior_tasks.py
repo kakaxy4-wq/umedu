@@ -6,13 +6,17 @@
 """
 
 
-def _t(tid, grade, subject, topic, prompt, accept, explain, choices=(), expr=None, hint=""):
+def _t(tid, grade, subject, topic, prompt, accept, explain, choices=(), expr=None, hint="", figure=""):
+    """figure — статический SVG к условию (параллелограмм, касательная…), проверяется junior.figure_ok
+    в _validate(); без него ключа в строке нет."""
     row = {"id": tid, "grade": grade, "subject": subject, "topic": topic, "prompt": prompt,
            "accept": list(accept), "explain": explain, "choices": list(choices)}
     if expr is not None:
         row["expr"] = expr
     if hint:
         row["hint"] = hint
+    if figure:
+        row["figure"] = figure
     return row
 
 

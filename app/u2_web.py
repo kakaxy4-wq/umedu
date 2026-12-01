@@ -877,7 +877,7 @@ def u2_learn(exam_id: str, raw: str, request: Request, conn=Depends(get_db), use
             grade = int(parts[2]) if len(parts) == 3 else 0
         except ValueError:
             raise HTTPException(404)
-        if grade != st["grade"] or parts[1] not in ("math", "rus"):
+        if grade != st["grade"] or parts[1] not in junior._SUBJECT_BY_SLUG:
             raise HTTPException(404)
         item = theory.get(exam_id, key)
         if not item or not junior.theory_key_exists(exam_id, key):
@@ -885,7 +885,7 @@ def u2_learn(exam_id: str, raw: str, request: Request, conn=Depends(get_db), use
         again = theory.state(conn, sid, exam_id, key)["streak"] >= theory.WRONG_IN_A_ROW
         if user["role"] == "student":
             theory.mark_seen(conn, sid, exam_id, key, today)
-        subject = "math" if parts[1] == "math" else "russian"
+        subject = junior._SUBJECT_BY_SLUG[parts[1]]
         title = junior.SUBJECT_BY_ID[subject]["title"]
         nxt = junior.first_open_for_theory(conn, sid, st["grade"], subject, key)
         next_href = "/u2/p/%s/%s" % (subject, nxt["id"]) if nxt else "/u2/today"

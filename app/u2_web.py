@@ -163,8 +163,22 @@ def _tasks_phrase(n):
     return ("%s %s" % (_NUM_WORDS[n] if n < len(_NUM_WORDS) else n, noun)).capitalize()
 
 
+def _cross_site_bounce(request: Request, url: str) -> HTMLResponse | None:
+    """Чужой сайт не должен записать план дня: meta refresh вернёт запрос уже с нашего сайта."""
+    if request.headers.get("sec-fetch-site") != "cross-site":
+        return None
+    return HTMLResponse(
+        f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url={url}">'
+        f'<title>umedu</title><p><a href="{url}">Открыть план на сегодня</a></p>',
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @router.get("/today", response_class=HTMLResponse)
 def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
+    bounced = _cross_site_bounce(request, "/u2/today")
+    if bounced is not None:
+        return bounced
     found = _school_student(conn, user)
     if found:
         sid, st, mod = found

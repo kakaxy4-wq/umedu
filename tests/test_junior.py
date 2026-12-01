@@ -37,7 +37,7 @@ def test_tasks_and_punctuation():
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
     expected[(8, "math")] = 144  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in) + 24 «Степень с целым показателем» (jm8pw)
     expected[(8, "geom")] = 72  # «Четырёхугольники» (jg8qd) + «Подобие треугольников» (jg8sm) + «Окружность» (jg8cr)
-    expected[(8, "russian")] = 84  # 24 старых + 20×3 новых тем (словосочетание, члены, односоставные)
+    expected[(8, "russian")] = 104  # 24 старых + 20×4 новых тем
     assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:
@@ -84,7 +84,7 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 43
+    assert len(items) == 44
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]
@@ -598,6 +598,27 @@ def test_grade8_onepart_block():
     assert junior.theory_key_exists("jr-rus-8", 7) and theory.get("jr-rus-8", 7)["topic"] == "Односоставные предложения"
     assert len({t["prompt"] for t in os_}) == 20
     for t in os_:
+        first = t["accept"][0]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+def test_grade8_homogeneous_block():
+    """jru8hm-01…20 — тема «Однородные члены»; теория — восьмой номер jr-rus-8."""
+    from app import junior, theory
+    rus8 = junior.tasks_for(8, "russian")
+    hm = [t for t in rus8 if t["id"].startswith("jru8hm-")]
+    assert [t["id"] for t in hm] == ["jru8hm-%02d" % n for n in range(1, 21)]
+    assert rus8[84:104] == hm
+    assert {t["topic"] for t in hm} == {"Однородные члены"}
+    keys = junior.topic_keys(8, "russian")
+    assert keys["Односоставные предложения"] == 7 and keys["Однородные члены"] == 8
+    assert junior.theory_key_exists("jr-rus-8", 8) and theory.get("jr-rus-8", 8)["topic"] == "Однородные члены"
+    others = [t["accept"][0] for t in hm if t["accept"][0] not in ("да", "нет")]
+    assert len(set(others)) == len(others)
+    for t in hm:
         first = t["accept"][0]
         assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
         assert first not in junior.hint_for(t), t["id"]

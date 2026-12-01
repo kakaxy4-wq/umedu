@@ -32,7 +32,9 @@ def test_grades_follow_umedu_flag(monkeypatch):
 
 def test_tasks_and_punctuation():
     from app import junior
-    assert junior.counts() == {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
+    expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
+    expected[(8, "math")] = 48  # 24 старых + 24 алгебры «Рациональные дроби» (jm8rd)
+    assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:
         assert junior.check(t, t["accept"][0]), t["id"]
@@ -78,13 +80,52 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 32
+    assert len(items) == 33
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]
         for part in ("rule", "example", "mistakes"):
             assert len(str(it[part])) > 200, (it["slug"], part, len(str(it[part])))
         assert 2 <= it["minutes"] <= 6
+
+
+def _finite_decimal(den):
+    den = int(den)
+    while den % 2 == 0:
+        den //= 2
+    while den % 5 == 0:
+        den //= 5
+    return den == 1
+
+
+def test_grade8_rational_fractions_block():
+    """jm8rd-01…24 — одна тема «Рациональные дроби» сразу после jm8-24; теория к ней — пятый номер."""
+    from math import gcd
+    from app import junior, theory
+    math8 = junior.tasks_for(8, "math")
+    rd = [t for t in math8 if t["id"].startswith("jm8rd-")]
+    assert [t["id"] for t in rd] == ["jm8rd-%02d" % n for n in range(1, 25)]
+    assert [t["id"] for t in math8[:24]] == ["jm8-%02d" % n for n in range(1, 25)] and math8[24:] == rd
+    assert {t["topic"] for t in rd} == {"Рациональные дроби"}
+    assert junior.topic_keys(8, "math")["Рациональные дроби"] == 5
+    assert junior.theory_key_exists("jr-math-8", 5) and theory.get("jr-math-8", 5)["topic"] == "Рациональные дроби"
+    assert len({t["prompt"] for t in rd}) == 24 and len({t["accept"][0] for t in rd}) == 24   # без дублей
+    for t in rd:
+        first = t["accept"][0]
+        assert "expr" in t, t["id"]
+        assert first in t["explain"] and first not in t["hint"], t["id"]   # разбор — с ответом, подсказка — без
+        assert first not in junior.hint_for(t), t["id"]                   # и после первой ошибки ответ не покажется
+        assert " / " not in t["prompt"], t["id"]                          # « / » в условии — перенос строки
+        if first.startswith("-"):
+            assert "−" + first[1:] in t["accept"], t["id"]                 # и ASCII-минус, и «−»
+        if "/" in first:
+            num, den = first.split("/")                                   # несократимая запись через слэш
+            assert gcd(abs(int(num.replace("−", "-"))), int(den)) == 1, t["id"]
+            assert _finite_decimal(den), t["id"]                          # иначе expr не сверить с accept
+            decimals = {a for a in t["accept"] if "," in a or "." in a}
+            assert {a.replace(",", ".") for a in decimals} == {"%.15g" % (int(num.replace("−", "-")) / int(den))}, t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
 
 
 def _join(client, grade, login_name, name="Лена"):

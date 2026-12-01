@@ -213,7 +213,7 @@ def set_focus(conn, sid, grade, subject, topic_id, today=None):
     day = today.isoformat()
     for r in conn.execute("SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ?", (sid, day)).fetchall():
         task = get_task(r["task_id"])
-        if task and task["subject"] == subject and r["task_id"] not in solved:
+        if r["slot"] < day_goal(grade) and task and task["subject"] == subject and r["task_id"] not in solved:
             conn.execute("DELETE FROM primary_day WHERE student_id = ? AND day = ? AND slot = ?", (sid, day, r["slot"]))
     return True
 
@@ -406,8 +406,15 @@ def _day_rows(conn, sid, grade, today, extra=0):
                 break
             if slot in stale:
                 conn.execute("DELETE FROM primary_day WHERE student_id = ? AND day = ? AND slot = ?", (sid, day, slot))
-            conn.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, ?, ?)",
-                         (sid, day, slot, task["id"]))
+            cur = conn.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, ?, ?) "
+                               "ON CONFLICT(student_id, day, slot) DO NOTHING", (sid, day, slot, task["id"]))
+            if cur.rowcount == 0:                         # слот уже занят параллельным запросом
+                row = conn.execute("SELECT task_id FROM primary_day WHERE student_id = ? AND day = ? AND slot = ?",
+                                   (sid, day, slot)).fetchone()
+                if row:
+                    existing = get_task(row["task_id"])
+                    if existing is not None:
+                        task = existing
         picks.append(task)
     return picks
 

@@ -33,7 +33,7 @@ def test_grades_follow_umedu_flag(monkeypatch):
 def test_tasks_and_punctuation():
     from app import junior
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
-    expected[(8, "math")] = 120  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in)
+    expected[(8, "math")] = 144  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in) + 24 «Степень с целым показателем» (jm8pw)
     assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:
@@ -80,7 +80,7 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 36
+    assert len(items) == 37
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]
@@ -206,6 +206,49 @@ def test_grade8_inequalities_block():
         assert " / " not in t["prompt"], t["id"]                          # « / » в условии — перенос строки
         if first.startswith("-"):
             assert "−" + first[1:] in t["accept"], t["id"]                 # и ASCII-минус, и «−»
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+
+def test_grade8_integer_exponents_block():
+    """jm8pw-01…24 — одна тема «Степень с целым показателем» сразу после jm8in-24 и до jru5-01; теория к ней — девятый номер.
+
+    Ответ — число: целое, десятичная дробь или несократимая дробь с конечной десятичной записью.
+    «Детских» примеров только с натуральными показателями — не больше трёх, остальные с отрицательным показателем,
+    свойствами и стандартным видом.
+    """
+    from math import gcd
+    from app import junior, theory
+    math8 = junior.tasks_for(8, "math")
+    pw = [t for t in math8 if t["id"].startswith("jm8pw-")]
+    assert [t["id"] for t in pw] == ["jm8pw-%02d" % n for n in range(1, 25)]
+    assert math8[120:144] == pw  # после блока неравенств
+    ids = [t["id"] for t in junior.TASKS]
+    assert ids.index("jm8in-24") < ids.index("jm8pw-01") and ids.index("jm8pw-24") < ids.index("jru5-01")
+    keys = junior.topic_keys(8, "math")
+    assert keys["Неравенства"] == 8 and keys["Степень с целым показателем"] == 9
+    assert {t["topic"] for t in pw} == {"Степень с целым показателем"}
+    assert junior.theory_key_exists("jr-math-8", 9) and theory.get("jr-math-8", 9)["topic"] == "Степень с целым показателем"
+    assert len({t["prompt"] for t in pw}) == 24 and len({t["accept"][0] for t in pw}) == 24   # без дублей
+    simple = [t["id"] for t in pw if "⁻" not in t["prompt"] and "10ⁿ" not in t["prompt"]]
+    assert len(simple) <= 3, simple                                           # без отрицательного показателя и без 10ⁿ — только разминка
+    for t in pw:
+        first = t["accept"][0]
+        assert "expr" in t, t["id"]
+        assert re.fullmatch(r"-?\d+(?:[.,]\d+)?|-?\d+/\d+", first), t["id"]   # целое, десятичная или обыкновенная дробь
+        assert first in t["explain"] and first not in t["hint"], t["id"]   # разбор — с ответом, подсказка — без
+        assert first not in junior.hint_for(t), t["id"]                   # и после первой ошибки ответ не покажется
+        assert " / " not in t["prompt"], t["id"]                          # « / » в условии — перенос строки
+        if first.startswith("-"):
+            assert "−" + first[1:] in t["accept"], t["id"]                 # и ASCII-минус, и «−»
+        if "/" in first:
+            num, den = first.split("/")                                   # несократимая запись через слэш
+            assert gcd(abs(int(num.replace("−", "-"))), int(den)) == 1, t["id"]
+            assert _finite_decimal(den), t["id"]                          # иначе expr не сверить с accept
+            decimals = {a for a in t["accept"] if "," in a or "." in a}
+            assert {a.replace(",", ".") for a in decimals} == {"%.15g" % (int(num.replace("−", "-")) / int(den))}, t["id"]
+        if "," in first or "." in first:                                   # десятичная дробь: запятая и точка равнозначны
+            assert any("," in a for a in t["accept"]) and any("." in a for a in t["accept"]), t["id"]
         for a in t["accept"]:
             assert junior.check(t, a), (t["id"], a)
 

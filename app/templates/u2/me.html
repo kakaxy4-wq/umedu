@@ -18,6 +18,24 @@
   {% endif %}
 </section>
 {% endif %}
+{% if show_path %}
+<section class="u2-card u2-path">
+  <h2>Как занимаюсь</h2>
+  <form method="post" action="/u2/me/path" class="u2-seg">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}">
+    <button name="path" value="school" aria-pressed="{{ 'true' if g8_path == 'school' else 'false' }}">Школьная программа</button>
+    <button name="path" value="exams" aria-pressed="{{ 'true' if g8_path != 'school' else 'false' }}">Экзамены: переводной и ОГЭ</button>
+  </form>
+  <p class="u2-hint">Прогресс не теряется — переключаться можно когда угодно.</p>
+</section>
+{% endif %}
+{% if show_path and g8_path == 'school' %}
+<section class="u2-card">
+  <h2>Как заниматься</h2>
+  <p class="jr-lead">Каждый день — математика и русский, по 5–15 минут на предмет: сначала «Разобраться», потом задание. Если хочется ещё — кнопка «Ещё» в плане дня.</p>
+</section>
+{% endif %}
+{% if not show_path or g8_path != 'school' %}
 <section class="u2-card">
   <h2>Мои экзамены</h2>
   {% for c in cards %}
@@ -50,6 +68,7 @@
   <h2>Как это работает</h2>
   <p class="u2-hint"><a href="/u2/how">Как считается прогноз и план на день</a> — простыми словами, с примером.</p>
 </section>
+{% endif %}
 <section class="u2-card">
   <h2>Оформление</h2>
   <div class="u2-seg" role="group" aria-label="Тема">

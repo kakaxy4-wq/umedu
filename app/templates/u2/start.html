@@ -1,7 +1,34 @@
 {% extends "u2/base.html" %}
-{% block title %}Выбор экзамена{% endblock %}
+{% block title %}{% if grade == 8 and not step %}Как будем заниматься?{% else %}Выбор экзамена{% endif %}{% endblock %}
 {% block content %}
 {% if not step %}
+{% if grade == 8 %}
+<h1 class="u2-h1">Как будем заниматься?</h1>
+<p class="u2-hint">Выбери, с чего начать. Переключиться можно в любой момент в «Я».</p>
+<div class="u2-start-grid u2-start-grid-8">
+  {% if can_junior %}
+  <section class="u2-card u2-pick u2-start-choice">
+    <div class="u2-card-head"><h2>Школьная программа 8 класса</h2><span class="u2-chip">рекомендуем</span></div>
+    <p>Математика и русский по темам 8 класса: «Разобраться», задание и план на 15 минут в день.</p>
+    <form method="post" action="/u2/start/junior">
+      <input type="hidden" name="csrf" value="{{ user.csrf }}">
+      <input type="hidden" name="grade" value="8">
+      <button class="u2-btn u2-start-choice-btn">Начать</button>
+    </form>
+  </section>
+  {% endif %}
+  <a class="u2-card u2-link u2-start-choice" href="/u2/start?step=Переводной">
+    <h2>Переводной в 9 класс</h2>
+    <p>Математика весной: 15 заданий по формату сильных школ, прогноз оценки.</p>
+    <span class="u2-btn ghost u2-start-choice-btn" aria-hidden="true">Выбрать предмет →</span>
+  </a>
+  <a class="u2-card u2-link u2-start-choice" href="/u2/start?step=ОГЭ">
+    <h2>ОГЭ — заранее</h2>
+    <p>Формат 9 класса: начни с тем, которые уже прошёл.</p>
+    <span class="u2-btn ghost u2-start-choice-btn" aria-hidden="true">Выбрать предмет →</span>
+  </a>
+</div>
+{% else %}
 <h1 class="u2-h1">Какой экзамен сдаёшь?</h1>
 <p class="u2-hint">Сначала ОГЭ или ЕГЭ, потом предмет. Цель можно поменять позже.</p>
 {% if can_junior %}
@@ -26,8 +53,13 @@
   <a class="u2-card u2-link" href="/u2/start?step=ЕГЭ"><h2>ЕГЭ</h2><p>11 класс</p></a>
   <a class="u2-card u2-link" href="/u2/start?step=Переводной"><h2>Переводные</h2><p>в 8 и 9 классы — по формату сильных школ</p></a>
 </div>
+{% endif %}
+{% else %}
+{% if grade == 8 %}
+<p class="u2-back"><a href="/u2/start">← Назад</a></p>
 {% else %}
 <p class="u2-back"><a href="/u2/start">← ОГЭ или ЕГЭ</a></p>
+{% endif %}
 <h1 class="u2-h1">{{ step }}: какой предмет?</h1>
 <p class="u2-hint">Цель можно поменять в любой момент.</p>
 <p class="u2-hint">Даты — {{ 'по проекту расписания' if schedule.status == 'project' else 'по расписанию' }} {{ schedule.year }} года{% if schedule.status == 'project' %}, могут измениться{% endif %}.</p>

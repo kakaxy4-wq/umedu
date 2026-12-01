@@ -433,16 +433,20 @@ def u2_me(request: Request, conn=Depends(get_db), user=Depends(auth.current_user
     st = students.get_student(conn, sid)
     grades = students.signup_grades()
     locked = user["role"] == "student" and _grade_locked(conn, user)
-    if st and students.is_school_path(st):
+    # восьмиклассник сам выбирает путь: и на младшем, и на экзаменационном варианте показываем карточку в u2/me.html
+    show_path = bool(user["role"] == "student" and st and st.get("grade") == 8)
+    g8_path = "school" if st and students.is_junior_path(st) else "exams"
+    if st and students.is_school_path(st) and not show_path:
         locked = True if students.is_primary_grade(st.get("grade")) else (user["role"] == "student" and locked)
         return _page(request, conn, user, "me", "u2/jr_me.html", grades=grades, grade=st["grade"],
                      grade_locked=locked)
     if user["role"] == "student":
         u2_badges.sync(conn, sid, today)
-    return _page(request, conn, user, "me", "u2/me.html", cards=_cards(conn, sid, today),
+    cards = [] if show_path and g8_path == "school" else _cards(conn, sid, today)
+    return _page(request, conn, user, "me", "u2/me.html", cards=cards,
                  minutes=_minutes(conn, sid), choices=MINUTE_CHOICES, grades=grades,
                  gallery_on=account.granted(st) if st else False, badges=u2_badges.list_for(conn, sid),
-                 grade_locked=locked)
+                 grade_locked=locked, g8_path=g8_path, show_path=show_path)
 
 
 def _grade_locked(conn, user):
@@ -463,6 +467,24 @@ def u2_me_grade(grade: int = Form(...), conn=Depends(get_db), user=Depends(auth.
         if not students.set_grade(conn, user["id"], grade):
             raise HTTPException(400, "Выбери класс")
     return back("/u2/today")
+
+
+@router.post("/me/path")
+def u2_me_path(path: str = Form(...), conn=Depends(get_db), user=Depends(auth.check_csrf)):
+    only_student(user)
+    st = students.get_student(conn, user["id"])
+    if not st or st.get("grade") != 8:
+        raise HTTPException(404)
+    if path == "school":
+        with conn:
+            students.switch_to_junior(conn, user["id"], 8)
+        return back("/u2/today")
+    if path == "exams":
+        with conn:
+            if st.get("subjects") == "junior":
+                students.switch_to_exams(conn, user["id"])
+        return back("/u2/start")
+    raise HTTPException(400, "Выбери путь")
 
 
 @router.post("/me/minutes")

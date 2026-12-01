@@ -319,7 +319,9 @@ def hint_for(task):
     answer = str(task["accept"][0])
     explain = task["explain"]
     if answer and answer in explain:
-        return "Посмотри на числа в условии и проверь действие. Правильный ответ покажем после второй попытки."
+        if task.get("subject") == "russian":
+            return "Перечитай правило в «Разобраться» и проверь, где нужен знак или буква."
+        return "Посмотри на числа в условии и проверь действие."
     return explain
 
 

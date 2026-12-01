@@ -144,9 +144,12 @@ def test_existing_exam_student_not_auto_switched(client, monkeypatch):  # noqa: 
     assert row["grade"] == 8 and row["subjects"] != "junior"
     assert not students.is_junior_path(dict(row))
     start = client.get("/u2/start").text
-    assert "ОГЭ" in start
-    assert "Я учусь в 5–8 классе" in start
-    assert "Перейти на младший путь" in start
+    assert "Как будем заниматься?" in start
+    assert 'action="/u2/start/junior"' in start
+    assert 'name="grade" value="8"' in start
+    assert "Переводной в 9 класс" in start
+    assert "ОГЭ — заранее" in start
+    assert 'href="/u2/start?step=ЕГЭ"' not in start
     today = client.get("/u2/today", follow_redirects=True)
     # без выбранного экзамена /u2/today ведёт на start
     assert today.status_code == 200

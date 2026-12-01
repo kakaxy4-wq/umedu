@@ -465,6 +465,24 @@ def u2_me_grade(grade: int = Form(...), conn=Depends(get_db), user=Depends(auth.
     return back("/u2/today")
 
 
+@router.post("/me/path")
+def u2_me_path(path: str = Form(...), conn=Depends(get_db), user=Depends(auth.check_csrf)):
+    only_student(user)
+    st = students.get_student(conn, user["id"])
+    if not st or st.get("grade") != 8:
+        raise HTTPException(404)
+    if path == "school":
+        with conn:
+            students.switch_to_junior(conn, user["id"], 8)
+        return back("/u2/today")
+    if path == "exams":
+        with conn:
+            if st.get("subjects") == "junior":
+                students.switch_to_exams(conn, user["id"])
+        return back("/u2/start")
+    raise HTTPException(400, "Выбери путь")
+
+
 @router.post("/me/minutes")
 def u2_me_minutes(minutes: int = Form(...), conn=Depends(get_db), user=Depends(auth.check_csrf)):
     only_student(user)

@@ -243,6 +243,17 @@ def switch_to_junior(conn, sid, grade=None):
     return True
 
 
+def switch_to_exams(conn, sid):
+    st = get_student(conn, sid)
+    if not st or st.get("grade") != 8 or st.get("subjects") != "junior":
+        return False
+    conn.execute("UPDATE users SET subjects = ? WHERE id = ? AND role = 'student'",
+                 (exam_subjects(), sid))
+    conn.execute("INSERT OR IGNORE INTO check_state (student_id, id, opened_at) VALUES (?, ?, ?)",
+                 (sid, "oge1", game.now_iso()))
+    return True
+
+
 def set_password(conn, sid, password):
     conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (auth.hash_password(password), sid))
     conn.execute("DELETE FROM sessions WHERE user_id = ?", (sid,))  # старые входы больше не действуют

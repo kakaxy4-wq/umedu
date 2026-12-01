@@ -115,3 +115,34 @@ def test_grade8_path_csrf_and_bad_value(client, monkeypatch):  # noqa: F811
     assert r.status_code == 400
     row = connect().execute("SELECT subjects FROM users WHERE id = ?", (sid,)).fetchone()
     assert row["subjects"] == "junior"
+
+
+def test_grade8_me_path_card_on_both_paths(client, monkeypatch):  # noqa: F811
+    _umedu(monkeypatch)
+
+    # экзаменационный путь: активен «Экзамены»
+    _join(client, 8, "g8card", "Маша")
+    page = client.get("/u2/me").text
+    assert 'action="/u2/me/path"' in page
+    assert 'value="exams" aria-pressed="true"' in page
+    assert 'value="school" aria-pressed="false"' in page
+    assert "Прогресс не теряется — переключаться можно когда угодно." in page
+
+    # младший путь: активен «Школьная программа»
+    csrf = _csrf(page)
+    r = client.post("/u2/start/junior", data={"csrf": csrf, "grade": 8}, follow_redirects=False)
+    assert r.status_code == 303
+    page = client.get("/u2/me").text
+    assert 'action="/u2/me/path"' in page
+    assert 'value="school" aria-pressed="true"' in page
+    assert 'value="exams" aria-pressed="false"' in page
+
+
+def test_me_path_card_only_for_grade8(client, monkeypatch):  # noqa: F811
+    _umedu(monkeypatch)
+
+    _join(client, 7, "g7card", "Сема")
+    assert 'action="/u2/me/path"' not in client.get("/u2/me").text
+
+    _join(client, 9, "g9card", "Аня")
+    assert 'action="/u2/me/path"' not in client.get("/u2/me").text

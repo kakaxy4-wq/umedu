@@ -107,6 +107,7 @@ html.u2 .cb-bar .btn.btn-ghost { background: transparent; color: var(--link); bo
 .u2-seg button { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card);
   color: var(--text); font: 14px var(--body); cursor: pointer; }
 .u2-seg button[aria-pressed="true"] { background: var(--lime); color: var(--ink); border-color: var(--lime); }
+.u2-path .u2-seg button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 
 .u2-pick-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .u2-pick-row label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }

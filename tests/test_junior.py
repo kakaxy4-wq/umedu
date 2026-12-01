@@ -33,7 +33,7 @@ def test_grades_follow_umedu_flag(monkeypatch):
 def test_tasks_and_punctuation():
     from app import junior
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
-    expected[(8, "math")] = 48  # 24 старых + 24 алгебры «Рациональные дроби» (jm8rd)
+    expected[(8, "math")] = 72  # 24 старых + 24 алгебры «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr)
     assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:
@@ -80,7 +80,7 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 33
+    assert len(items) == 34
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]
@@ -125,6 +125,30 @@ def test_grade8_rational_fractions_block():
             assert _finite_decimal(den), t["id"]                          # иначе expr не сверить с accept
             decimals = {a for a in t["accept"] if "," in a or "." in a}
             assert {a.replace(",", ".") for a in decimals} == {"%.15g" % (int(num.replace("−", "-")) / int(den))}, t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+
+def test_grade8_square_roots_block():
+    """jm8sr-01…24 — одна тема «Квадратные корни» сразу после jm8rd-24; теория к ней — шестой номер."""
+    from app import junior, theory
+    math8 = junior.tasks_for(8, "math")
+    sr = [t for t in math8 if t["id"].startswith("jm8sr-")]
+    assert [t["id"] for t in sr] == ["jm8sr-%02d" % n for n in range(1, 25)]
+    assert math8[48:72] == sr  # после блока рациональных дробей
+    assert {t["topic"] for t in sr} == {"Квадратные корни"}
+    assert junior.topic_keys(8, "math")["Квадратные корни"] == 6
+    assert junior.theory_key_exists("jr-math-8", 6) and theory.get("jr-math-8", 6)["topic"] == "Квадратные корни"
+    assert len({t["prompt"] for t in sr}) == 24 and len({t["accept"][0] for t in sr}) == 24   # без дублей
+    for t in sr:
+        first = t["accept"][0]
+        assert "expr" in t, t["id"]
+        assert re.fullmatch(r"-?\d+(?:[.,]\d+)?", first), t["id"]           # ответ — число, не «2√3»
+        assert first in t["explain"] and first not in t["hint"], t["id"]   # разбор — с ответом, подсказка — без
+        assert first not in junior.hint_for(t), t["id"]                   # и после первой ошибки ответ не покажется
+        assert " / " not in t["prompt"], t["id"]                          # « / » в условии — перенос строки
+        if first.startswith("-"):
+            assert "−" + first[1:] in t["accept"], t["id"]                 # и ASCII-минус, и «−»
         for a in t["accept"]:
             assert junior.check(t, a), (t["id"], a)
 

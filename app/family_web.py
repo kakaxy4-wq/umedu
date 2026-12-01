@@ -90,6 +90,7 @@ def _parent_ctx(conn, st):
     if is_primary:
         from . import primary as primary_mod
         jr = primary_mod.summary(conn, sid, st["grade"])
+        school_lead = primary_mod.subjects_line(st["grade"]) + ". ОГЭ, программирование и интерактивные модели этому классу не показываются."
         if config.UMEDU2 and not config.CHEM_SITE:
             school = primary_mod.school_view(conn, sid, st["grade"])   # 3 классу — None, блок не показываем
     elif is_junior:
@@ -214,7 +215,9 @@ def family_home(request: Request, conn=Depends(get_db)):
         sid = st["id"]
         days = conn.execute("SELECT COUNT(DISTINCT substr(created_at, 1, 10)) FROM xp_events WHERE student_id = ? "
                             "AND created_at >= ?", (sid, week)).fetchone()[0]
-        kids.append({"st": st, "me": game.stats(conn, sid), "days": days,
+        is_primary = students.is_primary_grade(st.get("grade"))
+        subjects_line = primary.subjects_line(st["grade"]) if is_primary else ""
+        kids.append({"st": st, "me": game.stats(conn, sid), "days": days, "subjects_line": subjects_line,
                      "fc": forecast.forecast(oge_progress(conn, sid)) if "python" in subjects.of(st) else None})
     return render(request, "family/home.html", conn, None, fam=fam, kids=kids, tg=parent_bot.enabled(),
                   has_minor=any(k["st"]["minor"] for k in kids), tg_sent=request.query_params.get("tg"))

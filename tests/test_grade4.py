@@ -47,7 +47,7 @@ def test_grade4_focus_plan_practice_more_and_hint(client, monkeypatch):  # noqa:
     assert "Что сейчас проходим в школе?" in today
     assert "Умножение и деление" in today and "Падежи существительных" in today
     assert "Другие четверти" in today and "Школа России" in today
-    assert "Три задания на сегодня" in today and "Хочешь больше — жми Ещё" in today
+    assert "Четыре задания на сегодня" in today and "Хочешь больше — жми Ещё" in today
     assert "Выбрано: Умножение и деление" in today
 
     csrf = _csrf(today)
@@ -56,7 +56,7 @@ def test_grade4_focus_plan_practice_more_and_hint(client, monkeypatch):  # noqa:
     assert primary.get_pref(connect(), sid, "topic_math") == "m4muldiv"
     with connect() as conn:
         plan = primary.today_plan(conn, sid, 4)
-    assert len(plan["items"]) == 3
+    assert len(plan["items"]) == plan["goal"] == 4        # 4 класс: математика, русский, литературное чтение, окружающий мир
     math = next(it for it in plan["items"] if it["subject"] == "math")
     assert _kind(math["id"]) in {"mul2", "mul22", "div2", "rem"}
     assert primary.check(primary.get_task(math["id"]), primary.get_task(math["id"])["accept"][0])
@@ -84,8 +84,8 @@ def test_grade4_focus_plan_practice_more_and_hint(client, monkeypatch):  # noqa:
     more = client.post("/u2/today/more", data={"csrf": csrf}, follow_redirects=False)
     assert more.status_code == 303
     with connect() as conn:
-        assert primary.day_extra(conn, sid) == 1
-        assert len(primary.today_plan(conn, sid, 4, extra=1)["items"]) == 4
+        assert primary.day_extra(conn, sid, grade=4) == 1
+        assert len(primary.today_plan(conn, sid, 4, extra=1)["items"]) == 5
     assert "/u2/p/math/gen-" in client.get("/u2/today").text
 
     # подсказка не раскрывает ответ статического задания на 68 683

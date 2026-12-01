@@ -3,7 +3,16 @@
 {% block content %}
 <p class="u2-back"><a href="/u2/today">← Сегодня</a></p>
 <p class="jr-topic">{{ course.emoji }} {{ task.topic }}</p>
-<h1 class="u2-h1 jr-prompt">{{ task.prompt }}</h1>
+{% if quote %}
+{# литературное чтение: в условии строки стихов («строка / строка») — вводная строка, блок-цитата
+   (каждая строка отдельно) и вопрос-заголовок; разбор условия — primary.split_quote, вывод экранирован #}
+{% if quote.lead %}<p class="jr-quote-lead">{{ quote.lead }}</p>{% endif %}
+<blockquote class="jr-quote">{% for line in quote.lines %}<span class="jr-quote-line">{{ '«' if loop.first }}{{ line }}{{ '»' if loop.last }}</span>{% endfor %}</blockquote>
+<h1 class="u2-h1 jr-prompt after-quote{% if quote.question|length > 80 %} long{% endif %}">{{ quote.question }}</h1>
+{% else %}
+{# строки цитат в условии разделены « / » (как в учебнике) — показываем каждую строку с новой строки #}
+<h1 class="u2-h1 jr-prompt{% if task.prompt|length > 80 %} long{% endif %}">{% for line in task.prompt.split(' / ') %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</h1>
+{% endif %}
 {% if res and res.ok %}
 <section class="u2-card u2-res ok">
   <h2>Верно!</h2>

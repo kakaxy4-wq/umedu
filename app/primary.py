@@ -6,6 +6,10 @@
 4 класс идёт по программе (curriculum: «Школа России», темы по четвертям). Ученик и родитель
 выбирают, что сейчас проходят в школе (primary_pref); план дня, «Ещё», «Тренировать эту тему»
 и «Дальше» после ответа берут задания этой темы у генератора. 3 класс живет как раньше.
+
+Литературное чтение есть только у 4 класса, статических заданий у него нет — только карточки
+генератора-банка (primary_lit_banks): поэтому цель дня 4 класса — 4 задания, а пустой статический
+пул предмета не считается ошибкой (задания берёт генератор, когда всё решено — повтор).
 """
 import ast
 import re
@@ -13,11 +17,13 @@ from datetime import timedelta
 
 from . import config, game
 from .content import curriculum
+from .content.primary_gen import KINDS_BY_SUBJECT as _GEN_KINDS
 from .content.primary_gen import TOPICS as _GEN_TOPICS
 from .content.primary_gen import count_solved as _gen_count
 from .content.primary_gen import has_kinds as _gen_has
 from .content.primary_gen import make_random as _gen_random
 from .content.primary_gen import task_by_id as _gen_task
+from .content.primary_lit_banks import BANKS as _LIT_BANKS
 from .content.primary_tasks import TASKS
 
 # Ошибка — повтор завтра; верный ответ по расписанию — через 1, 3, 7, 14 дней, потом «выучено».
@@ -27,10 +33,32 @@ REVIEW_INTERVALS = [1, 3, 7, 14]
 SUBJECTS = (
     {"id": "math", "title": "Математика", "emoji": "🔢"},
     {"id": "russian", "title": "Русский язык", "emoji": "📖"},
+    {"id": "reading", "title": "Литературное чтение", "emoji": "📚"},
     {"id": "world", "title": "Окружающий мир", "emoji": "🌍"},
 )
 SUBJECT_BY_ID = {s["id"]: s for s in SUBJECTS}
 BY_ID = {t["id"]: t for t in TASKS}
+# предмет только этих классов; остальные — у всех классов начальной школы. Порядок SUBJECTS — порядок
+# базовых слотов плана дня: у 4 класса литературное чтение идёт после русского, у 3 класса его нет.
+GRADE_ONLY = {"reading": (4,)}
+
+
+def subjects_for(grade):
+    """Предметы класса в порядке плана дня: 3 класс — математика, русский, окружающий мир; 4 класс —
+    плюс литературное чтение (тема — только у 4 класса, поэтому и план дня у него длиннее)."""
+    return tuple(s for s in SUBJECTS if not GRADE_ONLY.get(s["id"]) or grade in GRADE_ONLY[s["id"]])
+
+
+def has_subject(grade, subject_id):
+    """Есть ли предмет в этом классе (литературного чтения в 3 классе нет — страница предмета даёт 404)."""
+    return any(s["id"] == subject_id for s in subjects_for(grade))
+
+
+def subjects_line(grade):
+    """Предметы класса одной строкой для текстов интерфейса: «Математика, русский язык, литературное
+    чтение и окружающий мир»."""
+    titles = [s["title"] for s in subjects_for(grade)]
+    return titles[0] if len(titles) < 2 else ", ".join(titles[:-1]) + " и " + titles[-1]
 
 # Страницы средних классов и игр. /u2/subjects не прячем: это не /u2/subject/.
 _HIDE = re.compile(
@@ -77,9 +105,42 @@ def get_task(task_id):
     return BY_ID.get(task_id) or _gen_task(task_id)
 
 
+# ------------------------------------------------------------------ условие с цитатой из строк стихотворения
+_QUOTED = re.compile(r"«([^»]+)»")
+_VERSE_SLASH = re.compile(r"(?<=\s)/\s*|\s*/(?=\s)")     # « / » между строками стихов (не «и/или» внутри строки)
+_PUNCT_ONLY = re.compile(r"[\s.,;:!?…—-]*")
+_TAIL_PUNCT = " .,;:!?…—-"
+
+
+def split_quote(prompt):
+    """Условие с цитатой из строк стихотворения — тремя частями для экрана задания (литературное
+    чтение: «Прочитай строки: «строка / строка». О ком они?» одним h1 на телефоне — стена текста):
+    {"lead": вводная часть до цитаты, "lines": строки стихов, "question": вопрос после цитаты,
+    с заглавной буквы — он заголовок задания}. Если после цитаты только знак («…»?), вопрос стоит
+    перед ней: заголовком идёт он, lead пустой. Цитаты со « / » в тексте нет (математика, русский,
+    вопросы без стихов) или текст пустой — None: задание показываем как раньше."""
+    text = str(prompt or "").strip()
+    found = next((m for m in _QUOTED.finditer(text) if _VERSE_SLASH.search(m.group(1))), None)
+    if not found:
+        return None
+    lines = [s.strip() for s in _VERSE_SLASH.split(found.group(1))]
+    lines = [s for s in lines if s]
+    lead, tail = text[:found.start()].strip(), text[found.end():].strip()
+    if _PUNCT_ONLY.fullmatch(tail):
+        if not lead:
+            return None
+        lead, tail = "", lead + tail
+    else:
+        tail = tail.lstrip(_TAIL_PUNCT)
+    if not tail or len(lines) < 2:
+        return None
+    return {"lead": lead, "lines": lines, "question": tail[:1].upper() + tail[1:]}
+
+
 # ------------------------------------------------------------------ предпочтения ученика: что проходят в школе
-PREF_KEYS = ("program", "topic_math", "topic_russian")
-TOPIC_SUBJECTS = ("math", "russian")            # темы программы есть только по этим предметам
+TOPIC_SUBJECTS = ("math", "russian", "reading")   # темы программы есть только по этим предметам
+_TOPIC_KEYS = tuple("topic_" + s for s in TOPIC_SUBJECTS)
+PREF_KEYS = ("program",) + _TOPIC_KEYS
 RECENT_LIMIT = 6                                  # столько последних попыток не повторяем, если есть другое
 
 
@@ -152,7 +213,7 @@ def set_focus(conn, sid, grade, subject, topic_id, today=None):
     day = today.isoformat()
     for r in conn.execute("SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ?", (sid, day)).fetchall():
         task = get_task(r["task_id"])
-        if task and task["subject"] == subject and r["task_id"] not in solved:
+        if r["slot"] < day_goal(grade) and task and task["subject"] == subject and r["task_id"] not in solved:
             conn.execute("DELETE FROM primary_day WHERE student_id = ? AND day = ? AND slot = ?", (sid, day, r["slot"]))
     return True
 
@@ -169,8 +230,8 @@ def switch_program(conn, sid, grade, program_id, today=None):
         return True
     if not set_pref(conn, sid, "program", program_id, grade=grade):
         return False
-    conn.execute("DELETE FROM primary_pref WHERE student_id = ? AND key IN ('topic_math', 'topic_russian')",
-                 (sid,))
+    conn.execute("DELETE FROM primary_pref WHERE student_id = ? AND key IN (%s)" % ",".join("?" * len(_TOPIC_KEYS)),
+                 (sid, *_TOPIC_KEYS))
     today = today or config.today()
     solved = _solved_on(conn, sid, today)
     day = today.isoformat()
@@ -211,13 +272,25 @@ def _due_review(conn, sid, grade):
     return out
 
 
-DAY_GOAL = 3
-EXTRA_ORDER = ("math", "russian")     # слоты «Ещё» чередуют предметы, окружающий мир остаётся одним
+DAY_GOAL = 3                                   # цель дня 3 класса; у 4 класса — day_goal(4), по числу его предметов
+# слоты «Ещё» чередуют предметы с темами программы, окружающий мир остаётся одним; у 4 класса третьим
+# идёт литературное чтение
+EXTRA_ORDER = {3: ("math", "russian"), 4: ("math", "russian", "reading")}
 
 
-def _slot_subject(slot):
-    """Предмет слота плана: три базовых (математика, русский, окружающий мир), дальше — «Ещё» по очереди."""
-    return SUBJECTS[slot]["id"] if slot < DAY_GOAL else EXTRA_ORDER[(slot - DAY_GOAL) % len(EXTRA_ORDER)]
+def day_goal(grade):
+    """Цель дня — число базовых слотов плана: по предметам класса (3 класс — 3, 4 класс — 4)."""
+    return len(subjects_for(grade))
+
+
+def _slot_subject(slot, grade):
+    """Предмет слота плана: базовые — предметы класса по порядку (математика, русский, [литературное
+    чтение,] окружающий мир), дальше — «Ещё» по очереди."""
+    goal = day_goal(grade)
+    if slot < goal:
+        return subjects_for(grade)[slot]["id"]
+    order = EXTRA_ORDER.get(grade, EXTRA_ORDER[3])
+    return order[(slot - goal) % len(order)]
 
 
 def _topic_titles(topic):
@@ -239,6 +312,12 @@ def _first_fresh(groups, done):
     return None
 
 
+def _repeat_card(grade, subject, recent):
+    """Повтор, когда нового в генераторе нет (всё решено): любая карточка предмета — не из последних
+    попыток, если выбор есть. У предмета без видов генератора — None."""
+    return _gen_random(grade, subject, recent, tries=30) or _gen_random(grade, subject, ())
+
+
 def _pick_subject(conn, sid, grade, subj, done, due, focus=None, strict=False):
     """Одно задание предмета: повторение по расписанию, потом новое (генератор/статика), иначе повтор.
 
@@ -246,7 +325,10 @@ def _pick_subject(conn, sid, grade, subj, done, due, focus=None, strict=False):
     strict — сначала генератор темы, потом её статика (явно выбранная тема, «Ещё», «Тренировать
     эту тему»); без него генератор и статика чередуются как раньше, просто с предпочтением темы.
     Последние RECENT_LIMIT попыток не повторяем, пока есть альтернатива: у генератора вариантов
-    много, у статики — когда всё решено и берём повтор."""
+    много, у статики — когда всё решено и берём повтор.
+    Предмет без статики (литературное чтение) — только генератор: сначала виды темы, потом весь
+    предмет; когда всё решено или было в последних попытках — повторяем любую карточку предмета
+    кроме самых последних попыток. None — только если у предмета нет ни статики, ни генератора."""
     pool = tasks_for(grade, subj["id"])
     rev = next((t for t in due if t["subject"] == subj["id"]), None)
     if rev:
@@ -259,6 +341,11 @@ def _pick_subject(conn, sid, grade, subj, done, due, focus=None, strict=False):
 
     def gen_topic():
         return _gen_random(grade, subj["id"], exclude, kinds=kinds) if (kinds and can_gen) else None
+
+    if not pool:
+        task = (gen_topic() or _gen_random(grade, subj["id"], exclude)
+                or _repeat_card(grade, subj["id"], blocked))
+        return (task, "новое" if task["id"] not in done else "повтори") if task else (None, None)
 
     if strict and focus:
         gen_task = gen_topic()
@@ -287,15 +374,17 @@ def _pick_subject(conn, sid, grade, subj, done, due, focus=None, strict=False):
 
 
 def _day_rows(conn, sid, grade, today, extra=0):
-    """Задания дня фиксируются при первом заходе и не подменяются: три базовых слота плюс extra
-    слотов «Ещё» (математика и русский по очереди — по теме, которую сейчас проходим).
+    """Задания дня фиксируются при первом заходе и не подменяются: базовые слоты (предметы класса,
+    у 4 класса с литературным чтением) плюс extra слотов «Ещё» (по теме, которую сейчас проходим,
+    математика → русский → литературное чтение).
     Смена темы (set_focus) убирает нерешённые сегодня задания предмета — их место займут новые."""
     day = today.isoformat()
-    want = DAY_GOAL + max(0, int(extra))
+    goal = day_goal(grade)
+    want = goal + max(0, int(extra))
     kept, stale = {}, []
     for r in conn.execute("SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ?", (sid, day)):
         t = get_task(r["task_id"])
-        if t and t["grade"] == grade and t["subject"] == _slot_subject(r["slot"]):
+        if t and t["grade"] == grade and t["subject"] == _slot_subject(r["slot"], grade):
             kept[r["slot"]] = t
         elif r["slot"] < want:
             stale.append(r["slot"])
@@ -307,18 +396,25 @@ def _day_rows(conn, sid, grade, today, extra=0):
     for slot in range(want):
         task = kept.get(slot)
         if task is None:
-            subject = _slot_subject(slot)
+            subject = _slot_subject(slot, grade)
             focus, chosen = _chosen_focus(conn, sid, grade, subject, today)
             used = done | {p["id"] for p in picks}
             rest_due = [d for d in due if d["id"] not in used]
             task, _why = _pick_subject(conn, sid, grade, SUBJECT_BY_ID[subject], used, rest_due,
-                                       focus=focus, strict=chosen or slot >= DAY_GOAL)
+                                       focus=focus, strict=chosen or slot >= goal)
             if not task:
                 break
             if slot in stale:
                 conn.execute("DELETE FROM primary_day WHERE student_id = ? AND day = ? AND slot = ?", (sid, day, slot))
-            conn.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, ?, ?)",
-                         (sid, day, slot, task["id"]))
+            cur = conn.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, ?, ?) "
+                               "ON CONFLICT(student_id, day, slot) DO NOTHING", (sid, day, slot, task["id"]))
+            if cur.rowcount == 0:                         # слот уже занят параллельным запросом
+                row = conn.execute("SELECT task_id FROM primary_day WHERE student_id = ? AND day = ? AND slot = ?",
+                                   (sid, day, slot)).fetchone()
+                if row:
+                    existing = get_task(row["task_id"])
+                    if existing is not None:
+                        task = existing
         picks.append(task)
     return picks
 
@@ -331,11 +427,12 @@ def _solved_on(conn, sid, today):
 
 
 def today_plan(conn, sid, grade, today=None, extra=0):
-    """Карточки дня: три базовых (цель дня) и, после кнопки «Ещё», дополнительные по математике
-    и русскому. Задания фиксируются на день: после трёх верных ответов день закрыт, новые задания
-    не подставляются. Повторение по расписанию и генераторы учитываются при подборе,
-    «готово» видно после верного ответа."""
+    """Карточки дня: базовые (цель дня — day_goal(grade): у 3 класса три, у 4 класса четыре, с литературным
+    чтением) и, после кнопки «Ещё», дополнительные по математике, русскому и (4 класс) литературному чтению.
+    Задания фиксируются на день: после верных ответов по цели день закрыт, новые задания не подставляются.
+    Повторение по расписанию и генераторы учитываются при подборе, «готово» видно после верного ответа."""
     today = today or config.today()
+    goal = day_goal(grade)
     solved_today = _solved_on(conn, sid, today)
     due = _due_review(conn, sid, grade)
     out = []
@@ -343,20 +440,22 @@ def today_plan(conn, sid, grade, today=None, extra=0):
         subj = SUBJECT_BY_ID[task["subject"]]
         done = task["id"] in solved_today
         why = "готово" if done else next(("повтори" for t in due if t["id"] == task["id"]), "новое")
-        out.append({**public(task), "why": why, "done": done, "extra": len(out) >= DAY_GOAL,
+        out.append({**public(task), "why": why, "done": done, "extra": len(out) >= goal,
                     "subject_title": subj["title"], "emoji": subj["emoji"]})
-    done_n = sum(1 for it in out[:DAY_GOAL] if it["done"])
-    return {"items": out, "done": done_n, "goal": DAY_GOAL, "finished": done_n >= DAY_GOAL,
-            "extra": max(0, len(out) - DAY_GOAL),
-            "extra_done": sum(1 for it in out[DAY_GOAL:] if it["done"])}
+    done_n = sum(1 for it in out[:goal] if it["done"])
+    return {"items": out, "done": done_n, "goal": goal, "finished": done_n >= goal,
+            "extra": max(0, len(out) - goal),
+            "extra_done": sum(1 for it in out[goal:] if it["done"])}
 
 
-def day_extra(conn, sid, today=None):
-    """Сколько дополнительных слотов «Ещё» уже взято за день."""
+def day_extra(conn, sid, today=None, grade=None):
+    """Сколько дополнительных слотов «Ещё» уже взято за день: все строки дня сверх базовых
+    (day_goal(grade)). Без класса базовых считается DAY_GOAL — как раньше, для старых вызовов;
+    ученику 4 класса передавайте grade, иначе один «Ещё» посчитается за два."""
     today = today or config.today()
     n = conn.execute("SELECT COUNT(*) FROM primary_day WHERE student_id = ? AND day = ?",
                      (sid, today.isoformat())).fetchone()[0]
-    return max(0, n - DAY_GOAL)
+    return max(0, n - (day_goal(grade) if grade is not None else DAY_GOAL))
 
 
 def practice_task(conn, sid, grade, subject_id, today=None):
@@ -429,12 +528,28 @@ def groups(grade, subject, solved):
     return out
 
 
+def _bank_cards(grade, subject):
+    """Число карточек генератора-банка предмета (у литературного чтения только такие задания, каждая
+    карточка — задание gen-<вид>-<I>). У процедурных видов (математика, русский) банка нет — 0."""
+    return sum(len(_LIT_BANKS[k]) for k in _GEN_KINDS.get((grade, subject), ()) if k in _LIT_BANKS)
+
+
+def _totals(grade, subject, solved):
+    """(решено, всего) предмета: статические задания плюс карточки генератора-банка, если он есть."""
+    pool = tasks_for(grade, subject)
+    done = sum(1 for t in pool if t["id"] in solved)
+    cards = _bank_cards(grade, subject)
+    if cards:
+        done += _gen_count(solved, grade, subject)
+    return done, len(pool) + cards
+
+
 def summary(conn, sid, grade):
     solved = _solved(conn, sid)
     subjects = []
-    for subj in SUBJECTS:
-        pool = tasks_for(grade, subj["id"])
-        subjects.append({**subj, "done": sum(1 for t in pool if t["id"] in solved), "total": len(pool)})
+    for subj in subjects_for(grade):
+        done, total = _totals(grade, subj["id"], solved)
+        subjects.append({**subj, "done": done, "total": total})
     recent = []
     for r in conn.execute(
             "SELECT task_id, ok FROM primary_attempt WHERE student_id = ? ORDER BY id DESC LIMIT 5", (sid,)):
@@ -450,16 +565,39 @@ def _quarter_title(quarter):
     return "%d-я четверть" % quarter
 
 
-def _quarters(program, grade, subject, focus, today):
-    """Темы предмета по четвертям: current — текущая четверть, focus — тему сейчас проходим."""
+def _topic_progress(grade, topic, solved):
+    """(решено, всего) по теме, у которой виды — банки карточек (литературное чтение: раздел = банк,
+    каждую карточку решают отдельно). У процедурных видов и статики — (0, 0): конечного «всего» нет."""
+    kinds = [k for k in curriculum.kinds_for(topic) if k in _LIT_BANKS]
+    if not kinds:
+        return 0, 0
+    done = sum(1 for k in kinds for i in range(len(_LIT_BANKS[k])) if "gen-%s-%d" % (k, i) in solved)
+    return done, sum(len(_LIT_BANKS[k]) for k in kinds)
+
+
+def _quarters(program, grade, subject, focus, today, solved=()):
+    """Темы предмета по четвертям: current — текущая четверть, focus — тему сейчас проходим.
+    solved — решённые id: теме-банку добавляем done/total (для списка тем предмета)."""
     current = curriculum.current_quarter(today)
     out = []
     for t in curriculum.topics_for(program, grade, subject):
         if not out or out[-1]["quarter"] != t["quarter"]:
             out.append({"quarter": t["quarter"], "title": _quarter_title(t["quarter"]),
                         "current": t["quarter"] == current, "topics": []})
-        out[-1]["topics"].append({**t, "focus": bool(focus) and t["id"] == focus["id"]})
+        done, total = _topic_progress(grade, t, solved)
+        out[-1]["topics"].append({**t, "focus": bool(focus) and t["id"] == focus["id"],
+                                  "done": done, "total": total})
     return out
+
+
+def _chips_quarter(quarters, focus):
+    """Четверть, чьи темы показываем чипами сверху: текущая; если в ней тем предмета нет (у литературного
+    чтения раздел четверти появляется вместе с банком карточек) — четверть темы по умолчанию, чтобы
+    выбранная тема не пряталась в «Других четвертях», а ряд чипов не оставался пустым."""
+    shown = next((q for q in quarters if q["current"] and q["topics"]), None)
+    if shown is None and focus:
+        shown = next((q for q in quarters if any(t["id"] == focus["id"] for t in q["topics"])), None)
+    return shown
 
 
 def school_view(conn, sid, grade, today=None):
@@ -471,24 +609,24 @@ def school_view(conn, sid, grade, today=None):
     today = today or config.today()
     quarter = curriculum.current_quarter(today)
     subjects = []
-    for subj in SUBJECTS:
+    for subj in subjects_for(grade):
         if subj["id"] not in TOPIC_SUBJECTS:
             continue
         focus = get_focus_topic(conn, sid, grade, subj["id"], today)
         quarters = _quarters(program["id"], grade, subj["id"], focus, today)
+        shown = _chips_quarter(quarters, focus)
         subjects.append({**subj, "focus": focus, "quarters": quarters,
-                         "now": next((q["topics"] for q in quarters if q["current"]), []),
-                         "later": [q for q in quarters if not q["current"]]})
+                         "now": shown["topics"] if shown else [],
+                         "later": [q for q in quarters if q is not shown]})
     return {"program": dict(program), "quarter": quarter, "quarter_title": _quarter_title(quarter), "subjects": subjects}
 
 
 def subject_view(conn, sid, grade, subject_id, today=None):
     subj = SUBJECT_BY_ID.get(subject_id)
-    if not subj:
+    if not subj or not has_subject(grade, subject_id):
         return None
     today = today or config.today()
     solved = _solved(conn, sid)
-    pool = tasks_for(grade, subject_id)
     focus = get_focus_topic(conn, sid, grade, subject_id, today)
     program = curriculum.PROGRAMS.get(get_program(conn, sid, grade)) if focus else None
     grouped = groups(grade, subject_id, solved)
@@ -498,11 +636,12 @@ def subject_view(conn, sid, grade, subject_id, today=None):
     has_current = any(g["current"] for g in grouped)
     if has_current:
         grouped.sort(key=lambda g: (not g["current"],))
+    done, total = _totals(grade, subject_id, solved)
     return {"subject": subj, "groups": grouped, "has_current": has_current,
-            "done": sum(1 for t in pool if t["id"] in solved), "total": len(pool),
+            "done": done, "total": total,
             "program": dict(program) if program else None, "focus": focus["id"] if focus else None,
             "focus_topic": focus,
-            "quarters": _quarters(program["id"], grade, subject_id, focus, today) if program else []}
+            "quarters": _quarters(program["id"], grade, subject_id, focus, today, solved) if program else []}
 
 
 def answer(conn, sid, task, given):
@@ -547,7 +686,9 @@ def record(conn, sid, task, ok, given):
 def next_open(grade, subject, current_id, solved, focus=None, exclude=()):
     """Следующее задание после ответа. Есть тема, которую сейчас проходим, — следующее тоже из неё
     (генератор её видов); иначе как раньше: после генератора — снова генератор, после статики —
-    следующее нерешённое из статики. exclude — последние попытки: их не повторяем, если есть другое."""
+    следующее нерешённое из статики. exclude — последние попытки: их не повторяем, если есть другое.
+    У предмета без статики (литературное чтение) нового нет — повторим любую карточку предмета,
+    кроме последних попыток."""
     solved = set(solved) | {current_id}
     skip = solved | set(exclude or ())
     kinds = curriculum.kinds_for(focus) if focus else ()
@@ -559,8 +700,9 @@ def next_open(grade, subject, current_id, solved, focus=None, exclude=()):
         if nxt:
             return nxt
     if current_id.startswith("gen-"):
-        return (next((t for t in pool if t["id"] not in skip), None)
-                or next((t for t in pool if t["id"] not in solved), None))
+        fresh = next((t for t in pool if t["id"] not in skip), None) \
+            or next((t for t in pool if t["id"] not in solved), None)
+        return fresh or (None if pool else _repeat_card(grade, subject, set(exclude or ())))
     ids = [t["id"] for t in pool]
     if current_id not in ids:
         return None
@@ -609,8 +751,15 @@ def _validate():
         if "expr" in t and str(_arith(t["expr"])) != t["accept"][0]:
             raise RuntimeError("пример не сходится: %s (%s)" % (t["id"], t["expr"]))
     for grade in (3, 4):
+        has = {s["id"] for s in subjects_for(grade)}
+        if set(EXTRA_ORDER.get(grade, ())) - has:
+            raise RuntimeError("слот «Ещё» ссылается на предмет, которого нет в классе: %s" % grade)
         for subj in SUBJECT_BY_ID:
-            n = counts()[(grade, subj)]
+            n = counts().get((grade, subj), 0)
+            # без статики бывает предмет только из карточек генератора (литературное чтение) — и класс,
+            # где этого предмета нет
+            if not n and (subj not in has or _bank_cards(grade, subj)):
+                continue
             if not 20 <= n <= 40:
                 raise RuntimeError("число заданий %s %s: %s" % (grade, subj, n))
 

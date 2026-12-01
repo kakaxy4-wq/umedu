@@ -3,7 +3,7 @@
 {% block content %}
 <p class="u2-back"><a href="/u2/subjects">← Уроки</a></p>
 <h1 class="u2-h1">{{ view.subject.emoji }} {{ view.subject.title }}</h1>
-<p class="jr-lead">Верно {{ view.done }} из {{ view.total }}</p>
+{% if view.total %}<p class="jr-lead">Верно {{ view.done }} из {{ view.total }}</p>{% endif %}
 {% if view.program %}
 <section class="u2-card jr-school">
   <h2>{{ view.program.title }}{% if view.program.authors[view.subject.id] %} · {{ view.program.authors[view.subject.id] }}{% endif %}</h2>
@@ -23,10 +23,10 @@
     <input type="hidden" name="subject" value="{{ view.subject.id }}">
     <div class="jr-quarter">
       <h3>{{ q.title }}{% if q.current %} <span class="u2-chip">сейчас проходим</span>{% endif %}</h3>
-      <div class="jr-chips">
+      <div class="jr-chips" role="group" aria-label="Темы четверти">
         {% for t in q.topics %}
         <button class="jr-chip{{ ' on' if view.focus == t.id else '' }}" name="topic" value="{{ t.id }}"
-          aria-pressed="{{ 'true' if view.focus == t.id else 'false' }}">{{ t.title }}</button>
+          aria-pressed="{{ 'true' if view.focus == t.id else 'false' }}">{{ t.title }}{% if t.done %}<small>{{ t.done }} из {{ t.total }}</small>{% endif %}</button>
         {% endfor %}
       </div>
     </div>

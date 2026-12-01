@@ -331,11 +331,12 @@ html.u2.junior .jr-lead { font-size: 20px; margin: 0 0 16px; }
 html.u2.junior .jr-mins { font-size: 17px; }
 html.u2.junior .jr-chosen { margin: 8px 0 14px; font: 700 18px var(--body); color: var(--text); }
 html.u2.junior .jr-prompt { font-size: 26px; line-height: 1.35; margin: 8px 0 0; }
-html.u2.junior h1.jr-prompt { margin: 12px 0 20px; }
+html.u2.junior h1.jr-prompt { margin: 12px 0 20px; overflow-wrap: anywhere; word-break: break-word; }
+html.u2.junior h1.jr-prompt.long { font-size: 22px; line-height: 1.4; }
 html.u2.junior .jr-score { font: 800 28px var(--head); margin: 8px 0 0; }
 html.u2.junior .jr-choice { display: block; width: 100%; text-align: left; margin-top: 12px; padding: 16px 18px;
   border-radius: 16px; border: 2px solid var(--line); background: var(--card); color: var(--text);
-  font: 600 20px/1.35 var(--body); cursor: pointer; }
+  font: 600 20px/1.35 var(--body); cursor: pointer; white-space: normal; overflow-wrap: anywhere; word-break: break-word; height: auto; }
 html.u2.junior .jr-choice:hover, html.u2.junior .jr-choice:focus-visible { border-color: var(--ultra); }
 html.u2.junior .jr-input { display: block; width: 100%; box-sizing: border-box; margin: 8px 0 4px; padding: 16px 18px;
   border-radius: 16px; border: 2px solid var(--line); background: var(--card); color: var(--text); font: 600 28px var(--body); }
@@ -491,4 +492,18 @@ html.u2.junior .jr-quarter b { display: block; margin-bottom: 8px; }
 html.u2.junior .jr-details summary { font-size: 18px; color: var(--link); min-height: 44px; }
 @media (max-width: 420px) {
   html.u2.junior .jr-chip { flex-basis: 100%; min-height: 56px; font-size: 20px; }
+}
+
+/* 4 класс, литературное чтение: строки стихов в условии («строка / строка») — отдельный блок-цитата
+   с акцентной полосой слева, каждая строка с новой строки; вопрос после неё — заголовок задания.
+   Цвета только через переменные: в тёмной теме полоса и фон светлеют вместе с --link и --card. */
+.jr-quote-lead { margin: 12px 0 10px; }
+.jr-quote { margin: 0; padding: 14px 18px 14px 20px; border-left: 4px solid var(--link); border-radius: 0 16px 16px 0;
+  background: color-mix(in srgb, var(--link) 7%, var(--card)); font: 500 18px/1.5 var(--body); color: var(--text); }
+.jr-quote-line { display: block; padding-left: 1.1em; text-indent: -1.1em; }   /* перенос длинной строки — с отступом */
+.jr-quote-line + .jr-quote-line { margin-top: 4px; }
+html.u2.junior .jr-quote { font-size: 22px; line-height: 1.45; }
+html.u2.junior h1.jr-prompt.after-quote { margin-top: 18px; }
+@media (max-width: 420px) {
+  html.u2.junior .jr-quote { padding: 12px 14px 12px 16px; font-size: 21px; }
 }

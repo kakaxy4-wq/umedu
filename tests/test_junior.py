@@ -36,6 +36,7 @@ def test_tasks_and_punctuation():
     from app import junior
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
     expected[(8, "math")] = 144  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in) + 24 «Степень с целым показателем» (jm8pw)
+    expected[(8, "geom")] = 24  # «Четырёхугольники» (jg8qd)
     assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:
@@ -82,7 +83,7 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 37
+    assert len(items) == 38
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]
@@ -417,14 +418,14 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
     assert junior.SUBJECT_BY_ID["geom"]["title"] == "Геометрия"
     assert junior.exam_id_of(8, "geom") == "jr-geom-8"
     assert junior.exam_id_of(8, "russian") == "jr-rus-8" and junior.exam_id_of(5, "math") == "jr-math-5"
-    # теории геометрии пока нет: несуществующий ключ — False (не падает), чужой предмет — тоже False
-    assert not junior.theory_key_exists("jr-geom-8", 1)
+    # чужой предмет и несуществующий класс — False (не падает); ключ 1 появляется вместе с первой темой
     assert not junior.theory_key_exists("jr-foo-8", 1) and not junior.theory_key_exists("jr-geom-9", 1)
     assert junior.theory_key_exists("jr-math-8", 1) and junior.theory_key_exists("jr-rus-8", 1)
-    # заданий геометрии нет — предмет не появляется ни в одном классе (5–7 его не будет и потом)
-    for grade in (5, 6, 7, 8):
+    assert junior.theory_key_exists("jr-geom-8", 1)
+    # в 5–7 геометрии нет; в 8 она появляется, когда есть задания
+    for grade in (5, 6, 7):
         assert [s["id"] for s in junior.subjects_for(grade)] == ["math", "russian"], grade
-    assert junior.counts().get((8, "geom")) is None
+    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "russian"]
 
     # figure_ok: только статический SVG — белый список тегов, без скриптов, обработчиков и ссылок
     assert junior.figure_ok(_SVG)
@@ -463,3 +464,28 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
     monkeypatch.setattr(junior, "TASKS", [{**junior.BY_ID["jm5-01"], "figure": _SVG.replace("</svg>", "<script/></svg>")}])
     with pytest.raises(RuntimeError, match="рисунок"):
         junior._validate()
+
+def test_grade8_quadrilaterals_block():
+    """jg8qd-01…24 — тема «Четырёхугольники»; теория к ней — первый номер jr-geom-8."""
+    from app import junior, theory
+    geom8 = junior.tasks_for(8, "geom")
+    qd = [t for t in geom8 if t["id"].startswith("jg8qd-")]
+    assert [t["id"] for t in qd] == ["jg8qd-%02d" % n for n in range(1, 25)]
+    assert geom8[0:24] == qd  # следующие темы геометрии идут после этого блока
+    assert {t["topic"] for t in qd} == {"Четырёхугольники"}
+    assert {t["subject"] for t in qd} == {"geom"}
+    assert junior.topic_keys(8, "geom")["Четырёхугольники"] == 1
+    assert junior.theory_key_exists("jr-geom-8", 1) and theory.get("jr-geom-8", 1)["topic"] == "Четырёхугольники"
+    assert len({t["prompt"] for t in qd}) == 24 and len({t["accept"][0] for t in qd}) == 24
+    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "russian"]
+    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian"]
+    for t in qd:
+        first = t["accept"][0]
+        assert "expr" in t, t["id"]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        if t.get("figure"):
+            assert junior.figure_ok(t["figure"]), t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)

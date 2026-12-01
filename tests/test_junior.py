@@ -105,7 +105,8 @@ def test_grade8_rational_fractions_block():
     math8 = junior.tasks_for(8, "math")
     rd = [t for t in math8 if t["id"].startswith("jm8rd-")]
     assert [t["id"] for t in rd] == ["jm8rd-%02d" % n for n in range(1, 25)]
-    assert [t["id"] for t in math8[:24]] == ["jm8-%02d" % n for n in range(1, 25)] and math8[24:] == rd
+    assert [t["id"] for t in math8[:24]] == ["jm8-%02d" % n for n in range(1, 25)]
+    assert math8[24:48] == rd  # следующие темы алгебры идут после этого блока
     assert {t["topic"] for t in rd} == {"Рациональные дроби"}
     assert junior.topic_keys(8, "math")["Рациональные дроби"] == 5
     assert junior.theory_key_exists("jr-math-8", 5) and theory.get("jr-math-8", 5)["topic"] == "Рациональные дроби"

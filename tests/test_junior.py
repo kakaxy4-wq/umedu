@@ -37,6 +37,8 @@ def test_tasks_and_punctuation():
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
     expected[(8, "math")] = 144  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in) + 24 «Степень с целым показателем» (jm8pw)
     expected[(8, "geom")] = 72  # «Четырёхугольники» (jg8qd) + «Подобие треугольников» (jg8sm) + «Окружность» (jg8cr)
+    expected[(8, "chem")] = 120  # «Строение атома и периодическая система» (jc8at) + «Формулы, валентность, Mr и массовая доля» (jc8fm) + «Уравнения реакций и типы реакций» (jc8eq) + «Количество вещества и моль» (jc8mo) + «Кислород, водород, вода, растворы» (jc8ow) + «Классы неорганических соединений» (jc8cl)
+    expected[(8, "phys")] = 120  # «Нагревание и теплоёмкость» (jp8hc) + «Плавление, парообразование, топливо» (jp8ph) + «Электрический ток: заряд, сила тока, напряжение» (jp8cu) + «Закон Ома и соединение проводников» (jp8om) + «Работа и мощность тока, закон Джоуля–Ленца» (jp8pw) + «Световые явления» (jp8op)
     expected[(8, "russian")] = 144  # 24 старых + 20×6 новых тем синтаксиса
     assert junior.counts() == expected
     topics = {}
@@ -84,7 +86,7 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 46
+    assert len(items) == 58
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]
@@ -415,7 +417,7 @@ _SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" role="img"
 def test_grade8_geom_subject_scaffold(monkeypatch):
     """Каркас геометрии 8 класса без заданий: предмет, id теории, subjects_for, проверка рисунков SVG."""
     from app import junior
-    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "russian"]
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian"]
     assert junior.SUBJECT_BY_ID["geom"]["title"] == "Геометрия"
     assert junior.exam_id_of(8, "geom") == "jr-geom-8"
     assert junior.exam_id_of(8, "russian") == "jr-rus-8" and junior.exam_id_of(5, "math") == "jr-math-5"
@@ -426,7 +428,7 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
     # в 5–7 геометрии нет; в 8 она появляется, когда есть задания
     for grade in (5, 6, 7):
         assert [s["id"] for s in junior.subjects_for(grade)] == ["math", "russian"], grade
-    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "russian"]
+    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian"]
 
     # figure_ok: только статический SVG — белый список тегов, без скриптов, обработчиков и ссылок
     assert junior.figure_ok(_SVG)
@@ -466,6 +468,66 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
     with pytest.raises(RuntimeError, match="рисунок"):
         junior._validate()
 
+def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
+    """Каркас химии и физики 8 класса без заданий: предметы, id теории, subjects_for, теория и проверка."""
+    from app import junior, theory
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian"]
+    assert (junior.SUBJECT_BY_ID["phys"]["title"], junior.SUBJECT_BY_ID["phys"]["emoji"]) == ("Физика", "⚡")
+    assert (junior.SUBJECT_BY_ID["chem"]["title"], junior.SUBJECT_BY_ID["chem"]["emoji"]) == ("Химия", "🧪")
+    assert junior.exam_id_of(8, "chem") == "jr-chem-8"
+    assert junior.exam_id_of(8, "phys") == "jr-phys-8"
+
+    # в 5–7 новых предметов нет; в 8 они в плане, когда есть задания
+    for grade in (5, 6, 7):
+        assert [s["id"] for s in junior.subjects_for(grade)] == ["math", "russian"], grade
+    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian"]
+
+    # подсказка-заглушка для chem/phys, у math и russian прежние
+    hint = "Перечитай «Разобраться»: проверь формулу, единицы и коэффициенты."
+    assert junior.hint_for({"subject": "chem", "accept": ["1"], "explain": "1 — верно."}) == hint
+    assert junior.hint_for({"subject": "phys", "accept": ["1"], "explain": "1 — верно."}) == hint
+    assert "числа" in junior.hint_for({"subject": "math", "accept": ["1"], "explain": "1 — верно."}).lower()
+    assert "правило" in junior.hint_for({"subject": "russian", "accept": ["1"], "explain": "1 — верно."}).lower()
+
+    # theory.parse принимает имена jr-chem8/jr-phys8 и отвергает чужой класс и предмет
+    body = ("---\nexam: младший путь\nsubject: химия, 8 класс\nkim_number: 1\n"
+            "topic: Строение атома и периодическая система\nsource: ФГОС ООО / ФОП ООО\n"
+            "status: verified\nchecked: 2026-12-02\n---\n\n"
+            "# Разобраться: Строение атома и периодическая система\n\n"
+            "## Правило\n\nАтом состоит из ядра и электронов.\n\n"
+            "## Разобранный пример\n\nШаг 1. Найди заряд ядра.\n\nОтвет: 1.\n\n"
+            "## Типичные ошибки\n\nНе путай число протонов и нейтронов.\n")
+
+    def write(stem):
+        path = tmp_path / (stem + ".md")
+        path.write_text(body, encoding="utf-8")
+        return path
+
+    chem = theory.parse(write("jr-chem8-01"))
+    assert chem["exam_id"] == "jr-chem-8" and chem["key"] == 1
+    phys = theory.parse(write("jr-phys8-01"))
+    assert phys["exam_id"] == "jr-phys-8" and phys["key"] == 1
+    with pytest.raises(ValueError):
+        theory.parse(tmp_path / "jr-chem9-01.md")
+    with pytest.raises(ValueError):
+        theory.parse(tmp_path / "jr-bio8-01.md")
+
+    # _validate: chem/phys — только 8 класс и целые темы по 20; пусто — норма
+    original = junior.TASKS
+    base = junior.BY_ID["jm5-01"]
+    bad = {**base, "id": "jc8zz-01", "grade": 5, "subject": "chem",
+           "topic": "Строение атома и периодическая система"}
+    monkeypatch.setattr(junior, "TASKS", original + [bad])
+    with pytest.raises(RuntimeError, match="только в 8 классе"):
+        junior._validate()
+    chem_tasks = [{**base, "id": "jc8zz-%02d" % n, "grade": 8, "subject": "chem",
+                   "topic": "Тестовая тема"} for n in range(1, 21)]
+    monkeypatch.setattr(junior, "TASKS", original + chem_tasks)
+    junior._validate()
+    monkeypatch.setattr(junior, "TASKS", original + chem_tasks[:-1])
+    with pytest.raises(RuntimeError, match="по 20"):
+        junior._validate()
+
 def test_grade8_quadrilaterals_block():
     """jg8qd-01…24 — тема «Четырёхугольники»; теория к ней — первый номер jr-geom-8."""
     from app import junior, theory
@@ -478,7 +540,7 @@ def test_grade8_quadrilaterals_block():
     assert junior.topic_keys(8, "geom")["Четырёхугольники"] == 1
     assert junior.theory_key_exists("jr-geom-8", 1) and theory.get("jr-geom-8", 1)["topic"] == "Четырёхугольники"
     assert len({t["prompt"] for t in qd}) == 24 and len({t["accept"][0] for t in qd}) == 24
-    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "russian"]
+    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian"]
     assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian"]
     for t in qd:
         first = t["accept"][0]
@@ -540,6 +602,82 @@ def test_grade8_circle_block():
         assert " / " not in t["prompt"], t["id"]
         if t.get("figure"):
             assert junior.figure_ok(t["figure"]), t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+def test_grade8_jc8at_block():
+    """jc8at-01…20 — тема «Строение атома и периодическая система»; теория к ней — первый номер jr-chem-8."""
+    from app import junior, theory
+    chem8 = junior.tasks_for(8, "chem")
+    at = [t for t in chem8 if t["id"].startswith("jc8at-")]
+    assert [t["id"] for t in at] == ["jc8at-%02d" % n for n in range(1, 21)]
+    assert chem8[0:20] == at
+    assert {t["topic"] for t in at} == {"Строение атома и периодическая система"}
+    assert {t["subject"] for t in at} == {"chem"}
+    keys = junior.topic_keys(8, "chem")
+    assert keys["Строение атома и периодическая система"] == 1
+    assert junior.theory_key_exists("jr-chem-8", 1) and theory.get("jr-chem-8", 1)["topic"] == "Строение атома и периодическая система"
+    assert len({t["prompt"] for t in at}) == 20
+    for t in at:
+        first = t["accept"][0]
+        if not t["choices"]:
+            assert "expr" in t, t["id"]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        if t.get("figure"):
+            assert junior.figure_ok(t["figure"]), t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+
+def test_grade8_jc8fm_block():
+    """jc8fm-01…20 — тема «Формулы, валентность, Mr и массовая доля»; теория к ней — второй номер jr-chem-8."""
+    from app import junior, theory
+    chem8 = junior.tasks_for(8, "chem")
+    fm = [t for t in chem8 if t["id"].startswith("jc8fm-")]
+    assert [t["id"] for t in fm] == ["jc8fm-%02d" % n for n in range(1, 21)]
+    assert chem8[20:40] == fm
+    assert {t["topic"] for t in fm} == {"Формулы, валентность, Mr и массовая доля"}
+    assert {t["subject"] for t in fm} == {"chem"}
+    keys = junior.topic_keys(8, "chem")
+    assert keys["Строение атома и периодическая система"] == 1 and keys["Формулы, валентность, Mr и массовая доля"] == 2
+    assert junior.theory_key_exists("jr-chem-8", 2) and theory.get("jr-chem-8", 2)["topic"] == "Формулы, валентность, Mr и массовая доля"
+    assert len({t["prompt"] for t in fm}) == 20
+    for t in fm:
+        first = t["accept"][0]
+        if not t["choices"]:
+            assert "expr" in t, t["id"]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        if t.get("figure"):
+            assert junior.figure_ok(t["figure"]), t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+def test_grade8_jc8eq_block():
+    """jc8eq-01…20 — тема «Уравнения реакций и типы реакций»; теория к ней — третий номер jr-chem-8."""
+    from app import junior, theory
+    chem8 = junior.tasks_for(8, "chem")
+    eq = [t for t in chem8 if t["id"].startswith("jc8eq-")]
+    assert [t["id"] for t in eq] == ["jc8eq-%02d" % n for n in range(1, 21)]
+    assert chem8[40:60] == eq
+    assert {t["topic"] for t in eq} == {"Уравнения реакций и типы реакций"}
+    assert {t["subject"] for t in eq} == {"chem"}
+    keys = junior.topic_keys(8, "chem")
+    assert (keys["Строение атома и периодическая система"] == 1
+            and keys["Формулы, валентность, Mr и массовая доля"] == 2
+            and keys["Уравнения реакций и типы реакций"] == 3)
+    assert junior.theory_key_exists("jr-chem-8", 3) and theory.get("jr-chem-8", 3)["topic"] == "Уравнения реакций и типы реакций"
+    assert len({t["prompt"] for t in eq}) == 20
+    for t in eq:
+        first = t["accept"][0]
+        if not t["choices"]:
+            assert "expr" in t, t["id"]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
         for a in t["accept"]:
             assert junior.check(t, a), (t["id"], a)
 
@@ -669,3 +807,79 @@ def test_grade8_indirect_speech_block():
         assert " / " not in t["prompt"], t["id"]
         for a in t["accept"]:
             assert junior.check(t, a), (t["id"], a)
+
+
+CHEM8_LATER = [
+    (4, "jc8mo", "Количество вещества и моль"),
+    (5, "jc8ow", "Кислород, водород, вода, растворы"),
+    (6, "jc8cl", "Классы неорганических соединений"),
+]
+
+
+@pytest.mark.parametrize("n,prefix,topic", CHEM8_LATER)
+def test_grade8_chem_later_blocks(n, prefix, topic):
+    """Темы 4–6 химии 8: блок из 20 без пропусков, на своём месте в предмете, теория — номер n jr-chem-8."""
+    from app import junior, theory
+    chem8 = junior.tasks_for(8, "chem")
+    block = [t for t in chem8 if t["id"].startswith(prefix + "-")]
+    assert [t["id"] for t in block] == ["%s-%02d" % (prefix, k) for k in range(1, 21)]
+    assert chem8[(n - 1) * 20:n * 20] == block
+    assert {t["topic"] for t in block} == {topic} and {t["subject"] for t in block} == {"chem"}
+    assert junior.topic_keys(8, "chem")[topic] == n
+    assert junior.theory_key_exists("jr-chem-8", n) and theory.get("jr-chem-8", n)["topic"] == topic
+    assert len({t["prompt"] for t in block}) == 20
+    for t in block:
+        first = t["accept"][0]
+        if not t["choices"]:
+            assert "expr" in t and "Напиши число." in t["prompt"], t["id"]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        assert "figure" not in t, t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+
+PHYS8_TOPICS = [
+    ("jp8hc", "Нагревание и теплоёмкость"),
+    ("jp8ph", "Плавление, парообразование, топливо"),
+    ("jp8cu", "Электрический ток: заряд, сила тока, напряжение"),
+    ("jp8om", "Закон Ома и соединение проводников"),
+    ("jp8pw", "Работа и мощность тока, закон Джоуля–Ленца"),
+    ("jp8op", "Световые явления"),
+]
+
+
+@pytest.mark.parametrize("n", range(1, 7))
+def test_grade8_phys_block(n):
+    """jp8*-01…20 — шесть тем физики 8 класса; теория — номера 1–6 jr-phys-8, порядок тем = порядок в TASKS."""
+    from app import junior, theory
+    prefix, topic = PHYS8_TOPICS[n - 1]
+    phys8 = junior.tasks_for(8, "phys")
+    block = [t for t in phys8 if t["id"].startswith(prefix + "-")]
+    assert [t["id"] for t in block] == ["%s-%02d" % (prefix, k) for k in range(1, 21)]
+    assert phys8[(n - 1) * 20:n * 20] == block
+    assert {t["topic"] for t in block} == {topic}
+    assert {t["subject"] for t in block} == {"phys"}
+    assert junior.topic_keys(8, "phys")[topic] == n
+    assert junior.theory_key_exists("jr-phys-8", n) and theory.get("jr-phys-8", n)["topic"] == topic
+    assert len({t["prompt"] for t in block}) == 20
+    for t in block:
+        first = t["accept"][0]
+        if not t["choices"]:
+            assert "expr" in t and "Напиши число." in t["prompt"], t["id"]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        assert "figure" not in t, t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+
+def test_grade8_phys_in_plan():
+    """Физика есть в предметах 8 класса и только в нём; порядок SUBJECTS: math, geom, phys, chem, russian."""
+    from app import junior
+    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian"]
+    for g in (5, 6, 7):
+        assert "phys" not in [s["id"] for s in junior.subjects_for(g)]
+    assert junior.exam_id_of(8, "phys") == "jr-phys-8"

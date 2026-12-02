@@ -107,6 +107,12 @@ def test_texmath():
     assert texmath.render("{" * 100 + "x" + "}" * 100).startswith('<code class="th-tex">')
     assert "&lt;" in texmath.render(r"\text{<b>}")
     assert texmath.to_mathml("-3") == '<math><mrow><mo form="prefix">−</mo><mn>3</mn></mrow></math>'
+    ml = texmath.to_mathml(r"M_r(\mathrm{H_2O})")
+    assert "<msub>" in ml and "_2" not in ml and "H₂O" in ml
+    for cmd, letter in ((r"\lambda", "λ"), (r"\eta", "η"), (r"\rho", "ρ"), (r"\omega", "ω")):
+        out = texmath.to_mathml(cmd)
+        assert letter in out, (cmd, out)
+
     assert '<mo>−</mo>' in texmath.to_mathml("a-3") and 'form="prefix"' in texmath.to_mathml("(-x)")
 
 

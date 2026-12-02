@@ -37,7 +37,7 @@ def test_tasks_and_punctuation():
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
     expected[(8, "math")] = 144  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in) + 24 «Степень с целым показателем» (jm8pw)
     expected[(8, "geom")] = 72  # «Четырёхугольники» (jg8qd) + «Подобие треугольников» (jg8sm) + «Окружность» (jg8cr)
-    expected[(8, "chem")] = 60  # «Строение атома и периодическая система» (jc8at) + «Формулы, валентность, Mr и массовая доля» (jc8fm) + «Уравнения реакций и типы реакций» (jc8eq)
+    expected[(8, "chem")] = 80  # «Строение атома и периодическая система» (jc8at) + «Формулы, валентность, Mr и массовая доля» (jc8fm) + «Уравнения реакций и типы реакций» (jc8eq) + «Количество вещества и моль» (jc8mo)
     expected[(8, "russian")] = 144  # 24 старых + 20×6 новых тем синтаксиса
     assert junior.counts() == expected
     topics = {}
@@ -85,7 +85,7 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 49
+    assert len(items) == 50
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]
@@ -804,5 +804,38 @@ def test_grade8_indirect_speech_block():
         if len(first) > 3:
             assert first not in junior.hint_for(t), t["id"]
         assert " / " not in t["prompt"], t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+
+CHEM8_LATER = [
+    (4, "jc8mo", "Количество вещества и моль"),
+    (5, "jc8ow", "Кислород, водород, вода, растворы"),
+    (6, "jc8cl", "Классы неорганических соединений"),
+]
+
+
+@pytest.mark.parametrize("n,prefix,topic", CHEM8_LATER)
+def test_grade8_chem_later_blocks(n, prefix, topic):
+    """Темы 4–6 химии 8: блок из 20 без пропусков, на своём месте в предмете, теория — номер n jr-chem-8."""
+    from app import junior, theory
+    chem8 = junior.tasks_for(8, "chem")
+    block = [t for t in chem8 if t["id"].startswith(prefix + "-")]
+    if not block:
+        pytest.skip("тема ещё не добавлена")
+    assert [t["id"] for t in block] == ["%s-%02d" % (prefix, k) for k in range(1, 21)]
+    assert chem8[(n - 1) * 20:n * 20] == block
+    assert {t["topic"] for t in block} == {topic} and {t["subject"] for t in block} == {"chem"}
+    assert junior.topic_keys(8, "chem")[topic] == n
+    assert junior.theory_key_exists("jr-chem-8", n) and theory.get("jr-chem-8", n)["topic"] == topic
+    assert len({t["prompt"] for t in block}) == 20
+    for t in block:
+        first = t["accept"][0]
+        if not t["choices"]:
+            assert "expr" in t and "Напиши число." in t["prompt"], t["id"]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
+        assert "figure" not in t, t["id"]
         for a in t["accept"]:
             assert junior.check(t, a), (t["id"], a)

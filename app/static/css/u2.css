@@ -389,6 +389,10 @@ html.u2.junior .u2-seg button { font-size: 16px; padding: 12px 14px; }
   background: var(--card); border: 1px solid var(--line); color: var(--text); text-decoration: none; font: 600 14px var(--body); }
 .th-toc a b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ultra); color: #fff; font: 700 12px var(--head); }
 .th-toc a:hover { border-color: var(--ultra); }
+@media (max-width: 400px) {
+  .th-toc { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; gap: 4px; }
+  .th-toc a { flex: 1 1 0; min-width: 0; justify-content: center; padding: 7px 6px 7px 4px; }
+}
 .th-sec { padding: 18px; scroll-margin-top: 64px; }
 .th-h { display: flex; align-items: center; gap: 10px; font: 700 18px var(--head); margin: 0 0 12px; }
 .th-badge { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 10px;
@@ -402,7 +406,10 @@ html.u2.junior .u2-seg button { font-size: 16px; padding: 12px 14px; }
 .th-body li { margin: 6px 0; }
 .th-body strong { font-weight: 700; }
 .th-body code { font: 14px var(--mono); padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--ultra) 8%, var(--card)); }
-.th-body math { font-size: 1.08em; }
+.th-body math { font-size: 1.08em; max-width: 100%; display: inline-block; vertical-align: middle; overflow-x: auto; }
+.th-body math mi { text-transform: none; font-style: italic; }
+.th-body math mi[mathvariant="normal"] { font-style: normal; }
+.th-step > :last-child { min-width: 0; overflow-x: auto; }
 .th-math { margin: 6px 0 14px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--ultra) 5%, var(--card));
   overflow-x: auto; }
 .th-math math { font-size: 1.15em; }

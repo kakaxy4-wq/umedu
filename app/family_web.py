@@ -7,7 +7,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from . import account, auth, certificates, config, family, forecast, game, parent_bot, russian, students, subjects, theme
+from . import account, auth, certificates, config, family, forecast, game, parent_bot, primary, russian, students, subjects, theme
 from .db import get_db
 from .content.checks import CHECK_BY_ID
 from .main import FamilyLogin, back, cert_signer, oge_progress, render

@@ -883,3 +883,134 @@ def test_grade8_phys_in_plan():
     for g in (5, 6, 7):
         assert "phys" not in [s["id"] for s in junior.subjects_for(g)]
     assert junior.exam_id_of(8, "phys") == "jr-phys-8"
+
+
+def test_grade8_figure_geometry():
+    """Четыре рисунка 8 класса соответствуют условию: перпендикуляр, касательные, подобие, диагонали 6 и 8."""
+    import math
+    from xml.etree import ElementTree as ET
+    from app import junior
+
+    NS = {"s": "http://www.w3.org/2000/svg"}
+
+    def root(tid):
+        t = junior.BY_ID[tid]
+        assert junior.figure_ok(t["figure"]), tid
+        return ET.fromstring(t["figure"])
+
+    def lines(r):
+        out = []
+        for el in r.findall("s:line", NS):
+            out.append(((float(el.get("x1")), float(el.get("y1"))),
+                        (float(el.get("x2")), float(el.get("y2")))))
+        return out
+
+    def sub(a, b):
+        return (a[0] - b[0], a[1] - b[1])
+
+    def dot(a, b):
+        return a[0] * b[0] + a[1] * b[1]
+
+    def dist(a, b):
+        return math.hypot(a[0] - b[0], a[1] - b[1])
+
+    def near(a, b, eps=0.15):
+        return abs(a - b) <= eps
+
+    def parse_pts(el):
+        pts = []
+        for pair in el.get("points").split():
+            x, y = pair.split(",")
+            pts.append((float(x), float(y)))
+        return pts
+
+    # jg8cr-01: касательная ⟂ радиусу, OP:OA = 10:6
+    r = root("jg8cr-01")
+    c = r.find("s:circle", NS)
+    O = (float(c.get("cx")), float(c.get("cy")))
+    rad = float(c.get("r"))
+    on_circle = []
+    far = []
+    for a, b in lines(r):
+        for p in (a, b):
+            if near(dist(p, O), rad, 0.2):
+                on_circle.append(p)
+            elif dist(p, O) > 1:
+                far.append(p)
+    assert on_circle, "нет точки касания на окружности"
+    A = on_circle[0]
+    # точка P — конец линии из A, не совпадающий с O
+    P = None
+    for a, b in lines(r):
+        if near(dist(a, A), 0) and dist(b, O) > 1 and not near(dist(b, O), 0):
+            P = b
+        elif near(dist(b, A), 0) and dist(a, O) > 1 and not near(dist(a, O), 0):
+            P = a
+    assert P is not None
+    assert near(dot(sub(A, O), sub(P, A)) / (dist(A, O) * dist(P, A)), 0, 0.02)
+    assert near(dist(P, O) / rad, 10 / 6, 0.02)
+    assert r.find("s:path", NS) is not None  # метка прямого угла
+
+    # jg8cr-02: две касательные из одной точки, PA = PB
+    r = root("jg8cr-02")
+    c = r.find("s:circle", NS)
+    O = (float(c.get("cx")), float(c.get("cy")))
+    rad = float(c.get("r"))
+    def line_dist(a, b, p):
+        ab = sub(b, a)
+        n = math.hypot(*ab)
+        return abs((p[0] - a[0]) * ab[1] - (p[1] - a[1]) * ab[0]) / n
+
+    # касательные — линии, расстояние от центра до которых равно радиусу, и они не радиусы
+    tans = [ln for ln in lines(r) if near(line_dist(*ln, O), rad, 0.3) and dist(*ln) > rad]
+    assert len(tans) == 2
+    ends = tans[0] + tans[1]
+    P = None
+    for p in ends:
+        if sum(near(dist(p, q), 0) for q in ends) >= 2 and not near(dist(p, O), rad, 0.3):
+            P = p
+            break
+    assert P is not None
+    # точки касания — проекции O на касательные
+    def proj(a, b, p):
+        ab = sub(b, a)
+        t = dot(sub(p, a), ab) / dot(ab, ab)
+        return (a[0] + t * ab[0], a[1] + t * ab[1])
+    A = proj(*tans[0], O)
+    B = proj(*tans[1], O)
+    assert near(dist(A, O), rad, 0.2) and near(dist(B, O), rad, 0.2)
+    assert near(dist(P, A), dist(P, B), 0.3)
+    assert dist(P, A) > rad / 2
+
+    # jg8sm-10: подобные треугольники, отношение оснований 10:6
+    r = root("jg8sm-10")
+    tris = [parse_pts(el) for el in r.findall("s:polygon", NS)]
+    assert len(tris) == 2
+    def sides(pts):
+        return [dist(pts[i], pts[(i + 1) % 3]) for i in range(3)]
+    s1, s2 = sides(tris[0]), sides(tris[1])
+    if max(s1) > max(s2):
+        s1, s2 = s2, s1
+        tris = tris[::-1]
+    ratios = [s2[i] / s1[i] for i in range(3)]
+    assert max(ratios) - min(ratios) < 0.02
+    assert near(sum(ratios) / 3, 10 / 6, 0.02)
+    bases = [abs(max(x for x, _ in tri) - min(x for x, _ in tri)) for tri in tris]
+    bases = sorted(bases)
+    assert near(bases[1] / bases[0], 10 / 6, 0.02)
+
+    # jg8qd-14: ромб, диагонали 6:8, перпендикулярны, пересекаются пополам
+    r = root("jg8qd-14")
+    pts = parse_pts(r.find("s:polygon", NS))
+    assert len(pts) == 4
+    side_len = [dist(pts[i], pts[(i + 1) % 4]) for i in range(4)]
+    assert max(side_len) - min(side_len) < 0.2
+    d1 = (pts[0], pts[2])
+    d2 = (pts[1], pts[3])
+    lens = sorted((dist(*d1), dist(*d2)))
+    assert near(lens[0] / lens[1], 6 / 8, 0.02)
+    mid1 = ((d1[0][0] + d1[1][0]) / 2, (d1[0][1] + d1[1][1]) / 2)
+    mid2 = ((d2[0][0] + d2[1][0]) / 2, (d2[0][1] + d2[1][1]) / 2)
+    assert dist(mid1, mid2) < 0.2
+    assert near(dot(sub(*d1), sub(*d2)) / (dist(*d1) * dist(*d2)), 0, 0.02)
+    assert r.find("s:path", NS) is not None

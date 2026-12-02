@@ -140,3 +140,20 @@ def test_primary_student_path(client, monkeypatch):  # noqa: F811
     login(client, "student")
     assert "ОГЭ" in client.get("/u2/start").text
     assert client.get("/u2/models").status_code == 200
+
+
+def test_family_home_ok_for_primary_child(client, monkeypatch):  # noqa: F811
+    """Родитель с ребёнком 3 или 4 класса открывает /family: 200, не 500 из-за primary.subjects_line."""
+    monkeypatch.setattr(config, "UMEDU2", True)
+    monkeypatch.setattr(config, "CHEM_SITE", False)
+    monkeypatch.setattr(config, "SIGNUP", True)
+    monkeypatch.setattr(config, "OPEN_SIGNUP", True)
+    from app import primary
+    for grade, login_name, name in ((3, "petya3home", "Петя"), (4, "gosha4home", "Гоша")):
+        _child(client, grade, login_name, name)
+        home = client.get("/family")
+        assert home.status_code == 200, home.text[:500]
+        assert name in home.text
+        assert ("%s класс" % grade) in home.text
+        assert primary.subjects_line(grade) in home.text
+        assert "Internal Server Error" not in home.text

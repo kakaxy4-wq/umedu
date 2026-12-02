@@ -23,7 +23,7 @@ SYMBOLS = {
     "$": ("mo", "$"), "#": ("mo", "#"), "&": ("mo", "&"), "_": ("mo", "_"), "|": ("mo", "‖"), "backslash": ("mo", "\\"),
     # греческие
     "alpha": ("mi", "α"), "beta": ("mi", "β"), "gamma": ("mi", "γ"), "delta": ("mi", "δ"), "epsilon": ("mi", "ε"),
-    "varepsilon": ("mi", "ε"), "lambda": ("mi", "λ"), "mu": ("mi", "μ"), "pi": ("mi", "π"), "rho": ("mi", "ρ"),
+    "varepsilon": ("mi", "ε"), "lambda": ("mi", "λ"), "eta": ("mi", "η"), "mu": ("mi", "μ"), "pi": ("mi", "π"), "rho": ("mi", "ρ"),
     "sigma": ("mi", "σ"), "tau": ("mi", "τ"), "phi": ("mi", "ϕ"), "varphi": ("mi", "φ"), "omega": ("mi", "ω"),
     "theta": ("mi", "θ"), "Delta": ("mi", "Δ"), "Omega": ("mi", "Ω"), "Sigma": ("mi", "Σ"), "Pi": ("mi", "Π"),
 }
@@ -63,6 +63,13 @@ def _el(tag, text, **attrs):
 
 def _row(items):
     return items[0] if len(items) == 1 else "<mrow>" + "".join(items) + "</mrow>"
+
+_CHEM_SUB = str.maketrans("0123456789+-=()", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎")
+
+def _upright_ident(text):
+    """\\mathrm{H_2O} → один идентификатор H₂O, без подчёркиваний и щелей между буквами."""
+    s = re.sub(r"_\{([0-9+-]+)\}", lambda m: m.group(1).translate(_CHEM_SUB), text.strip())
+    return re.sub(r"_([0-9])", lambda m: m.group(1).translate(_CHEM_SUB), s)
 
 
 class _Parser:
@@ -216,10 +223,10 @@ class _Parser:
         if name in ("underline",):
             return f'<munder>{self.group()}{_el("mo", "_")}</munder>'
         if name in TEXTS:
-            text = self.raw_group()
             if name in ("operatorname", "mathrm"):
-                return _el("mi", text.strip(), mathvariant="normal")
-            return _el("mtext", text)
+                # H_2O → H₂O в одном <mi>, иначе Chrome рисует «H_2O» или «H₂ O».
+                return _el("mi", _upright_ident(self.raw_group()), mathvariant="normal")
+            return _el("mtext", self.raw_group())
         if name in FUNCS:
             return _el("mi", name)
         if name in SPACES:

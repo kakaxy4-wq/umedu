@@ -822,8 +822,6 @@ def test_grade8_chem_later_blocks(n, prefix, topic):
     from app import junior, theory
     chem8 = junior.tasks_for(8, "chem")
     block = [t for t in chem8 if t["id"].startswith(prefix + "-")]
-    if not block:
-        pytest.skip("тема ещё не добавлена")
     assert [t["id"] for t in block] == ["%s-%02d" % (prefix, k) for k in range(1, 21)]
     assert chem8[(n - 1) * 20:n * 20] == block
     assert {t["topic"] for t in block} == {topic} and {t["subject"] for t in block} == {"chem"}
@@ -859,8 +857,6 @@ def test_grade8_phys_block(n):
     prefix, topic = PHYS8_TOPICS[n - 1]
     phys8 = junior.tasks_for(8, "phys")
     block = [t for t in phys8 if t["id"].startswith(prefix + "-")]
-    if not block:
-        pytest.skip("тема ещё не добавлена")
     assert [t["id"] for t in block] == ["%s-%02d" % (prefix, k) for k in range(1, 21)]
     assert phys8[(n - 1) * 20:n * 20] == block
     assert {t["topic"] for t in block} == {topic}

@@ -37,7 +37,7 @@ def test_tasks_and_punctuation():
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
     expected[(8, "math")] = 144  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in) + 24 «Степень с целым показателем» (jm8pw)
     expected[(8, "geom")] = 72  # «Четырёхугольники» (jg8qd) + «Подобие треугольников» (jg8sm) + «Окружность» (jg8cr)
-    expected[(8, "chem")] = 40  # «Строение атома и периодическая система» (jc8at) + «Формулы, валентность, Mr и массовая доля» (jc8fm)
+    expected[(8, "chem")] = 60  # «Строение атома и периодическая система» (jc8at) + «Формулы, валентность, Mr и массовая доля» (jc8fm) + «Уравнения реакций и типы реакций» (jc8eq)
     expected[(8, "russian")] = 144  # 24 старых + 20×6 новых тем синтаксиса
     assert junior.counts() == expected
     topics = {}
@@ -85,7 +85,7 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 48
+    assert len(items) == 49
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]
@@ -652,6 +652,31 @@ def test_grade8_jc8fm_block():
         assert " / " not in t["prompt"], t["id"]
         if t.get("figure"):
             assert junior.figure_ok(t["figure"]), t["id"]
+        for a in t["accept"]:
+            assert junior.check(t, a), (t["id"], a)
+
+def test_grade8_jc8eq_block():
+    """jc8eq-01…20 — тема «Уравнения реакций и типы реакций»; теория к ней — третий номер jr-chem-8."""
+    from app import junior, theory
+    chem8 = junior.tasks_for(8, "chem")
+    eq = [t for t in chem8 if t["id"].startswith("jc8eq-")]
+    assert [t["id"] for t in eq] == ["jc8eq-%02d" % n for n in range(1, 21)]
+    assert chem8[40:60] == eq
+    assert {t["topic"] for t in eq} == {"Уравнения реакций и типы реакций"}
+    assert {t["subject"] for t in eq} == {"chem"}
+    keys = junior.topic_keys(8, "chem")
+    assert (keys["Строение атома и периодическая система"] == 1
+            and keys["Формулы, валентность, Mr и массовая доля"] == 2
+            and keys["Уравнения реакций и типы реакций"] == 3)
+    assert junior.theory_key_exists("jr-chem-8", 3) and theory.get("jr-chem-8", 3)["topic"] == "Уравнения реакций и типы реакций"
+    assert len({t["prompt"] for t in eq}) == 20
+    for t in eq:
+        first = t["accept"][0]
+        if not t["choices"]:
+            assert "expr" in t, t["id"]
+        assert first in t["explain"] and first not in t.get("hint", ""), t["id"]
+        assert first not in junior.hint_for(t), t["id"]
+        assert " / " not in t["prompt"], t["id"]
         for a in t["accept"]:
             assert junior.check(t, a), (t["id"], a)
 

@@ -415,7 +415,7 @@ _SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" role="img"
 def test_grade8_geom_subject_scaffold(monkeypatch):
     """Каркас геометрии 8 класса без заданий: предмет, id теории, subjects_for, проверка рисунков SVG."""
     from app import junior
-    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "russian"]
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian"]
     assert junior.SUBJECT_BY_ID["geom"]["title"] == "Геометрия"
     assert junior.exam_id_of(8, "geom") == "jr-geom-8"
     assert junior.exam_id_of(8, "russian") == "jr-rus-8" and junior.exam_id_of(5, "math") == "jr-math-5"
@@ -464,6 +464,66 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
     # _validate() не пропускает задание с плохим рисунком
     monkeypatch.setattr(junior, "TASKS", [{**junior.BY_ID["jm5-01"], "figure": _SVG.replace("</svg>", "<script/></svg>")}])
     with pytest.raises(RuntimeError, match="рисунок"):
+        junior._validate()
+
+def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
+    """Каркас химии и физики 8 класса без заданий: предметы, id теории, subjects_for, теория и проверка."""
+    from app import junior, theory
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian"]
+    assert (junior.SUBJECT_BY_ID["phys"]["title"], junior.SUBJECT_BY_ID["phys"]["emoji"]) == ("Физика", "⚡")
+    assert (junior.SUBJECT_BY_ID["chem"]["title"], junior.SUBJECT_BY_ID["chem"]["emoji"]) == ("Химия", "🧪")
+    assert junior.exam_id_of(8, "chem") == "jr-chem-8"
+    assert junior.exam_id_of(8, "phys") == "jr-phys-8"
+
+    # в 5–7 новых предметов нет; в 8 без заданий их тоже нет в плане
+    for grade in (5, 6, 7):
+        assert [s["id"] for s in junior.subjects_for(grade)] == ["math", "russian"], grade
+    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "russian"]
+
+    # подсказка-заглушка для chem/phys, у math и russian прежние
+    hint = "Перечитай «Разобраться»: проверь формулу, единицы и коэффициенты."
+    assert junior.hint_for({"subject": "chem", "accept": ["1"], "explain": "1 — верно."}) == hint
+    assert junior.hint_for({"subject": "phys", "accept": ["1"], "explain": "1 — верно."}) == hint
+    assert "числа" in junior.hint_for({"subject": "math", "accept": ["1"], "explain": "1 — верно."}).lower()
+    assert "правило" in junior.hint_for({"subject": "russian", "accept": ["1"], "explain": "1 — верно."}).lower()
+
+    # theory.parse принимает имена jr-chem8/jr-phys8 и отвергает чужой класс и предмет
+    body = ("---\nexam: младший путь\nsubject: химия, 8 класс\nkim_number: 1\n"
+            "topic: Строение атома и периодическая система\nsource: ФГОС ООО / ФОП ООО\n"
+            "status: verified\nchecked: 2026-12-02\n---\n\n"
+            "# Разобраться: Строение атома и периодическая система\n\n"
+            "## Правило\n\nАтом состоит из ядра и электронов.\n\n"
+            "## Разобранный пример\n\nШаг 1. Найди заряд ядра.\n\nОтвет: 1.\n\n"
+            "## Типичные ошибки\n\nНе путай число протонов и нейтронов.\n")
+
+    def write(stem):
+        path = tmp_path / (stem + ".md")
+        path.write_text(body, encoding="utf-8")
+        return path
+
+    chem = theory.parse(write("jr-chem8-01"))
+    assert chem["exam_id"] == "jr-chem-8" and chem["key"] == 1
+    phys = theory.parse(write("jr-phys8-01"))
+    assert phys["exam_id"] == "jr-phys-8" and phys["key"] == 1
+    with pytest.raises(ValueError):
+        theory.parse(tmp_path / "jr-chem9-01.md")
+    with pytest.raises(ValueError):
+        theory.parse(tmp_path / "jr-bio8-01.md")
+
+    # _validate: chem/phys — только 8 класс и целые темы по 20; пусто — норма
+    original = junior.TASKS
+    base = junior.BY_ID["jm5-01"]
+    bad = {**base, "id": "jc8at-01", "grade": 5, "subject": "chem",
+           "topic": "Строение атома и периодическая система"}
+    monkeypatch.setattr(junior, "TASKS", original + [bad])
+    with pytest.raises(RuntimeError, match="только в 8 классе"):
+        junior._validate()
+    chem_tasks = [{**base, "id": "jc8at-%02d" % n, "grade": 8, "subject": "chem",
+                   "topic": "Строение атома и периодическая система"} for n in range(1, 21)]
+    monkeypatch.setattr(junior, "TASKS", original + chem_tasks)
+    junior._validate()
+    monkeypatch.setattr(junior, "TASKS", original + chem_tasks[:-1])
+    with pytest.raises(RuntimeError, match="по 20"):
         junior._validate()
 
 def test_grade8_quadrilaterals_block():

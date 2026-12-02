@@ -37,12 +37,15 @@ def ru_minutes(n):
 SUBJECTS = (
     {"id": "math", "title": "Математика", "emoji": "🔢"},
     {"id": "geom", "title": "Геометрия", "emoji": "📐"},
+    {"id": "phys", "title": "Физика", "emoji": "⚡"},
+    {"id": "chem", "title": "Химия", "emoji": "🧪"},
     {"id": "russian", "title": "Русский язык", "emoji": "📖"},
 )
 SUBJECT_BY_ID = {s["id"]: s for s in SUBJECTS}
 BY_ID = {t["id"]: t for t in TASKS}
-# id предмета → слово в id теории и в ссылке (jr-math-8, jr-geom-8, jr-rus-8); _SUBJECT_BY_SLUG — обратный
-_EXAM_SLUG = {"math": "math", "russian": "rus", "geom": "geom"}
+# id предмета → слово в id теории и в ссылке (jr-math-8, jr-geom-8, jr-phys-8, jr-chem-8, jr-rus-8);
+# _SUBJECT_BY_SLUG — обратный
+_EXAM_SLUG = {"math": "math", "russian": "rus", "geom": "geom", "phys": "phys", "chem": "chem"}
 _SUBJECT_BY_SLUG = {v: k for k, v in _EXAM_SLUG.items()}
 
 # Как у начальной школы: ОГЭ, Python, игры и модели скрыты.
@@ -401,6 +404,8 @@ def trailing_misses(conn, sid, task_id):
 
 
 def hint_for(task):
+    if task.get("subject") in ("chem", "phys"):
+        return "Перечитай «Разобраться»: проверь формулу, единицы и коэффициенты."
     answer = str(task["accept"][0])
     explain = task["explain"]
     if answer and answer in explain:
@@ -558,17 +563,22 @@ def _validate():
             if not ok_expr:
                 raise RuntimeError("пример не сходится: %s (%s → %s, ждут %s)" % (t["id"], t["expr"], got, t["accept"]))
     cnt = counts()
+    # Новые предметы младшего пути: целые темы по N заданий. Пока заданий нет — пусто это норма.
+    per_topic = {"geom": 24, "chem": 20, "phys": 20}
     for grade in (5, 6, 7, 8):
         for subj in SUBJECT_BY_ID:
             n = cnt.get((grade, subj), 0)
             topics = {x["topic"] for x in tasks_for(grade, subj)}
-            if subj == "geom":
-                # геометрия — новый предмет: пока заданий нет, пусто — норма; когда появятся — целые темы по 24
+            if subj in per_topic:
+                if subj in ("chem", "phys") and grade != 8:
+                    if n:
+                        raise RuntimeError("%s есть только в 8 классе: %s заданий в %s классе" % (subj, n, grade))
+                    continue
                 if n == 0:
                     continue
-                if len(topics) < 1 or n != 24 * len(topics):
-                    raise RuntimeError("мало контента %s %s: %s заданий, %s тем (нужно по 24 на тему)"
-                                       % (grade, subj, n, len(topics)))
+                if len(topics) < 1 or n != per_topic[subj] * len(topics):
+                    raise RuntimeError("мало контента %s %s: %s заданий, %s тем (нужно по %s на тему)"
+                                       % (grade, subj, n, len(topics), per_topic[subj]))
                 continue
             if n < 24 or len(topics) < 4:
                 raise RuntimeError("мало контента %s %s: %s заданий, %s тем" % (grade, subj, n, len(topics)))

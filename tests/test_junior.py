@@ -37,7 +37,7 @@ def test_tasks_and_punctuation():
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
     expected[(8, "math")] = 144  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in) + 24 «Степень с целым показателем» (jm8pw)
     expected[(8, "geom")] = 72  # «Четырёхугольники» (jg8qd) + «Подобие треугольников» (jg8sm) + «Окружность» (jg8cr)
-    expected[(8, "chem")] = 80  # «Строение атома и периодическая система» (jc8at) + «Формулы, валентность, Mr и массовая доля» (jc8fm) + «Уравнения реакций и типы реакций» (jc8eq) + «Количество вещества и моль» (jc8mo)
+    expected[(8, "chem")] = 100  # «Строение атома и периодическая система» (jc8at) + «Формулы, валентность, Mr и массовая доля» (jc8fm) + «Уравнения реакций и типы реакций» (jc8eq) + «Количество вещества и моль» (jc8mo) + «Кислород, водород, вода, растворы» (jc8ow)
     expected[(8, "russian")] = 144  # 24 старых + 20×6 новых тем синтаксиса
     assert junior.counts() == expected
     topics = {}
@@ -85,7 +85,7 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 50
+    assert len(items) == 51
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]

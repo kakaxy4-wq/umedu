@@ -433,18 +433,30 @@ def hint_for(task):
     return explain
 
 
-def groups(grade, subject, solved):
-    out = []
+def groups(grade, subject, solved, seen=()):
     keys = topic_keys(grade, subject)
+    tasks_by_topic = {}
     for t in tasks_for(grade, subject):
-        item = {**public(t), "done": t["id"] in solved, "theory_key": keys.get(t["topic"])}
-        if not out or out[-1]["topic"] != t["topic"]:
-            eid = exam_id_of(grade, subject)
-            th = theory.get(eid, keys.get(t["topic"])) if keys.get(t["topic"]) else None
-            out.append({"topic": t["topic"], "theory_key": keys.get(t["topic"]),
-                        "exam_id": eid, "has_theory": bool(th), "tasks": [item]})
-        else:
-            out[-1]["tasks"].append(item)
+        topic = t["topic"]
+        tasks_by_topic.setdefault(topic, []).append({
+            **public(t), "done": t["id"] in solved, "theory_key": keys[topic],
+        })
+
+    out = []
+    eid = exam_id_of(grade, subject)
+    for topic, tasks in tasks_by_topic.items():
+        key = keys[topic]
+        lesson = theory.get(eid, key)
+        done = sum(t["done"] for t in tasks)
+        total = len(tasks)
+        out.append({
+            "topic": topic, "tasks": tasks, "exam_id": eid, "theory_key": key, "has_theory": bool(lesson),
+            "theory": {"href": f"/u2/learn/{eid}/{key}", "seen": str(key) in seen,
+                       "minutes": lesson["minutes"]} if lesson else None,
+            "done": done, "total": total, "pct": round(100 * done / total),
+            "state": "done" if done == total else "progress" if done else "new",
+            "next_id": next((t["id"] for t in tasks if not t["done"]), tasks[0]["id"]),
+        })
     return out
 
 
@@ -470,9 +482,20 @@ def subject_view(conn, sid, grade, subject_id):
     if not subj:
         return None
     solved = _solved(conn, sid)
-    pool = tasks_for(grade, subject_id)
-    return {"subject": subj, "groups": groups(grade, subject_id, solved),
-            "done": sum(1 for t in pool if t["id"] in solved), "total": len(pool)}
+    seen = theory.seen_keys(conn, sid, exam_id_of(grade, subject_id))
+    topics = groups(grade, subject_id, solved, seen)
+    done = sum(g["done"] for g in topics)
+    total = sum(g["total"] for g in topics)
+    resume = None
+    for state, action in (("progress", "Продолжить"), ("new", "Начать")):
+        group = next((g for g in topics if g["state"] == state), None)
+        if group:
+            topic = group["topic"]
+            resume = {"href": f"/u2/p/{subject_id}/{group['next_id']}", "topic": topic,
+                      "label": f"{action}: {topic}"}
+            break
+    return {"subject": subj, "groups": topics, "done": done, "total": total,
+            "pct": round(100 * done / total) if total else 0, "resume": resume}
 
 
 def answer(conn, sid, task, given):

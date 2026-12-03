@@ -520,9 +520,34 @@ html.u2.junior .jr-plan-task small { font-size: 14px; color: var(--muted); }
 html.u2.junior .jr-plan-action { padding: 6px 10px; border-radius: 12px; background: var(--lime);
   color: var(--ink); font: 600 15px var(--body); }
 html.u2.junior .jr-plan-task:is(:hover, :focus-visible) .jr-prompt { text-decoration: underline; }
+
+.jr-subject { overflow-wrap: anywhere; }
+body:has(.jr-subject) .u2-top a, .jr-subject a {
+  display: inline-flex; align-items: center; min-height: 48px; max-width: 100%; }
+.jr-subject .u2-back { margin: 0 0 4px; }
+.jr-subject-head { background: linear-gradient(115deg, color-mix(in srgb, var(--link) 9%, var(--card)), var(--card)); }
+.jr-subject-head .u2-h1 { margin: 0 0 10px; }
+.jr-subject-head p { margin: 0 0 8px; }
+.jr-subject-bar { height: 8px; border-radius: 99px;
+  background: linear-gradient(to right, var(--link) var(--pct), var(--line) var(--pct)); }
+.jr-subject-head .u2-btn { margin-top: 20px; }
+.jr-subject-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+.jr-subject-grid .u2-card { min-width: 0; margin: 0; }
+.jr-subject-count { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  margin: 12px 0 16px; color: var(--muted); font: 600 14px/1.5 var(--body); }
+.jr-subject-count .jr-subject-bar { flex: 1 1 5em; }
+.jr-subject-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+html.u2.junior .jr-subject-actions .u2-btn { justify-content: center; margin: 0; padding: 10px 14px; font-size: 16px; }
+.jr-subject details { margin-top: 16px; border-top: 1px solid var(--line); }
+.jr-subject summary { min-height: 48px; padding: 12px 0; cursor: pointer; color: var(--link); font: 600 16px/1.5 var(--body); }
+.jr-subject ol { margin: 0; padding-inline-start: 2em; font-size: 16px; }
+.jr-subject li::marker { color: var(--muted); font-weight: 600; }
+.jr-subject li a { display: flex; padding: 8px 0; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
+.jr-subject :is(a, summary):hover { text-decoration: underline; }
+.jr-subject :is(a, summary):focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 @media (min-width: 900px) {
-  html.u2.junior .jr-today { max-width: 1080px; }
-  html.u2.junior .jr-plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.u2.junior :is(.jr-today, .jr-subject) { max-width: 1080px; }
+  html.u2.junior :is(.jr-plan-grid, .jr-subject-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* 4 класс: крупные чипы тем программы. Выбранная тема — лайм по тёмному тексту,

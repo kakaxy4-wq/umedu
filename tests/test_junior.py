@@ -422,14 +422,95 @@ def test_day_rows_use_winner_of_slot_conflict(client, monkeypatch, extra):  # no
         assert junior._day_rows(conn, sid, 8, day, extra=int(extra)) == tasks
 
 
-def test_grouped_plan_progress_and_minutes(client, monkeypatch):  # noqa: F811
-    from app import junior
+@pytest.fixture
+def junior8(client, monkeypatch):  # noqa: F811
     from app.db import connect
     _umedu(monkeypatch)
     sid = sid_of()
     with connect() as conn:
         conn.execute("UPDATE users SET grade = 8, subjects = 'junior' WHERE id = ?", (sid,))
     login(client, "student")
+    return sid
+
+
+def test_subject_topic_progress_and_resume(junior8):
+    from app import junior
+    from app.db import connect
+    with connect() as conn:
+        view = junior.subject_view(conn, junior8, 8, "phys")
+        first, second, *_ = view["groups"]
+        assert view["done"] == 0 and view["total"] == sum(g["total"] for g in view["groups"])
+        for g in view["groups"]:
+            assert g["total"] == len(g["tasks"]) > 0
+            assert g["done"] == g["pct"] == 0 and g["state"] == "new"
+            assert g["next_id"] == g["tasks"][0]["id"]
+            assert re.fullmatch(r"/u2/learn/jr-phys-8/\d+", g["theory"]["href"])
+            assert not g["theory"]["seen"] and g["theory"]["minutes"] > 0
+        assert view["resume"] == {"topic": first["topic"], "label": "Начать: " + first["topic"],
+                                  "href": "/u2/p/phys/" + first["next_id"]}
+        assert junior.get_task(first["next_id"])["topic"] == first["topic"]
+
+        # Начатая вторая тема имеет приоритет перед первой, пока в ней остались задания.
+        task = junior.get_task(second["next_id"])
+        junior.answer(conn, junior8, task, task["accept"][0])
+        view = junior.subject_view(conn, junior8, 8, "phys")
+        active = view["groups"][1]
+        assert active["state"] == "progress" and view["done"] == active["done"] == 1
+        assert active["pct"] == round(100 / active["total"])
+        assert active["next_id"] == active["tasks"][1]["id"]
+        assert view["resume"] == {"topic": active["topic"], "label": "Продолжить: " + active["topic"],
+                                  "href": "/u2/p/phys/" + active["next_id"]}
+
+        for item in active["tasks"][1:]:
+            task = junior.get_task(item["id"])
+            junior.answer(conn, junior8, task, task["accept"][0])
+        view = junior.subject_view(conn, junior8, 8, "phys")
+        finished = view["groups"][1]
+        assert finished["done"] == finished["total"] and finished["pct"] == 100
+        assert finished["state"] == "done" and finished["next_id"] == second["tasks"][0]["id"]
+        assert view["resume"]["topic"] == first["topic"]
+
+        for g in view["groups"]:
+            for item in g["tasks"]:
+                if not item["done"]:
+                    task = junior.get_task(item["id"])
+                    junior.answer(conn, junior8, task, task["accept"][0])
+        view = junior.subject_view(conn, junior8, 8, "phys")
+        assert view["resume"] is None and view["done"] == view["total"]
+
+
+def test_subject_topic_cards(client, junior8):  # noqa: F811
+    from app import junior
+    from app.db import connect
+    page = client.get("/u2/p/phys")
+    assert page.status_code == 200
+    groups = page.context["view"]["groups"]
+    second = groups[1]
+    assert client.get(second["theory"]["href"]).status_code == 200
+    with connect() as conn:
+        task = junior.get_task(second["next_id"])
+        junior.answer(conn, junior8, task, task["accept"][0])
+
+    page = client.get("/u2/p/phys")
+    html = page.text
+    view = page.context["view"]
+    assert view["groups"][1]["theory"]["seen"]
+    assert "Разобраться ✓" in html and "Тренировать" in html
+    assert f'href="{view["resume"]["href"]}">Продолжить: {second["topic"]}</a>' in html
+    assert client.get(view["resume"]["href"]).status_code == 200
+    assert html.count('role="progressbar"') == len(groups) + 1
+    details = re.findall(r"<details([^>]*)>(.*?)</details>", html, re.S)
+    assert len(details) == len(groups)
+    for (attrs, body), g in zip(details, groups):
+        assert "open" not in attrs
+        assert f'<summary>Все задания ({g["total"]})</summary>' in body
+        assert body.count("<li>") == g["total"]
+
+
+def test_grouped_plan_progress_and_minutes(client, junior8):  # noqa: F811
+    from app import junior
+    from app.db import connect
+    sid = junior8
     page = client.get("/u2/today")
     day = page.context["day"]
     groups = day["groups"]

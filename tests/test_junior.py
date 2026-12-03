@@ -433,6 +433,13 @@ def junior8(client, monkeypatch):  # noqa: F811
     return sid
 
 
+def test_grade8_theory_figure_pages(client, junior8):  # noqa: F811
+    for path in ("jr-geom-8/3", "jr-phys-8/3", "jr-chem-8/1"):
+        page = client.get(f"/u2/learn/{path}")
+        assert page.status_code == 200, path
+        assert '<figure class="th-figure">' in page.text, path
+
+
 def test_subject_topic_progress_and_resume(junior8):
     from app import junior
     from app.db import connect

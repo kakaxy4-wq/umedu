@@ -422,6 +422,18 @@ html.u2.junior .u2-seg button { font-size: 16px; padding: 12px 14px; }
 .th-table th { background: color-mix(in srgb, var(--ultra) 6%, var(--card)); font-weight: 700; }
 .th-table tr:last-child td { border-bottom: 0; }
 .th-tex { font: 14px var(--mono); }
+.th-figure { display: block; max-width: 420px; margin: 14px auto 18px; }
+.th-figure svg { display: block; width: 100%; height: auto; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.th-figure figcaption { margin-top: 6px; color: var(--muted); font-size: 14px; text-align: center; }
+.th-figure text { stroke: none; fill: currentColor; text-anchor: middle; font-family: var(--body); font-size: 13px; }
+.th-figure .var { font-style: italic; }
+.th-figure .aux { stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .6; }
+.th-figure .acc { stroke: var(--ultra); }
+.th-figure .point { fill: currentColor; stroke: none; }
+.th-figure .electron, .th-figure .accent-text { fill: var(--ultra); stroke: none; }
+:root[data-theme="dark"] .th-figure { --ultra: var(--link); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .th-figure { --ultra: var(--link); } }
 
 .th-example .th-body { counter-reset: none; }
 .th-step { display: grid; grid-template-columns: 28px 1fr; gap: 12px; margin: 0 0 12px; }

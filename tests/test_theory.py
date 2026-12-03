@@ -1,9 +1,12 @@
 """«Разобраться»: теория перед номером, правило двух ошибок, безопасный рендер markdown и формул."""
 import re
+import xml.etree.ElementTree as ET
 
 import pytest
 
 from app import config, texmath, theory
+from app.content.theory_figures import FIGURES
+from app.figure_safe import figure_ok
 from test_app import client, login  # noqa: F401 — общая фикстура с тестовой базой
 
 OFFER_SHOWN = re.compile(r"data-th-offer>")
@@ -39,6 +42,55 @@ def test_oge_rus_2_and_3_use_different_examples():
     a, b = theory.get("oge-rus-2026", 2), theory.get("oge-rus-2026", 3)
     ex = lambda it: re.search(r"«([^»]+)»", re.sub(r"<[^>]+>", "", str(it["example"]))).group(1)
     assert ex(a) != ex(b)
+
+
+@pytest.mark.parametrize("name", FIGURES)
+def test_theory_figure_svg(name):
+    figure = FIGURES[name]
+    assert figure_ok(figure["svg"])
+    root = ET.fromstring(figure["svg"])
+    x, y, width, height = map(float, root.attrib["viewBox"].split())
+    assert (x, y, width) == (0, 0, 240) and 110 <= height <= 170
+    assert figure["caption"].strip() and not figure["caption"].endswith(".")
+    assert figure["alt"].strip() and root.get("aria-label") == figure["alt"]
+    assert root.get("role") == "img" and root.findtext("{*}title").strip()
+    positions = set()
+    for label in root.iterfind(".//{*}text"):
+        xy = float(label.attrib["x"]), float(label.attrib["y"])
+        assert 0 <= xy[0] <= width and 0 <= xy[1] <= height, label.text
+        assert xy not in positions, label.text
+        positions.add(xy)
+
+
+def test_theory_figure_references():
+    expected = {
+        "jr-geom8-01": "geom-parallelogram", "jr-geom8-02": "geom-similar", "jr-geom8-03": "geom-circle",
+        "jr-phys8-02": "phys-melting", "jr-phys8-03": "phys-circuit", "jr-phys8-04": "phys-series-parallel",
+        "jr-phys8-06": "phys-reflection", "jr-chem8-01": "chem-atom", "jr-chem8-04": "chem-mole",
+    }
+    used = set()
+    for path in theory.ROOT.glob("*.md"):
+        names = [line.strip().split(maxsplit=1)[1] for line in path.read_text(encoding="utf-8").splitlines()
+                 if line.split()[:1] == ["@fig"]]
+        assert set(names) <= FIGURES.keys(), path
+        used.update(names)
+        if path.stem in expected:
+            name = expected[path.stem]
+            assert names == [name]
+            assert FIGURES[name]["svg"] in theory.parse(path)["rule"]
+    assert used == FIGURES.keys() == set(expected.values())
+
+
+def test_theory_figure_directive(monkeypatch):
+    assert theory.blocks("@fig missing") == []
+    entry = dict(FIGURES["geom-circle"], caption="<дуга> & хорда")
+    monkeypatch.setitem(FIGURES, "test", entry)
+    before, figure, after = theory.blocks("До\n@fig test\nПосле")
+    assert (before, after) == ("<p>До</p>", "<p>После</p>")
+    assert "<figcaption>&lt;дуга&gt; &amp; хорда</figcaption>" in figure
+    entry["svg"] = "<svg>"
+    assert theory.blocks("@fig test") == []
+    assert theory.blocks("```\n@fig test\n```") == ['<pre class="th-code"><code>@fig test</code></pre>']
 
 
 def test_only_verified_theory_is_shown(tmp_path, monkeypatch):

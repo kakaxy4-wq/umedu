@@ -423,6 +423,21 @@ def u2_how(request: Request, conn=Depends(get_db), user=Depends(auth.current_use
     return _page(request, conn, user, None, "u2/how.html", k=k, example=example)
 
 
+def _how_line(st):
+    """Блок «Как заниматься» говорит то, что есть в плане дня: предметы класса берём из самого плана."""
+    grade = (st or {}).get("grade")
+    if students.is_primary_grade(grade):
+        return ("Каждый день — по одному заданию на предмет: %s. Если хочется ещё — кнопка «Ещё» в плане дня."
+                % primary.subjects_line(grade))
+    titles = [s["title"].lower() for s in junior.subjects_for(grade)]
+    if not titles:
+        return ""
+    line = titles[0].capitalize() if len(titles) < 2 else ", ".join(titles[:-1]) + " и " + titles[-1]
+    line = line[:1].upper() + line[1:]
+    return ("Каждый день — по одному заданию на предмет: %s. На предмет уходит 5–15 минут: если тема новая, "
+            "перед заданием появится «Разобраться». Если хочется ещё — кнопка «Ещё» в плане дня." % line)
+
+
 @router.get("/me", response_class=HTMLResponse)
 def u2_me(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
     sid, today = need_sid(conn, user), config.today()
@@ -435,14 +450,14 @@ def u2_me(request: Request, conn=Depends(get_db), user=Depends(auth.current_user
     if st and students.is_school_path(st) and not show_path:
         locked = True if students.is_primary_grade(st.get("grade")) else (user["role"] == "student" and locked)
         return _page(request, conn, user, "me", "u2/jr_me.html", grades=grades, grade=st["grade"],
-                     grade_locked=locked)
+                     grade_locked=locked, how_line=_how_line(st))
     if user["role"] == "student":
         u2_badges.sync(conn, sid, today)
     cards = [] if show_path and g8_path == "school" else _cards(conn, sid, today)
     return _page(request, conn, user, "me", "u2/me.html", cards=cards,
                  minutes=_minutes(conn, sid), choices=MINUTE_CHOICES, grades=grades,
                  gallery_on=account.granted(st) if st else False, badges=u2_badges.list_for(conn, sid),
-                 grade_locked=locked, g8_path=g8_path, show_path=show_path)
+                 grade_locked=locked, g8_path=g8_path, show_path=show_path, how_line=_how_line(st))
 
 
 def _grade_locked(conn, user):

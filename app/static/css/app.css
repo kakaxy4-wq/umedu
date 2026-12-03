@@ -79,6 +79,7 @@ small { font-size: .82em; }
   color: #fff; box-shadow: 0 2px 12px rgba(40, 0, 90, .3);
 }
 .logo { color: #fff; font-weight: 800; font-size: 1.15rem; white-space: nowrap; }
+.logo { display: inline-flex; align-items: center; min-height: 44px; padding-right: 8px; }
 .logo:hover { text-decoration: none; }
 .hud { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .hud-item { color: #fff; background: rgba(255, 255, 255, .16); padding: 4px 10px; border-radius: 999px; white-space: nowrap; font-size: .92rem; }
@@ -1286,4 +1287,4 @@ html[data-site="public"] h1 { font-weight: 800; }
 .stage-banner { margin: 0; padding: 8px 12px; background: #c6ff1a; color: #14112a; text-align: center;
   font-weight: 700; font-size: 14px; line-height: 1.35; }
 
-.app-version { margin: 24px 0 8px; text-align: center; font-size: 11px; color: var(--weak, #999); }
+.app-version { margin: 24px 0 8px; text-align: center; font-size: 11px; color: var(--muted); }

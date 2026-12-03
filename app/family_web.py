@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse
 from . import account, auth, certificates, config, family, forecast, game, parent_bot, primary, russian, students, subjects, theme
 from .db import get_db
 from .content.checks import CHECK_BY_ID
-from .main import FamilyLogin, back, cert_signer, oge_progress, render
+from .main import FamilyLogin, after_login, back, cert_signer, oge_progress, render
 
 router = APIRouter()
 
@@ -190,8 +190,16 @@ def family_login(request: Request, username: str = Form(""), password: str = For
         return render(request, "family/login.html", conn, None, error="Слишком много попыток. Подождите 15 минут.")
     pid = family.check_login(conn, username, password)
     if not pid:
+        # ученик зашёл через вход для родителей: логин и пароль верны только у него — пускаем в его кабинет
+        row = conn.execute("SELECT id, password_hash, active, role FROM users WHERE username = ?",
+                           (username.strip().lower(),)).fetchone()
+        if row and row["active"] and auth.verify_password(password, row["password_hash"]):
+            resp = back(after_login(row))
+            auth.set_cookie(resp, auth.create_session(conn, row["id"]))
+            return resp
         auth.register_fail(ip)
-        return render(request, "family/login.html", conn, None, error="Неверный логин или пароль")
+        return render(request, "family/login.html", conn, None,
+                      error="Неверный логин или пароль. Если вы ученик — откройте вход для учеников (вкладка «Я ученик»).")
     resp = back("/family")
     family.set_cookie(resp, family.create_session(conn, pid))
     return resp
@@ -249,7 +257,38 @@ def family_child(sid: int, request: Request, conn=Depends(get_db)):
     st = family.child(conn, fam["id"], sid)
     grades = students.signup_grades() if config.UMEDU2 and not config.CHEM_SITE else None
     return render(request, "parent.html", conn, None, fam=fam, in_family=True, cert_base="/family/child/%d" % sid,
-                  gallery_on=account.granted(st), grade_choices=grades, **_parent_ctx(conn, st))
+                  gallery_on=account.granted(st), grade_choices=grades,
+                  pw_state=request.query_params.get("pw", ""), **_parent_ctx(conn, st))
+
+
+@router.post("/family/child/{sid}/password")
+def family_child_password(sid: int, request: Request, password: str = Form(""), csrf: str = Form(""),
+                          conn=Depends(get_db)):
+    """Родитель задаёт ребёнку новый пароль: почты у ученика может не быть, поэтому восстановление — здесь.
+    Старый пароль и открытые сеансы ребёнка перестают работать."""
+    fam = _family_only(request, conn)
+    family.check_csrf(fam, csrf)
+    st = family.child(conn, fam["id"], sid)
+    with conn:
+        ok = students.set_password(conn, st["id"], password)
+    return back("/family/child/%d?pw=%s" % (sid, "ok" if ok else "short"))
+
+
+@router.get("/forgot", response_class=HTMLResponse)
+def forgot(request: Request, who: str = "", conn=Depends(get_db)):
+    """Что делать, если забыт пароль. Почта не нужна: ребёнку пароль меняет родитель в кабинете."""
+    return render(request, "forgot.html", conn, None, who="parent" if who == "parent" else "student",
+                  contact=config.CONTACT, student_name="")
+
+
+@router.get("/about", response_class=HTMLResponse)
+def about(request: Request, conn=Depends(get_db)):
+    return render(request, "about.html", conn, None, **_legal(conn))
+
+
+@router.get("/terms", response_class=HTMLResponse)
+def terms(request: Request, conn=Depends(get_db)):
+    return render(request, "terms.html", conn, None, **_legal(conn))
 
 
 @router.get("/family/child/{sid}/certificate/{kind}/{ref}", response_class=HTMLResponse)

@@ -4,8 +4,26 @@ body.umedu-auth {
   --ultra: #3A2BFF;
   --lime: #C6FF1A;
   --bg: #F6F5FB;
+  --card: #fff;
+  --text: #14112A;
+  --muted: #5C5878;
+  --line: #D9D6EA;
+  --link: #3A2BFF;
+  --soft: #ECEAF8;
   background: var(--bg);
-  color: #14112A;
+  color: var(--text);
+}
+/* тёмная тема: те же токены, что в /u2 (светлый текст по тёмной карточке, ссылки и приглушённый текст ≥ 4.5:1) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body.umedu-auth {
+    --bg: #14112A;
+    --card: #221E40;
+    --text: #F1EFFF;
+    --muted: #B9B5DC;
+    --line: #4A4580;
+    --link: #CFC2FF;
+    --soft: #2E2A55;
+  }
 }
 body.umedu-auth.login-page {
   background: var(--bg);
@@ -53,3 +71,53 @@ body.umedu-auth .ld-hero-card span {
   display: block; background: var(--ultra); color: #fff; border-radius: 12px;
   padding: 12px 14px; margin-top: 12px;
 }
+
+body.umedu-auth a { color: var(--link); }
+body.umedu-auth .btn, body.umedu-auth button.btn, body.umedu-auth a.btn { color: #fff; }
+body.umedu-auth .btn-ghost, body.umedu-auth a.btn-ghost {
+  background: var(--soft); color: var(--link); border: 1.5px solid var(--line); box-shadow: none; text-decoration: none; }
+body.umedu-auth .btn-ghost:hover, body.umedu-auth a.btn-ghost:hover { border-color: var(--link); text-decoration: none; }
+body.umedu-auth .btn-oauth { background: #111; color: #fff; }
+body.umedu-auth .oauth-mark { font-weight: 800; font-size: 19px; line-height: 1; }
+body.umedu-auth .login-or { color: var(--muted); }
+body.umedu-auth .muted { color: var(--muted); }
+body.umedu-auth .app-version { color: var(--muted); }
+body.umedu-auth .ld-hero-card { color: #14112A; }
+body.umedu-auth .login-card input { background: #fff; color: #14112A; border-color: var(--line); }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 14px 0 6px; padding: 4px;
+  border-radius: 14px; background: var(--soft, #ECEAF8); }
+.auth-tabs a { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 11px;
+  color: var(--text); font-weight: 700; text-decoration: none; }
+.auth-tabs a.on { background: var(--ultra, #3A2BFF); color: #fff; }
+.auth-tabs a:not(.on):hover { background: var(--card); }
+body.umedu-auth .auth-tabs a.on { color: #fff; }
+.login-forgot { margin: 2px 0 12px; text-align: right; font-size: .95rem; }
+.login-forgot a { display: inline-flex; align-items: center; min-height: 44px; }
+.login-signup { display: grid; gap: 8px; margin: 18px 0 4px; }
+.login-signup > span { color: var(--muted, #5C5878); font-size: .95rem; }
+.login-signup .btn { width: 100%; justify-content: center; text-align: center; }
+.forgot-steps { text-align: left; padding-left: 22px; line-height: 1.55; }
+.forgot-steps li { margin: 8px 0; }
+.login-card .alert.bad { text-align: left; }
+.site-foot { margin: 28px auto 4px; text-align: center; }
+.site-foot nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
+.site-foot a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--link, #3A2BFF); }
+body.umedu-auth .legal h2 { margin-top: 1.4em; }
+body.umedu-auth .legal { max-width: 760px; margin: 24px auto; }
+/* родительский кабинет в тёмной теме: фиксированные светлые цвета заменяем токенами */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body.umedu-auth .jr-school { color: var(--text); }
+  :root:not([data-theme="light"]) body.umedu-auth .jr-school .muted,
+  :root:not([data-theme="light"]) body.umedu-auth .jr-school .jr-lead { color: var(--muted); }
+  :root:not([data-theme="light"]) body.umedu-auth .jr-school a,
+  :root:not([data-theme="light"]) body.umedu-auth .jr-school .jr-details summary { color: var(--link); }
+  :root:not([data-theme="light"]) body.umedu-auth .parent-page .danger-zone { background: #3A1A26; border-color: #8A3D50; }
+  :root:not([data-theme="light"]) body.umedu-auth .parent-page .danger-zone .btn { color: #FFB8C4; border-color: #8A3D50; }
+}
+body.umedu-auth .wordmark i { color: #B8470A; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body.umedu-auth .wordmark b { color: #B79BFF; }
+  :root:not([data-theme="light"]) body.umedu-auth .wordmark i { color: #FF8A3D; }
+}
+.login-signup .btn { box-sizing: border-box; margin: 0; max-width: 100%; white-space: normal; font-size: 1rem; line-height: 1.25; padding: 12px 14px; }
+.login-signup { justify-items: stretch; }

@@ -1,0 +1,6 @@
+{% if umedu2 %}
+<nav class="auth-tabs" aria-label="Кто входит">
+  <a href="/login"{% if role == 'student' %} class="on" aria-current="page"{% endif %}>Я ученик</a>
+  <a href="/family/login"{% if role == 'parent' %} class="on" aria-current="page"{% endif %}>Я родитель</a>
+</nav>
+{% endif %}

@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% block cm_head %}{% endblock %}{% block cm_scripts %}{% endblock %}
 {% block title %}Создать аккаунт{% endblock %}
+{% set meta_description = "Бесплатный аккаунт umedu: план на день и задания по школьным предметам, ОГЭ и ЕГЭ." %}
 {% block body_class %}login-page{% if umedu2 %} umedu-auth{% endif %}{% endblock %}
 {% block content %}
 <section class="card login-card join-card">

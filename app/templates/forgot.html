@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Забыли пароль{% endblock %}
+{% set meta_description = "Как восстановить доступ к umedu: ребёнку пароль меняет родитель в своём кабинете, родителю поможем по контакту." %}
+{% block cm_head %}{% endblock %}{% block cm_scripts %}{% endblock %}
+{% block body_class %}login-page{% if umedu2 %} umedu-auth{% endif %}{% endblock %}
+{% block content %}
+<div class="login-card card forgot-card">
+  <h1>Забыли пароль?</h1>
+  {% if umedu2 %}
+  <nav class="auth-tabs" aria-label="Кто забыл пароль">
+    <a href="/forgot"{% if who == 'student' %} class="on" aria-current="page"{% endif %}>Я ученик</a>
+    <a href="/forgot?who=parent"{% if who == 'parent' %} class="on" aria-current="page"{% endif %}>Я родитель</a>
+  </nav>
+  {% endif %}
+  {% if who == 'parent' %}
+  <p>Почту мы не собираем, поэтому письма со ссылкой не будет. Что можно сделать:</p>
+  <ol class="forgot-steps">
+    <li>Попробуйте войти ещё раз: логин — латиницей, без пробелов, пароль чувствителен к регистру.</li>
+    {% if contact %}<li>Напишите нам: <a href="{{ contact }}" target="_blank" rel="noopener">{{ contact }}</a>. Назовите логин и имя ребёнка; пароль мы вам не присылаем, а помогаем задать новый.</li>
+    {% else %}<li>Свяжитесь с владельцем сайта через преподавателя, если ребёнок занимается в группе. Назовите логин и имя ребёнка.</li>{% endif %}
+    <li>Если доступа не вернуть, создайте новый кабинет. Ребёнок сохранит свой аккаунт: его можно добавить по ссылке для родителей.</li>
+  </ol>
+  <p class="small muted">Вход через Яндекс ID есть только у учеников от 14 лет, родительский кабинет с ним не связан.</p>
+  <p><a class="btn btn-ghost btn-big" href="/family/login">Назад ко входу для родителей</a></p>
+  {% else %}
+  <p>Ученику почта не нужна: пароль меняет родитель.</p>
+  <ol class="forgot-steps">
+    <li>Родитель входит в свой кабинет: <a href="/family/login">вход для родителей</a>.</li>
+    <li>Открывает карточку ребёнка и в блоке «Пароль ребёнка» задаёт новый пароль.</li>
+    <li>Ребёнок входит с новым паролем. Старый и открытые входы перестают работать.</li>
+  </ol>
+  <p class="small muted">Если ты вошёл через Яндекс ID, пароль не нужен: нажми «Войти с Яндекс ID». Если родителя нет рядом, обратись к преподавателю.</p>
+  <p><a class="btn btn-ghost btn-big" href="/login">Назад ко входу</a></p>
+  {% endif %}
+</div>
+{% endblock %}

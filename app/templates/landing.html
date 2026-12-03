@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% block cm_head %}{% endblock %}{% block cm_scripts %}{% endblock %}
 {% block title %}{{ "Подготовка к ОГЭ и ЕГЭ" if umedu2 else "Подготовка к ОГЭ между занятиями" }}{% endblock %}
+{% set meta_description = "Подготовка к ОГЭ и ЕГЭ, которая умещается в день: план на сегодня, задания с проверкой и прогноз балла. Бесплатно, без рекламы." %}
 {% block body_class %}landing-page{% if umedu2 %} umedu-auth{% endif %}{% endblock %}
 {% block content %}
 <div class="landing">

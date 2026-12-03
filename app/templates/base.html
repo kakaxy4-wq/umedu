@@ -7,7 +7,8 @@
 {% if stage %}<meta name="robots" content="noindex, nofollow">{% endif %}
 {% if user %}<meta name="csrf" content="{{ user.csrf }}">{% endif %}
 {% if logo %}<link rel="icon" href="{{ logo }}" type="image/svg+xml">{% else %}<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>{{ brand }}</text></svg>">{% endif %}
-<link rel="stylesheet" href="/static/vendor/codemirror/codemirror.css?v={{ v }}">
+{% if meta_description %}<meta name="description" content="{{ meta_description }}">{% endif %}
+{% block cm_head %}<link rel="stylesheet" href="/static/vendor/codemirror/codemirror.css?v={{ v }}">{% endblock %}
 <link rel="stylesheet" href="/static/css/app.css?v={{ v }}">
 {% if umedu2 %}<link rel="stylesheet" href="/static/css/umedu-auth.css?v={{ v }}">{% endif %}
 {% block extra_head %}{% endblock %}
@@ -127,13 +128,14 @@
 {% block content %}{% endblock %}
 </main>
 {% if notices %}<script type="application/json" id="page-notices">{{ notices|tojson }}</script>{% endif %}
-<script src="/static/vendor/codemirror/codemirror.js?v={{ v }}"></script>
+{% block cm_scripts %}<script src="/static/vendor/codemirror/codemirror.js?v={{ v }}"></script>
 <script src="/static/vendor/codemirror/python.js?v={{ v }}"></script>
 <script src="/static/vendor/codemirror/matchbrackets.js?v={{ v }}"></script>
-<script src="/static/vendor/codemirror/closebrackets.js?v={{ v }}"></script>
+<script src="/static/vendor/codemirror/closebrackets.js?v={{ v }}"></script>{% endblock %}
 <script src="/static/js/runner.js?v={{ v }}"></script>
 <script src="/static/js/app.js?v={{ v }}"></script>
 {% block scripts %}{% endblock %}
+{% if umedu2 and not chem_site %}<footer class="site-foot"><nav aria-label="О сайте"><a href="/about">О проекте</a><a href="/terms">Условия</a><a href="/privacy">Конфиденциальность</a></nav></footer>{% endif %}
 <p class="app-version">umedu {{ app_version }}</p>
 </body>
 </html>

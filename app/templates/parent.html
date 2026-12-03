@@ -65,6 +65,19 @@
   {% endfor %}
 </section>
 {% endif %}
+{% if in_family %}
+<section class="card" id="child-password">
+  <h2>Пароль ребёнка</h2>
+  <p class="muted small">Забыл пароль или хотите сменить его? Задайте новый: ребёнок войдёт с ним, а старый и открытые входы перестанут работать. Почта не нужна.</p>
+  {% if pw_state == 'ok' %}<p class="pill ok" role="status">Пароль изменён. Передайте его ребёнку.</p>{% elif pw_state == 'short' %}<p class="pill bad" role="alert">Пароль должен быть не короче 6 символов.</p>{% endif %}
+  <form method="post" action="/family/child/{{ st.id }}/password" class="stack" data-confirm="Сменить пароль для {{ st.display_name }}?">
+    {{ fam_csrf(fam) }}
+    <label>Новый пароль — не меньше 6 символов
+      <input name="password" type="password" required minlength="6" maxlength="128" autocomplete="new-password" autocapitalize="off"></label>
+    <button class="btn btn-small">Сменить пароль</button>
+  </form>
+</section>
+{% endif %}
 {% if grade_choices and in_family %}
 <section class="card">
   <h2>Класс</h2>

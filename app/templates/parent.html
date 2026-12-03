@@ -185,6 +185,32 @@
 </div>
 {% endif %}
 
+{% if aid.entry %}
+<section class="card parent-aid">
+  <h2>Входные проверки</h2>
+  <ul>{% for r in aid.entry %}
+    <li><b>{{ r.topic }}</b> · {{ r.scope }} · {{ 'знаю' if r.status == 'know' else 'нужно разобраться' }}
+      · {{ r.right_count }} из {{ r.total }} · {{ r.finished_at|dt(False) }}</li>
+  {% endfor %}</ul>
+</section>
+{% endif %}
+{% if aid.stats.answers %}
+<section class="card">
+  <h2>Подсказки за 14 дней</h2>
+  <p>Ответов с подсказкой: {{ aid.stats.answers }}. Из них с минимальной: {{ aid.stats.minimal }},
+    с полной: {{ aid.stats.full }}.</p>
+  <p>Верных ответов после подсказки: {{ aid.stats.right }}.</p>
+</section>
+{% endif %}
+{% if aid.notes %}
+<section class="card parent-aid">
+  <h2>Как думал ребёнок</h2>
+  <ul>{% for n in aid.notes %}
+    <li><b>{{ n.prompt }}</b><p>{{ n.text }}</p>
+      <small>{{ 'Верно' if n.ok else 'Неверно' }} · {{ ['Без подсказки', 'Подсказка 1 · намёк', 'Подсказка 2 · полная'][n.hints] }}</small></li>
+  {% endfor %}</ul>
+</section>
+{% endif %}
 <section class="card">
 <h2>Последние успехи</h2>
 {% if primary and jr and jr.recent %}

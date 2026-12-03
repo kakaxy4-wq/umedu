@@ -9,6 +9,16 @@
   <p class="jr-score">{{ s.done }} из {{ s.total }}</p>
 </section>
 {% endfor %}
+{% if hint_stats %}
+<section class="u2-card">
+  <h2>Как я думал</h2>
+  {% set n = hint_stats.answers %}
+  <p>За 14 дней подсказка была в {{ n }} {{ 'ответе' if n % 10 == 1 and n % 100 != 11 else 'ответах' }}</p>
+  {% for note in notes %}
+  <p><b>{{ note.prompt }}</b></p><p class="aid-note">{{ note.text }}</p>
+  {% endfor %}
+</section>
+{% endif %}
 {% if overview.recent %}
 <h2 class="u2-h2">Последние ответы</h2>
 <ul class="jr-list">

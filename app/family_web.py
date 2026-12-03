@@ -7,7 +7,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from . import account, auth, certificates, config, family, forecast, game, parent_bot, primary, russian, students, subjects, theme
+from . import account, auth, certificates, config, family, forecast, game, learn_aid, parent_bot, primary, russian, students, subjects, theme
 from .db import get_db
 from .content.checks import CHECK_BY_ID
 from .main import FamilyLogin, after_login, back, cert_signer, oge_progress, render
@@ -98,7 +98,7 @@ def _parent_ctx(conn, st):
         jr = junior_mod.summary(conn, sid, st["grade"])
         school_title = "Младший путь"
         school_lead = "Математика и русский, без ОГЭ и ЕГЭ. Каждый день — короткие задания и шаг «Разобраться»."
-    return dict(st=st, me=game.stats(conn, sid), lessons=lessons, states=states, u2=_u2_cards(conn, sid),
+    return dict(st=st, aid=learn_aid.parent_block(conn, sid), me=game.stats(conn, sid), lessons=lessons, states=states, u2=_u2_cards(conn, sid),
                 primary=primary, jr=jr, school=school, school_title=school_title, school_lead=school_lead,
                 fc=forecast.forecast(oge_progress(conn, sid)) if "python" in subj else None,
                 ru_ov=russian.overview(conn, sid) if "russian" in subj else None, activity=activity, plans=plans,

@@ -1,4 +1,5 @@
 {% extends "u2/base.html" %}
+{% from "u2/_aid.html" import hints_block, why_field %}
 {% block title %}{{ course.title }}{% endblock %}
 {% block content %}
 <p class="u2-back"><a href="/u2/today">← Сегодня</a></p>
@@ -35,23 +36,8 @@
 {% elif res and res.retry %}
 <section class="jr-try">
   <h2>Почти! Попробуй ещё раз</h2>
-  <p>{{ res.hint }}</p>
   {% if res.theory_url %}<a class="u2-btn ghost jr-try-theory" href="{{ res.theory_url }}">Открыть теорию</a>{% endif %}
 </section>
-{% if user.role == 'student' %}
-<form method="post" action="/u2/p/{{ course.id }}/{{ task.id }}" class="jr-form">
-  <input type="hidden" name="csrf" value="{{ user.csrf }}">
-  {% if task.choices %}
-    {% for c in task.choices %}
-    <button class="jr-choice" name="answer" value="{{ c }}">{{ c }}</button>
-    {% endfor %}
-  {% else %}
-  <input class="jr-input" name="answer" {% if task.numeric %}inputmode="numeric"{% endif %} autocomplete="off" required maxlength="40" aria-label="Ответ" placeholder="{{ 'Число' if task.numeric else ('Буква' if task.letter else 'Ответ') }}">
-  <button class="u2-btn">Проверить</button>
-  {% endif %}
-</form>
-<p class="jr-prev">Правильный ответ покажем после второй попытки.</p>
-{% endif %}
 {% elif res and res.reveal %}
 <section class="u2-card u2-res bad">
   <h2>Пока не так</h2>
@@ -66,10 +52,13 @@
     <a class="u2-btn ghost" href="/u2/today">На сегодня</a>
   </div>
 </section>
-{% elif user.role == 'student' %}
+{% endif %}
+{% if res and res.why_saved %}<p role="status">Пояснение сохранено — его увидит родитель</p>{% endif %}
+{% if user.role == 'student' and not (res and (res.ok or res.reveal)) %}
+{{ hints_block(hints, hint_more, hint_url, user.csrf) }}
 <form method="post" action="/u2/p/{{ course.id }}/{{ task.id }}" class="jr-form">
   <input type="hidden" name="csrf" value="{{ user.csrf }}">
-  {% if task.hint %}<p class="u2-hint">{{ task.hint }}</p>{% endif %}
+  {{ why_field() }}
   {% if task.choices %}
     {% for c in task.choices %}
     <button class="jr-choice" name="answer" value="{{ c }}">{{ c }}</button>
@@ -79,7 +68,8 @@
   <button class="u2-btn">Проверить</button>
   {% endif %}
 </form>
-{% else %}
+{% if res and res.retry %}<p class="jr-prev">Правильный ответ покажем после второй попытки.</p>{% endif %}
+{% elif user.role != 'student' %}
 <p class="u2-hint">Отвечает ученик.</p>
 {% endif %}
 </div>

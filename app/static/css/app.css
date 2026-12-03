@@ -1288,3 +1288,7 @@ html[data-site="public"] h1 { font-weight: 800; }
   font-weight: 700; font-size: 14px; line-height: 1.35; }
 
 .app-version { margin: 24px 0 8px; text-align: center; font-size: 11px; color: var(--muted); }
+
+.parent-aid { overflow-wrap: anywhere; }
+.parent-aid li + li { margin-top: 12px; }
+.parent-aid li p { white-space: pre-wrap; margin: 4px 0; }

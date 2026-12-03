@@ -10,7 +10,7 @@ import ast
 import re
 from datetime import timedelta
 
-from . import config, figure_safe, game, theory
+from . import config, figure_safe, game, learn_aid, theory
 from .content.junior_gen import count_solved as _gen_count
 from .content.junior_gen import has_kinds as _gen_has
 from .content.junior_gen import make_random as _gen_random
@@ -180,10 +180,14 @@ def _pick_subject(conn, sid, grade, subj, done, due):
     pool = tasks_for(grade, subj["id"])
     if not pool:
         return None, "новое"
-    fresh = [t for t in pool if t["id"] not in done]
+    status = learn_aid.status_map(conn, sid, learn_aid.school_scope(grade, subj["id"], False))   # входная проверка: пробелы вперёд, «знаю» назад
+    fresh = learn_aid.order_by_status([t for t in pool if t["id"] not in done], status)
     rev = next((t for t in due if t["subject"] == subj["id"]), None)
     if rev:
         return rev, "повтори"
+    gap = learn_aid.gap_first(fresh, status)
+    if gap:
+        return gap, "новое"
     gen_task = None
     if _gen_has(grade, subj["id"]):
         pool_ids = {t["id"] for t in pool}
@@ -196,6 +200,33 @@ def _pick_subject(conn, sid, grade, subj, done, due):
     if fresh:
         return fresh[0], "новое"
     return pool[0], "повтори"
+
+
+def update_day_after_gap(conn, sid, grade, subject, topic):
+    """В уже открытом плане меняем только не начатое базовое задание предмета."""
+    day = config.today().isoformat()
+    rows = conn.execute("SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ? ORDER BY slot",
+                        (sid, day)).fetchall()
+    taken = {r["task_id"] for r in rows}
+    pool = tasks_for(grade, subject)
+    base = len(subjects_for(grade))
+    for slot, task_id in rows:
+        if slot >= base:
+            break
+        task = get_task(task_id)
+        if not task or task["grade"] != grade or task["subject"] != subject:
+            continue
+        if task["topic"] == topic or conn.execute(
+                "SELECT 1 FROM primary_attempt WHERE student_id = ? AND task_id = ? AND created_at >= ? "
+                "UNION ALL SELECT 1 FROM primary_review WHERE student_id = ? AND task_id = ? AND due <= ?",
+                (sid, task_id, day, sid, task_id, day)).fetchone():
+            return
+        excluded = taken | _solved(conn, sid)
+        replacement = next((t for t in pool if t["topic"] == topic and t["id"] not in excluded), None)
+        if replacement:
+            conn.execute("UPDATE primary_day SET task_id = ? WHERE student_id = ? AND day = ? AND slot = ?",
+                         (replacement["id"], sid, day, slot))
+        return
 
 
 def _day_rows(conn, sid, grade, today, extra=0):
@@ -272,9 +303,11 @@ def today_plan(conn, sid, grade, today=None, extra=0):
     due = _due_review(conn, sid, grade)
     subjects = subjects_for(grade)
     seen = {}
+    gap_status = {}
     for subj in subjects:
         eid = exam_id_of(grade, subj["id"])
         seen[eid] = theory.seen_keys(conn, sid, eid)
+        gap_status[eid] = learn_aid.status_map(conn, sid, learn_aid.school_scope(grade, subj["id"], False))
     items = []
     used = {s["id"]: 0 for s in subjects}
     planned_topics = set()
@@ -310,7 +343,9 @@ def today_plan(conn, sid, grade, today=None, extra=0):
             group["minutes"] += lesson["minutes"]
             used[subject] += lesson["minutes"]
         done = task["id"] in solved_today
-        why = "готово" if done else next(("повтори" for t in due if t["id"] == task["id"]), "новое")
+        why = "готово" if done else next(("повтори" for t in due if t["id"] == task["id"]), None)
+        if why is None:
+            why = "пробел" if gap_status[eid].get(task["topic"]) == "gap" else "новое"
         item = {
             **public(task), "kind": "task", "why": why, "done": done,
             "subject_title": subj["title"], "emoji": subj["emoji"], "minutes": TASK_MINUTES,

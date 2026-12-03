@@ -1,0 +1,54 @@
+{% extends "u2/base.html" %}
+{% from "u2/_task.html" import task_body %}
+{% block title %}Входная проверка: {{ topic }}{% endblock %}
+{% block content %}
+<p class="jr-topic">{{ course.title }}</p>
+<h1 class="u2-h1 entry-title">Входная проверка: {{ topic }}</h1>
+{% if res %}
+<section class="u2-card entry-result {{ res.status }}">
+  <h2>{{ 'знаю' if res.status == 'know' else 'нужно разобраться' }}</h2>
+  <p>Верно {{ res.right }} из {{ res.total }}</p>
+</section>
+<h2 class="u2-h2">Разбор по вопросам</h2>
+{% for d in res.detail %}
+<section class="u2-card entry-question">
+  <h3>Вопрос {{ loop.index }} · <span class="entry-{{ 'right' if d.ok else 'wrong' }}">{{ 'Верно' if d.ok else 'Неверно' }}</span></h3>
+  {% if oge %}{{ task_body(d.prompt, d.variant|default({})) }}{% else %}<p>{{ d.prompt }}</p>{% endif %}
+  <p>Твой ответ: {{ d.given or '—' }}</p>
+  {% if not d.ok %}<p>Правильный ответ: <b>{{ d.answer }}</b></p><p>{{ d.explain }}</p>{% endif %}
+</section>
+{% endfor %}
+<div class="u2-actions">
+  {% if res.theory_url %}<a class="u2-btn" href="{{ res.theory_url }}">Разобраться</a>{% endif %}
+  <a class="u2-btn" href="{{ res.practice_url }}">Тренировать тему</a>
+  <a class="u2-btn ghost" href="{{ back_url }}">Назад</a>
+</div>
+{% else %}
+<p>5–7 вопросов, ~3 минуты, это не оценка: по результату тема получит отметку «знаю» или «нужно разобраться».</p>
+<form action="{{ action }}" method="post">
+  <input type="hidden" name="csrf" value="{{ user.csrf }}">
+  <input type="hidden" name="check" value="{{ check_id }}">
+  {% for q in items %}
+  {% set name = 'a' ~ loop.index0 %}
+  <section class="u2-card entry-question" role="group" aria-labelledby="{{ name }}-title {{ name }}-prompt">
+    <h2 id="{{ name }}-title">Вопрос {{ loop.index }}</h2>
+    <div id="{{ name }}-prompt">
+      {% if oge %}{{ task_body(q.text, q.variant) }}{% else %}
+      {% if q.figure %}{{ task_body([], {'svg': q.figure}) }}{% endif %}
+      <p>{{ q.prompt }}</p>
+      {% endif %}
+    </div>
+    {% if not oge and q.choices %}
+    {% for choice in q.choices %}
+    <label class="entry-choice"><input type="radio" name="{{ name }}" value="{{ choice }}" required> {{ choice }}</label>
+    {% endfor %}
+    {% else %}
+    <label>Ответ <input class="entry-input" type="text" name="{{ name }}" {% if q.numeric %}inputmode="numeric"{% endif %}
+      autocomplete="off" maxlength="100" required></label>
+    {% endif %}
+  </section>
+  {% endfor %}
+  <div class="u2-actions"><button class="u2-btn">Проверить</button><a class="u2-btn ghost" href="{{ back_url }}">Назад</a></div>
+</form>
+{% endif %}
+{% endblock %}

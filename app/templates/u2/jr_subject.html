@@ -1,4 +1,12 @@
 {% extends "u2/base.html" %}
+{% from "u2/_aid.html" import status_chip %}
+{% macro entry_link(topic) %}
+  {% set info = entry_info.get(topic) %}
+  {% if info %}
+  <a class="u2-btn ghost" href="/u2/entry/{{ view.subject.id }}/{{ info.n }}" aria-label="Входная проверка: {{ topic }}">Входная проверка</a>
+  {% if info.status %}{{ status_chip(info.status) }}{% endif %}
+  {% endif %}
+{% endmacro %}
 {% block title %}{{ view.subject.title }}{% endblock %}
 {% block main_class %}{% if view.program is undefined %} jr-subject{% endif %}{% endblock %}
 {% macro progress(pct, label) %}
@@ -23,6 +31,7 @@
       <span>{{ g.done }} из {{ g.total }}</span>
     </div>
     <div class="jr-subject-actions">
+      {{ entry_link(g.topic) }}
       {% if g.theory %}
       <a class="u2-btn{{ ' ghost' if g.theory.seen else '' }}" href="{{ g.theory.href }}"
          aria-label="Разобраться: {{ g.topic }}{% if g.theory.seen %} (прочитано){% endif %}">Разобраться{% if g.theory.seen %} ✓{% endif %}</a>
@@ -76,6 +85,7 @@
 {% for g in view.groups %}
 {% if g.current or not view.has_current %}
 <h2 class="u2-h2">{{ g.topic }}{% if g.current %} <span class="u2-chip">эту тему</span>{% endif %}</h2>
+{{ entry_link(g.topic) }}
 <ul class="jr-list">
   {% for t in g.tasks %}
   <li><a href="/u2/p/{{ view.subject.id }}/{{ t.id }}">{% if t.done %}<span class="jr-ok" aria-hidden="true">✓</span>{% endif %}{{ t.prompt }}</a></li>
@@ -84,6 +94,7 @@
 {% else %}
 <details class="jr-details">
   <summary>{{ g.topic }}</summary>
+  {{ entry_link(g.topic) }}
   <ul class="jr-list">
     {% for t in g.tasks %}
     <li><a href="/u2/p/{{ view.subject.id }}/{{ t.id }}">{% if t.done %}<span class="jr-ok" aria-hidden="true">✓</span>{% endif %}{{ t.prompt }}</a></li>

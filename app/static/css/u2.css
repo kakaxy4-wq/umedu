@@ -43,6 +43,7 @@ h1, h2 { font-family: var(--head); font-weight: 700; margin: 0; }
   background: var(--ultra); color: #fff; }
 .u2-nav { display: none; }
 .u2-logo { display: flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font: 700 18px var(--head); }
+.u2-logo { min-height: 44px; min-width: 44px; padding-right: 8px; }
 .u2-logo img { width: 26px; height: 26px; }
 .u2-who { font-size: 14px; opacity: .85; }
 
@@ -524,7 +525,7 @@ html.u2.junior .jr-plan-grid .u2-chip { margin-left: auto; }
 html.u2.junior .jr-plan-grid .u2-chip, html.u2.junior .jr-plan-action { flex: none; white-space: nowrap; }
 html.u2.junior .jr-plan-theory { display: block; margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: var(--bg-soft, rgba(127,127,160,.12));
   color: var(--text); font-size: 15px; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
-html.u2.junior .jr-plan-theory b { font-weight: 600; color: var(--accent, #3b2cff); }
+html.u2.junior .jr-plan-theory b { font-weight: 600; color: var(--link, var(--ultra)); }
 html.u2.junior .jr-plan-theory:is(:hover, :focus-visible) b { text-decoration: underline; }
 html.u2.junior .jr-plan-theory span, html.u2.junior .jr-plan-task small { white-space: nowrap; }
 html.u2.junior .jr-plan-task { display: flex; align-items: center; justify-content: space-between; gap: 12px;

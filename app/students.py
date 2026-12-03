@@ -419,3 +419,17 @@ def attach_student_to_teacher(conn, student_id, teacher_id):
     conn.execute("UPDATE users SET teacher_id = ? WHERE id = ? AND role = 'student'",
                  (teacher_id, student_id))
     return True
+
+
+def set_password(conn, sid, password):
+    """Новый пароль ученику (его задаёт родитель). Старый вход и все открытые сеансы перестают работать.
+    False — пароль короче 6 символов или ученика нет."""
+    password = str(password or "")
+    if len(password) < 6 or len(password) > 128:
+        return False
+    cur = conn.execute("UPDATE users SET password_hash = ? WHERE id = ? AND role = 'student'",
+                       (auth.hash_password(password), sid))
+    if cur.rowcount == 0:
+        return False
+    conn.execute("DELETE FROM sessions WHERE user_id = ?", (sid,))
+    return True

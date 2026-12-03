@@ -522,8 +522,17 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     row = conn.execute("SELECT id, password_hash, active, role FROM users WHERE username = ?",
                        (username.strip().lower(),)).fetchone()
     if not row or not auth.verify_password(password, row["password_hash"]):
+        # родитель ввёл свои данные на входе для учеников: логин и пароль верны только у него, так что
+        # пускаем в его кабинет (ничего не раскрываем: чужому логин с паролем не подойдут)
+        from . import family as family_mod
+        pid = family_mod.check_login(conn, username, password) if config.UMEDU2 else None
+        if pid:
+            resp = back("/family")
+            family_mod.set_cookie(resp, family_mod.create_session(conn, pid))
+            return resp
         auth.register_fail(ip)
-        return render(request, "login.html", conn, error="Неверный логин или пароль")
+        return render(request, "login.html", conn,
+                      error="Неверный логин или пароль. Если вы родитель — откройте вход для родителей (вкладка «Я родитель»).")
     if not row["active"]:
         return render(request, "login.html", conn, error="Аккаунт в архиве. Напиши преподавателю.")
     token = auth.create_session(conn, row["id"])
@@ -587,9 +596,9 @@ def sitemap(request: Request):
     base = (config.BASE_URL or str(request.base_url)).rstrip("/")
     paths = []
     if config.UMEDU2 and not config.CHEM_SITE:
-        paths = ["/", "/welcome", "/login", "/privacy", "/consent", "/gallery"]
+        paths = ["/", "/welcome", "/login", "/about", "/terms", "/privacy", "/consent", "/gallery"]
         if config.OPEN_SIGNUP:
-            paths += ["/join", "/family/login", "/family/new-child"]
+            paths += ["/join"]
     body = ["<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
             "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">"]
     for path in paths:

@@ -1,19 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Вход{% endblock %}
+{% if umedu2 and not chem_site %}{% set meta_description = "Вход в umedu: план на день и задания по школьным предметам, подготовка к ОГЭ и ЕГЭ. Для ученика и для родителя." %}{% endif %}
+{% block cm_head %}{% endblock %}{% block cm_scripts %}{% endblock %}
 {% block body_class %}login-page{% if umedu2 %} umedu-auth{% endif %}{% endblock %}
 {% block content %}
 <div class="login-card card">
   <div class="login-hero">{% if logo %}<img src="{{ logo }}" alt="" class="login-mark">{% else %}{{ brand }}{% endif %}</div>
   <h1>{{ wordmark(site_name) }}</h1>
   <p class="muted">{{ "Подготовка к ОГЭ и ЕГЭ по химии" if chem_site else ("Подготовка к ОГЭ и ЕГЭ" if umedu2 else ("Подготовка к ОГЭ в игровом формате" if public_site else "Личный кабинет курса Python")) }}</p>
-  {% if error %}<div class="alert bad">{{ error }}</div>{% endif %}
+  {% set role = 'student' %}{% include "_auth_tabs.html" %}
+  {% if error %}<div class="alert bad" role="alert">{{ error }}</div>{% endif %}
   <form method="post" action="/login" class="stack">
     <label>Логин<input name="username" autocomplete="username" autocapitalize="off" required autofocus></label>
     <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="login-forgot"><a href="/forgot">Забыли пароль?</a></p>
     <button class="btn btn-big">Войти</button>
   </form>
   {% include "_oauth_buttons.html" %}
-  {% if open_signup %}<p class="small">Первый раз? <a href="/join">Зарегистрироваться бесплатно →</a></p>
+  {% if open_signup %}<div class="login-signup"><span>Первый раз здесь?</span><a class="btn btn-ghost btn-big" href="/join">Зарегистрироваться бесплатно</a></div>
   {% elif signup and chem_site %}<p class="small">Первый раз? <a href="/join">Регистрация по коду преподавателя →</a></p>{% endif %}
   {% if public_site %}<p class="muted small"><a href="/welcome">Что это за платформа →</a></p>{% endif %}
   {% if source_url %}<p class="muted small"><a href="{{ source_url }}" target="_blank" rel="noopener">Исходный код сайта</a> — открыт под AGPL-3.0</p>{% endif %}

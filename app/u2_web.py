@@ -187,11 +187,7 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
             day = mod.today_plan(conn, sid, st["grade"], extra=extra)
         mins_line = ""
         if mod is junior:
-            total = day.get("minutes_total")
-            if total is None:
-                total = sum(int(it.get("minutes") or 0) for it in (day.get("recommended") or day.get("items") or [])
-                            if not it.get("over"))
-            mins_line = "На сегодня около %s. Хочешь больше — жми «Ещё»." % junior.ru_minutes(total)
+            mins_line = "На сегодня около %s. Хочешь больше — жми «Ещё»." % junior.ru_minutes(day["minutes_total"])
         elif mod is primary:
             # число заданий словами и по классу: 3 класс — три, 4 класс — четыре (с литературным чтением)
             mins_line = "%s на сегодня. Хочешь больше — жми Ещё." % _tasks_phrase(day["goal"])
@@ -1058,6 +1054,14 @@ def u2_primary_practice(subject_id: str, request: Request, conn=Depends(get_db),
     return back("/u2/p/%s/%s" % (subject_id, task["id"]))
 
 
+def _jr_theory_url(mod, task):
+    """Ссылка «Открыть теорию» по теме задания (только младший путь 5-8 классов, если теория по теме есть)."""
+    if mod is not junior:
+        return ""
+    tkey = junior.theory_key_of(task)
+    return "/u2/learn/%s/%s" % (junior.exam_id_of(task["grade"], task["subject"]), tkey) if tkey else ""
+
+
 @router.get("/p/{subject_id}/{task_id}", response_class=HTMLResponse)
 def u2_primary_task(subject_id: str, task_id: str, request: Request, conn=Depends(get_db),
                     user=Depends(auth.current_user)):
@@ -1066,7 +1070,7 @@ def u2_primary_task(subject_id: str, task_id: str, request: Request, conn=Depend
     res = None
     if misses == 1:
         res = {"ok": False, "reveal": False, "retry": True, "answer": "", "hint": mod.hint_for(task),
-               "explain": "", "given": "", "next_id": None, "offer": False, "theory_url": ""}
+               "explain": "", "given": "", "next_id": None, "offer": False, "theory_url": _jr_theory_url(mod, task)}
     return _page(request, conn, user, "today", "u2/jr_task.html", task=mod.public(task), res=res,
                  quote=primary.split_quote(task["prompt"]), course=mod.SUBJECT_BY_ID[subject_id], grade=st["grade"])
 
@@ -1084,11 +1088,7 @@ def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: s
     reveal = ok or misses >= 2
     # первая ошибка — «Почти!»: ответ не раскрываем и расписание повторения не озвучиваем
     note = note if reveal else None
-    theory_url = ""
-    if offer and mod is junior:
-        tkey = junior.theory_key_of(task)
-        if tkey:
-            theory_url = "/u2/learn/%s/%s" % (junior.exam_id_of(task["grade"], task["subject"]), tkey)
+    theory_url = _jr_theory_url(mod, task)
     return _page(request, conn, user, "today", "u2/jr_task.html", task=mod.public(task),
                  quote=primary.split_quote(task["prompt"]), course=mod.SUBJECT_BY_ID[subject_id], grade=st["grade"],
                  res={"ok": ok, "reveal": reveal, "retry": not ok and not reveal,

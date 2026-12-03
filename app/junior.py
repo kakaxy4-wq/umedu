@@ -7,12 +7,10 @@
 Лимит 15 минут на предмет — рекомендация: план дня этой длины, кнопка «Ещё» даёт практику сверх плана.
 """
 import ast
-import math
 import re
-import xml.etree.ElementTree as ET
 from datetime import timedelta
 
-from . import config, game, theory
+from . import config, figure_safe, game, theory
 from .content.junior_gen import count_solved as _gen_count
 from .content.junior_gen import has_kinds as _gen_has
 from .content.junior_gen import make_random as _gen_random
@@ -157,64 +155,8 @@ def theory_key_exists(exam_id, key):
     return int(key) in topic_keys(grade, subject).values()
 
 
-# Рисунок к заданию — статический SVG из нашего банка (stroke="currentColor", масштаб через CSS).
-# Ученик это поле не вводит, но в шаблон оно попадает как готовая разметка, поэтому белый список строгий:
-# только теги ниже, без script / foreignObject / use / image / style-элемента, обработчиков on*, href
-# и javascript:. Корень — <svg xmlns viewBox>; без width/height (они не запрещены, но и не нужны).
-_FIGURE_NS = "http://www.w3.org/2000/svg"
-_FIGURE_TAGS = frozenset(("svg", "g", "line", "polyline", "polygon", "circle", "ellipse", "rect", "path",
-                          "text", "title", "desc"))
-_FIGURE_URL_ATTRS = frozenset(("href", "src"))
-
-
-def _js_free(value):
-    """«javascript:» ищем без пробелов и управляющих символов: браузеры их в схеме ссылки игнорируют."""
-    return "javascript:" not in re.sub(r"[\s\x00-\x1f\x7f]+", "", str(value or "")).lower()
-
-
-def _viewbox_ok(vb):
-    parts = re.split(r"[\s,]+", str(vb or "").strip())
-    if len(parts) != 4:
-        return False
-    try:
-        x, y, w, h = (float(p) for p in parts)
-    except ValueError:
-        return False
-    return all(math.isfinite(v) for v in (x, y, w, h)) and w != 0 and h != 0
-
-
-def _qname(name):
-    """'{пространство}локальное-имя' → (пространство, локальное-имя); без пространства → ('', name)."""
-    if name.startswith("{"):
-        ns, _, local = name[1:].partition("}")
-        return ns, local
-    return "", name
-
-
 def figure_ok(svg):
-    """True, только если это безопасный статический SVG с корнем <svg xmlns viewBox>. Никогда не бросает.
-    Строка попадает в HTML как есть (|safe), поэтому проверяем и то, как её разберёт HTML-парсер:
-    корень без префикса (<svg:svg> он не узнает), только теги из белого списка — «выбивающие» из SVG
-    HTML-теги (p, div, br…) в него не входят."""
-    s = str(svg or "").strip()
-    # DOCTYPE/сущности/CDATA и инструкции обработки банку не нужны — не разбираем их вовсе
-    if not s or "<!" in s or "<?" in s or not _js_free(s) or not re.match(r"<svg[\s>]", s):
-        return False
-    try:
-        root = ET.fromstring(s)
-    except (ET.ParseError, ValueError):
-        return False
-    if root.tag != "{%s}svg" % _FIGURE_NS or not _viewbox_ok(root.get("viewBox")):
-        return False
-    for el in root.iter():
-        ns, name = _qname(el.tag if isinstance(el.tag, str) else "")
-        if ns != _FIGURE_NS or name.lower() not in _FIGURE_TAGS:
-            return False
-        for k, v in el.attrib.items():
-            attr = _qname(k)[1].lower()
-            if attr.startswith("on") or attr in _FIGURE_URL_ATTRS or not _js_free(v):
-                return False
-    return True
+    return figure_safe.figure_ok(svg)
 
 
 def _solved(conn, sid):
@@ -262,46 +204,54 @@ def _day_rows(conn, sid, grade, today, extra=0):
     subjects = subjects_for(grade)
     if not subjects:
         return []
-    rows = list(conn.execute(
-        "SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ? ORDER BY slot", (sid, day)))
-    want = len(subjects) + max(0, int(extra))  # по одному на предмет класса, плюс «Ещё»
-    tasks = [get_task(r[1]) for r in rows]
-    if len(rows) >= want and all(t and t["grade"] == grade for t in tasks):
-        return tasks[:want] if len(tasks) > want else tasks
+    base = len(subjects)
+    want = base + max(0, int(extra))
+    kept, stale = {}, {}
+    for slot, task_id in conn.execute(
+            "SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ? AND slot < ? ORDER BY slot",
+            (sid, day, want)):
+        task = get_task(task_id)
+        if task and task["grade"] == grade:
+            kept[slot] = task
+        else:
+            stale[slot] = task_id
+    if all(slot in kept for slot in range(want)):
+        return [kept[slot] for slot in range(want)]
+
+    offset = today.toordinal() % base
+    # Продолжаем также план, начатый до появления ротации.
+    for slot, task in kept.items():
+        if slot < base:
+            offset = (subjects.index(SUBJECT_BY_ID[task["subject"]]) - slot) % base
+            break
+    subjects = subjects[offset:] + subjects[:offset]
     done = _solved(conn, sid)
     due = _due_review(conn, sid, grade)
-    existing_ids = {t["id"] for t in tasks if t}
-    picks = [t for t in tasks if t and t["grade"] == grade]
-    # базовый план: одно задание на предмет
-    if len(picks) < len(subjects):
-        picks = []
-        conn.execute("DELETE FROM primary_day WHERE student_id = ? AND day = ?", (sid, day))
-        for subj in subjects:
-            pick, why = _pick_subject(conn, sid, grade, subj, done, due)
-            if pick:
-                picks.append(pick)
-                done = set(done) | {pick["id"]}
-        for slot, task in enumerate(picks):
-            conn.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, ?, ?)",
-                         (sid, day, slot, task["id"]))
-        existing_ids = {t["id"] for t in picks}
-    # дополнительные слоты «Ещё»
-    while len(picks) < want:
-        # чередуем предметы; не вышло — пробуем остальные по кругу
-        pick = None
-        for k in range(len(subjects)):
-            subj = subjects[(len(picks) + k) % len(subjects)]
-            pick, why = _pick_subject(conn, sid, grade, subj, done | existing_ids, due)
-            if pick and pick["id"] not in existing_ids:
+    planned = {task["id"] for task in kept.values()}
+    picks = []
+    for slot in range(want):
+        task = kept.get(slot)
+        if task is None:
+            # У «Ещё» пробуем следующий предмет по кругу, если в этом кончились задания.
+            available_due = [t for t in due if t["id"] not in planned]
+            for k in range(base if slot >= base else 1):
+                subj = subjects[(slot + k) % base]
+                task, _ = _pick_subject(conn, sid, grade, subj, done | planned, available_due)
+                if task and task["id"] not in planned:
+                    break
+            else:
                 break
-            pick = None
-        if not pick:
-            break
-        picks.append(pick)
-        existing_ids.add(pick["id"])
-        done = set(done) | {pick["id"]}
-        conn.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, ?, ?)",
-                     (sid, day, len(picks) - 1, pick["id"]))
+            if slot in stale:
+                conn.execute("DELETE FROM primary_day WHERE student_id = ? AND day = ? AND slot = ? AND task_id = ?",
+                             (sid, day, slot, stale[slot]))
+            cur = conn.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, ?, ?) "
+                               "ON CONFLICT(student_id, day, slot) DO NOTHING", (sid, day, slot, task["id"]))
+            if cur.rowcount == 0:
+                row = conn.execute("SELECT task_id FROM primary_day WHERE student_id = ? AND day = ? AND slot = ?",
+                                   (sid, day, slot)).fetchone()
+                task = get_task(row[0])
+            planned.add(task["id"])
+        picks.append(task)
     return picks
 
 
@@ -328,47 +278,57 @@ def today_plan(conn, sid, grade, today=None, extra=0):
     items = []
     used = {s["id"]: 0 for s in subjects}
     planned_topics = set()
-    for task in _day_rows(conn, sid, grade, today, extra=extra):
-        subj = SUBJECT_BY_ID[task["subject"]]
-        eid = exam_id_of(grade, task["subject"])
+    groups = {}
+    extra_groups = {}
+    rows = _day_rows(conn, sid, grade, today, extra=extra)
+    for slot, task in enumerate(rows):
+        subject = task["subject"]
+        subj = SUBJECT_BY_ID[subject]
+        over = slot >= len(subjects)
+        section = extra_groups if over else groups
+        if subject not in section:
+            section[subject] = {"subject": subject, "subject_title": subj["title"], "emoji": subj["emoji"],
+                                "theory": None, "tasks": [], "done": True, "over": over, "minutes": 0}
+        group = section[subject]
+        eid = exam_id_of(grade, subject)
         tkey = theory_key_of(task)
         th = theory.get(eid, tkey) if tkey else None
         topic_mark = (eid, tkey)
-        if th and tkey and str(tkey) not in seen.get(eid, set()) and topic_mark not in planned_topics:
+        if (th and not group["theory"] and str(tkey) not in seen[eid] and topic_mark not in planned_topics
+                and used[subject] + th["minutes"] <= SUBJECT_DAY_MINUTES):
             planned_topics.add(topic_mark)
-            minutes = th["minutes"]
-            if used.get(task["subject"], 0) + minutes <= SUBJECT_DAY_MINUTES:
-                used[task["subject"]] = used.get(task["subject"], 0) + minutes
-                items.append({
-                    "kind": "theory", "id": "th-%s-%s" % (task["subject"], tkey),
-                    "exam_id": eid, "key": tkey, "topic": th["topic"], "minutes": minutes,
-                    "done": False, "why": "разобраться", "subject": task["subject"],
-                    "subject_title": subj["title"], "emoji": subj["emoji"],
-                    "prompt": "Разобраться: %s" % th["topic"],
-                    "href": "/u2/learn/%s/%s" % (eid, tkey),
-                })
-        why = "готово" if task["id"] in solved_today else next(("повтори" for t in due if t["id"] == task["id"]), "новое")
-        minutes = TASK_MINUTES
-        used.setdefault(task["subject"], 0)
-        over = used[task["subject"]] + minutes > SUBJECT_DAY_MINUTES
-        used[task["subject"]] += minutes
-        items.append({
-            **public(task), "kind": "task", "why": why, "done": task["id"] in solved_today,
-            "subject_title": subj["title"], "emoji": subj["emoji"], "minutes": minutes,
-            "over": over, "href": "/u2/p/%s/%s" % (task["subject"], task["id"]),
-        })
-    # отметить теорию выполненной, если ученик её уже открыл (после захода на learn)
-    for it in items:
-        if it["kind"] == "theory":
-            it["done"] = str(it["key"]) in seen.get(it["exam_id"], set())
-            if it["done"]:
-                it["why"] = "готово"
-    recommended = [it for it in items if not it.get("over")]
-    extra_items = [it for it in items if it.get("over")]
-    done_n = sum(1 for it in recommended if it["done"])
-    goal = max(1, len(recommended))
-    minutes_total = sum(int(it.get("minutes") or 0) for it in recommended)
+            lesson = {
+                "kind": "theory", "id": "th-%s-%s" % (subject, tkey),
+                "exam_id": eid, "key": tkey, "topic": th["topic"], "minutes": th["minutes"],
+                "done": False, "why": "разобраться", "subject": subject,
+                "subject_title": subj["title"], "emoji": subj["emoji"],
+                "prompt": "Разобраться: %s" % th["topic"], "over": over,
+                "href": "/u2/learn/%s/%s" % (eid, tkey),
+            }
+            items.append(lesson)
+            group["theory"] = lesson
+            group["minutes"] += lesson["minutes"]
+            used[subject] += lesson["minutes"]
+        done = task["id"] in solved_today
+        why = "готово" if done else next(("повтори" for t in due if t["id"] == task["id"]), "новое")
+        item = {
+            **public(task), "kind": "task", "why": why, "done": done,
+            "subject_title": subj["title"], "emoji": subj["emoji"], "minutes": TASK_MINUTES,
+            "over": over, "href": "/u2/p/%s/%s" % (subject, task["id"]),
+        }
+        items.append(item)
+        group["tasks"].append(item)
+        group["done"] = group["done"] and done
+        group["minutes"] += TASK_MINUTES
+        used[subject] += TASK_MINUTES
+    recommended = [it for it in items if not it["over"]]
+    extra_items = [it for it in items if it["over"]]
+    tasks = [it for it in recommended if it["kind"] == "task"]
+    goal = len(tasks)
+    done_n = sum(it["done"] for it in tasks)
+    minutes_total = sum(it["minutes"] for it in recommended)
     return {"items": items, "recommended": recommended, "extra_items": extra_items,
+            "groups": list(groups.values()), "extra_groups": list(extra_groups.values()),
             "done": done_n, "goal": goal, "finished": done_n >= goal and goal > 0,
             "used": used, "extra": extra, "minutes_total": minutes_total}
 
@@ -404,6 +364,10 @@ def trailing_misses(conn, sid, task_id):
 
 
 def hint_for(task):
+    # конкретная подсказка задания (если она не выдаёт ответ) важнее общей фразы
+    own = str(task.get("hint") or "").strip()
+    if own and own.lower() not in {str(a).strip().lower() for a in task.get("accept", [])}:
+        return own
     if task.get("subject") in ("chem", "phys"):
         return "Перечитай «Разобраться»: проверь формулу, единицы и коэффициенты."
     answer = str(task["accept"][0])
@@ -415,18 +379,30 @@ def hint_for(task):
     return explain
 
 
-def groups(grade, subject, solved):
-    out = []
+def groups(grade, subject, solved, seen=()):
     keys = topic_keys(grade, subject)
+    tasks_by_topic = {}
     for t in tasks_for(grade, subject):
-        item = {**public(t), "done": t["id"] in solved, "theory_key": keys.get(t["topic"])}
-        if not out or out[-1]["topic"] != t["topic"]:
-            eid = exam_id_of(grade, subject)
-            th = theory.get(eid, keys.get(t["topic"])) if keys.get(t["topic"]) else None
-            out.append({"topic": t["topic"], "theory_key": keys.get(t["topic"]),
-                        "exam_id": eid, "has_theory": bool(th), "tasks": [item]})
-        else:
-            out[-1]["tasks"].append(item)
+        topic = t["topic"]
+        tasks_by_topic.setdefault(topic, []).append({
+            **public(t), "done": t["id"] in solved, "theory_key": keys[topic],
+        })
+
+    out = []
+    eid = exam_id_of(grade, subject)
+    for topic, tasks in tasks_by_topic.items():
+        key = keys[topic]
+        lesson = theory.get(eid, key)
+        done = sum(t["done"] for t in tasks)
+        total = len(tasks)
+        out.append({
+            "topic": topic, "tasks": tasks, "exam_id": eid, "theory_key": key, "has_theory": bool(lesson),
+            "theory": {"href": f"/u2/learn/{eid}/{key}", "seen": str(key) in seen,
+                       "minutes": lesson["minutes"]} if lesson else None,
+            "done": done, "total": total, "pct": round(100 * done / total),
+            "state": "done" if done == total else "progress" if done else "new",
+            "next_id": next((t["id"] for t in tasks if not t["done"]), tasks[0]["id"]),
+        })
     return out
 
 
@@ -452,9 +428,20 @@ def subject_view(conn, sid, grade, subject_id):
     if not subj:
         return None
     solved = _solved(conn, sid)
-    pool = tasks_for(grade, subject_id)
-    return {"subject": subj, "groups": groups(grade, subject_id, solved),
-            "done": sum(1 for t in pool if t["id"] in solved), "total": len(pool)}
+    seen = theory.seen_keys(conn, sid, exam_id_of(grade, subject_id))
+    topics = groups(grade, subject_id, solved, seen)
+    done = sum(g["done"] for g in topics)
+    total = sum(g["total"] for g in topics)
+    resume = None
+    for state, action in (("progress", "Продолжить"), ("new", "Начать")):
+        group = next((g for g in topics if g["state"] == state), None)
+        if group:
+            topic = group["topic"]
+            resume = {"href": f"/u2/p/{subject_id}/{group['next_id']}", "topic": topic,
+                      "label": f"{action}: {topic}"}
+            break
+    return {"subject": subj, "groups": topics, "done": done, "total": total,
+            "pct": round(100 * done / total) if total else 0, "resume": resume}
 
 
 def answer(conn, sid, task, given):

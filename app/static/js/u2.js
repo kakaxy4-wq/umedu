@@ -30,3 +30,21 @@ window.u2Theory = function (data) {
   var el = document.querySelector("[data-th-offer]");
   if (el && data && data.theory) el.hidden = false;
 };
+
+// «Разобраться»: линия прогресса чтения; кнопка «к заданию» закрепляется, когда ученик дошёл до «Типичных ошибок».
+document.addEventListener("DOMContentLoaded", function () {
+  var toc = document.querySelector(".th-toc");
+  if (!toc) return;
+  var tick = function () {
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    toc.style.setProperty("--p", max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)).toFixed(3) : 1);
+  };
+  window.addEventListener("scroll", tick, { passive: true });
+  tick();
+  var cta = document.querySelector("[data-th-cta]"), mist = document.getElementById("mistakes");
+  if (cta && mist && "IntersectionObserver" in window) {
+    new IntersectionObserver(function (e) {
+      cta.classList.toggle("is-float", e[0].isIntersecting || e[0].boundingClientRect.top < 0);
+    }).observe(mist);
+  }
+});

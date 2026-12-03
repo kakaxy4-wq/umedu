@@ -1,10 +1,33 @@
 {% extends "u2/base.html" %}
 {% block title %}Сегодня{% endblock %}
+{% block main_class %}{% if day.groups is defined %} jr-today{% endif %}{% endblock %}
+{% macro subject_cards(groups) %}
+<div class="jr-plan-grid">
+  {% for group in groups %}
+  <article class="u2-card jr-card{% if group.over %} jr-over{% endif %}">
+    <header class="u2-card-head">
+      {% set heading = 'h3' if group.over else 'h2' %}
+      <{{ heading }}><span aria-hidden="true">{{ group.emoji }}</span> {{ group.subject_title }}</{{ heading }}>
+      <span class="u2-chip">{% if group.done %}<span aria-hidden="true">✓ </span>{% endif %}{{ 'готово' if group.done else (group.minutes ~ ' мин') }}</span>
+    </header>
+    {% if group.theory %}
+    <a class="jr-plan-theory" href="{{ group.theory.href }}"><span aria-hidden="true">📖</span> <b>{{ group.theory.prompt }}</b> <span>· {{ group.theory.minutes }} мин</span></a>
+    {% endif %}
+    {% for task in group.tasks %}
+    <a class="jr-plan-task" href="{{ task.href }}">
+      <span class="jr-prompt">{{ task.prompt }} <small>· {{ task.minutes }} мин</small></span>
+      <span class="jr-plan-action">{% if task.done %}<span aria-hidden="true">✓</span> Готово{% else %}Решать <span aria-hidden="true">→</span>{% endif %}</span>
+    </a>
+    {% endfor %}
+  </article>
+  {% endfor %}
+</div>
+{% endmacro %}
 {% block content %}
 <h1 class="u2-h1">Сегодня, {{ grade }} класс</h1>
 <p class="jr-lead">Цель дня: {{ day.done }} из {{ day.goal }}.</p>
 {% if mins_line %}<p class="jr-mins">{{ mins_line }}</p>{% endif %}
-<div class="jr-dots" aria-label="{{ day.done }} из {{ day.goal }}">
+<div class="jr-dots" role="img" aria-label="{{ day.done }} из {{ day.goal }}">
   {% for i in range(day.goal) %}<i class="{{ 'on' if i < day.done else '' }}"></i>{% endfor %}
 </div>
 {% if day.finished %}
@@ -22,6 +45,13 @@
   {% endif %}
 </section>
 {% endif %}
+{% if day.groups is defined %}
+{{ subject_cards(day.groups) }}
+{% if day.extra_groups %}
+<h2 class="u2-h2">Ещё</h2>
+{{ subject_cards(day.extra_groups) }}
+{% endif %}
+{% else %}
 {% for it in plan %}
 <a class="u2-card u2-link jr-card{% if it.over %} jr-over{% endif %}" href="{{ it.href or ('/u2/p/' ~ it.subject ~ '/' ~ it.id) }}">
   <div class="u2-card-head"><h2>{{ it.emoji }} {{ it.subject_title }}</h2>
@@ -29,6 +59,7 @@
   <p class="jr-prompt">{% if it.done %}<span class="jr-ok" aria-hidden="true">✓</span> {% endif %}{{ it.prompt }}</p>
 </a>
 {% endfor %}
+{% endif %}
 {% if can_more and not day.finished %}
 <form method="post" action="/u2/today/more" class="jr-more">
   <input type="hidden" name="csrf" value="{{ user.csrf }}">

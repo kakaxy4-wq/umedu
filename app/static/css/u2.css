@@ -149,7 +149,7 @@ html.u2 .cb-bar .btn.btn-ghost { background: transparent; color: var(--link); bo
 .jr-dots i.on { background: var(--lime); border-color: var(--lime); }
 .jr-try { background: color-mix(in srgb, var(--mid) 16%, var(--card)); border: 1px solid var(--mid);
   border-radius: 20px; padding: 20px 24px; margin-bottom: 16px; color: var(--text); }
-.jr-try h2 { color: var(--mid-fg); margin-bottom: 6px; }
+.jr-try h2 { color: var(--mid-fg); margin-bottom: 6px; font-size: 22px; line-height: 1.25; }
 .jr-topic { display: inline-flex; align-items: center; min-height: 28px; max-width: 100%; padding: 4px 12px; line-height: 1.3; border-radius: 16px;
   background: color-mix(in srgb, var(--link) 12%, var(--card)); color: var(--link); font-weight: 700; }
 .jr-ok { color: var(--good-fg); }
@@ -343,8 +343,9 @@ html.u2.junior .jr-lead { font-size: 20px; margin: 0 0 16px; }
 html.u2.junior .jr-mins { font-size: 17px; }
 html.u2.junior .jr-chosen { margin: 8px 0 14px; font: 700 18px var(--body); color: var(--text); }
 html.u2.junior .jr-prompt { font-size: 26px; line-height: 1.35; margin: 8px 0 0; }
-html.u2.junior h1.jr-prompt { margin: 12px 0 20px; overflow-wrap: anywhere; word-break: break-word; }
-html.u2.junior h1.jr-prompt.long { font-size: 22px; line-height: 1.4; }
+html.u2.junior h1.jr-prompt { margin: 12px 0 20px; overflow-wrap: anywhere; word-break: break-word;
+  font: 600 20px/1.4 var(--body); }
+html.u2.junior h1.jr-prompt.long { font-size: 19px; line-height: 1.45; }
 html.u2.junior .jr-score { font: 800 28px var(--head); margin: 8px 0 0; }
 html.u2.junior .jr-choice { display: block; width: 100%; text-align: left; margin-top: 12px; padding: 16px 18px;
   border-radius: 16px; border: 2px solid var(--line); background: var(--card); color: var(--text);
@@ -422,6 +423,18 @@ html.u2.junior .u2-seg button { font-size: 16px; padding: 12px 14px; }
 .th-table th { background: color-mix(in srgb, var(--ultra) 6%, var(--card)); font-weight: 700; }
 .th-table tr:last-child td { border-bottom: 0; }
 .th-tex { font: 14px var(--mono); }
+.th-figure { display: block; max-width: 420px; margin: 14px auto 18px; }
+.th-figure svg { display: block; width: 100%; height: auto; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.th-figure figcaption { margin-top: 6px; color: var(--muted); font-size: 14px; text-align: center; }
+.th-figure text { stroke: none; fill: currentColor; text-anchor: middle; font-family: var(--body); font-size: 13px; }
+.th-figure .var { font-style: italic; }
+.th-figure .aux { stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .6; }
+.th-figure .acc { stroke: var(--ultra); }
+.th-figure .point { fill: currentColor; stroke: none; }
+.th-figure .electron, .th-figure .accent-text { fill: var(--ultra); stroke: none; }
+:root[data-theme="dark"] .th-figure { --ultra: var(--link); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .th-figure { --ultra: var(--link); } }
 
 .th-example .th-body { counter-reset: none; }
 .th-step { display: grid; grid-template-columns: 28px 1fr; gap: 12px; margin: 0 0 12px; }
@@ -450,10 +463,11 @@ html.u2.junior .u2-seg button { font-size: 16px; padding: 12px 14px; }
 .th-deep-s { color: var(--muted); font-size: 14px; }
 .th-deep .th-body { padding: 0 18px 18px; }
 
-.th-cta { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 3; margin: 16px 0 4px; }
+.th-cta { margin: 16px 0 4px; }
+.th-cta.is-float { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 3; }
 .th-go { display: flex; justify-content: center; align-items: center; gap: 8px; width: 100%; margin: 0; padding: 15px 18px;
   font-size: 16px; border-radius: 16px; box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--ultra) 70%, transparent); }
-@media (min-width: 1024px) { .th-cta { bottom: 16px; } .th-go { width: auto; display: inline-flex; padding: 14px 28px; } .th-toc { margin: 0 0 12px; padding: 10px 0; } }
+@media (min-width: 1024px) { .th-cta.is-float { bottom: 16px; } .th-go { width: auto; display: inline-flex; padding: 14px 28px; } .th-toc { margin: 0 0 12px; padding: 10px 0; } }
 .th-src { text-align: center; }
 
 /* карточка шага на странице номера */
@@ -502,6 +516,53 @@ html.u2.junior .u2-seg button { font-size: 16px; padding: 12px 14px; }
 .jr-more { margin: 20px 0 8px; }
 html.u2.junior .jr-over { opacity: 0.92; }
 html.u2.junior .jr-card { margin-bottom: 12px; }
+html.u2.junior .jr-plan-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+html.u2.junior .jr-plan-grid .jr-card { min-width: 0; margin: 0; }
+html.u2.junior .jr-plan-grid .u2-card-head { flex-wrap: wrap; }
+html.u2.junior .jr-plan-grid :is(h2, h3) { min-width: 0; margin: 0; font: 700 22px/1.3 var(--head); overflow-wrap: anywhere; }
+html.u2.junior .jr-plan-grid .u2-chip { margin-left: auto; }
+html.u2.junior .jr-plan-grid .u2-chip, html.u2.junior .jr-plan-action { flex: none; white-space: nowrap; }
+html.u2.junior .jr-plan-theory { display: block; margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: var(--bg-soft, rgba(127,127,160,.12));
+  color: var(--text); font-size: 15px; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
+html.u2.junior .jr-plan-theory b { font-weight: 600; color: var(--accent, #3b2cff); }
+html.u2.junior .jr-plan-theory:is(:hover, :focus-visible) b { text-decoration: underline; }
+html.u2.junior .jr-plan-theory span, html.u2.junior .jr-plan-task small { white-space: nowrap; }
+html.u2.junior .jr-plan-task { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 52px; padding: 8px 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
+html.u2.junior .jr-plan-task .jr-prompt { min-width: 0; margin: 0; font-size: 19px; overflow-wrap: anywhere; }
+html.u2.junior .jr-plan-task small { font-size: 14px; color: var(--muted); }
+html.u2.junior .jr-plan-action { padding: 6px 10px; border-radius: 12px; background: var(--lime);
+  color: var(--ink); font: 600 15px var(--body); }
+html.u2.junior .jr-plan-task:is(:hover, :focus-visible) .jr-prompt { text-decoration: underline; }
+
+.jr-subject { overflow-wrap: anywhere; }
+body:has(.jr-subject) .u2-top a, .jr-subject a {
+  display: inline-flex; align-items: center; min-height: 48px; max-width: 100%; }
+.jr-subject .u2-back { margin: 0 0 4px; }
+.jr-subject-head { background: linear-gradient(115deg, color-mix(in srgb, var(--link) 9%, var(--card)), var(--card)); }
+.jr-subject-head .u2-h1 { margin: 0 0 10px; }
+.jr-subject-head p { margin: 0 0 8px; }
+.jr-subject-bar { height: 8px; border-radius: 99px;
+  background: linear-gradient(to right, var(--link) var(--pct), var(--line) var(--pct)); }
+.jr-subject-head .u2-btn { margin-top: 20px; }
+.jr-subject-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+.jr-subject-grid .u2-card { min-width: 0; margin: 0; }
+.jr-subject-count { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  margin: 12px 0 16px; color: var(--muted); font: 600 14px/1.5 var(--body); }
+.jr-subject-count .jr-subject-bar { flex: 1 1 5em; }
+.jr-subject-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+html.u2.junior .jr-subject-actions .u2-btn { justify-content: center; margin: 0; padding: 10px 14px; font-size: 16px; }
+.jr-subject details { margin-top: 16px; border-top: 1px solid var(--line); }
+.jr-subject summary { min-height: 48px; padding: 12px 0; cursor: pointer; color: var(--link); font: 600 16px/1.5 var(--body); }
+.jr-subject ol { margin: 0; padding-inline-start: 2em; font-size: 16px; }
+.jr-subject li::marker { color: var(--muted); font-weight: 600; }
+.jr-subject li a { display: flex; padding: 8px 0; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
+.jr-subject :is(a, summary):hover { text-decoration: underline; }
+.jr-subject :is(a, summary):focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+@media (min-width: 900px) {
+  html.u2.junior :is(.jr-today, .jr-subject) { max-width: 1080px; }
+  html.u2.junior :is(.jr-plan-grid, .jr-subject-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* 4 класс: крупные чипы тем программы. Выбранная тема — лайм по тёмному тексту,
    в светлой и тёмной теме контраст такой же, как у u2-chip. */
@@ -531,4 +592,25 @@ html.u2.junior .jr-quote { font-size: 22px; line-height: 1.45; }
 html.u2.junior h1.jr-prompt.after-quote { margin-top: 18px; }
 @media (max-width: 420px) {
   html.u2.junior .jr-quote { padding: 12px 14px 12px 16px; font-size: 21px; }
+}
+
+/* «Разобраться»: прогресс чтения (линия под оглавлением) */
+.th-toc { --p: 0; }
+.th-toc::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--p) * 100%);
+  background: var(--ultra); border-radius: 0 3px 3px 0; transition: width .12s linear; }
+.th-body p { line-height: 1.7; }
+.th-body math { math-style: normal; }
+.th-math { font-size: 1.2em; text-align: center; overflow-x: auto; }
+
+/* экран задания: рисунок и условие */
+.jr-try-theory { margin-top: 10px; min-height: 48px; display: inline-flex; align-items: center; }
+.jr-form { scroll-margin-bottom: 96px; padding-bottom: 12px; }
+.jr-figure { margin-left: auto; margin-right: auto; }
+.jr-figure svg { max-height: 32vh; width: 100%; }
+.jr-figure svg text { font-family: var(--body); font-weight: 600; }
+@media (min-width: 1024px) {
+  .jr-task-grid { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 28px; align-items: start; }
+  html.u2.junior .u2-main:has(.jr-task-grid) { max-width: 960px; }
+  .jr-task-grid .jr-figure { margin: 0; }
+  .jr-figure svg { max-height: none; width: 100%; }
 }

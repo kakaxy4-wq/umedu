@@ -5,7 +5,7 @@
 показываются, номер без теории работает как раньше — без шага.
 
 Markdown разбирается здесь же, узким подмножеством: абзацы, **жирный**, *курсив*, `код`, блоки ```код```, списки,
-таблицы, $формулы$ (→ MathML, app/texmath.py) и <details><summary> только в разделе «Углубиться». Любой другой HTML
+таблицы, рисунки из банка (@fig имя), $формулы$ (→ MathML, app/texmath.py) и <details><summary> только в разделе «Углубиться». Любой другой HTML
 в тексте экранируется — вставить скрипт или ссылку через файл теории нельзя.
 
 Правило двух ошибок: таблица u2_theory считает ошибки подряд по номеру (подсказка после первой ошибки тоже ошибка).
@@ -21,6 +21,8 @@ from markupsafe import Markup
 
 from . import exam_model as em
 from . import texmath
+from .content.theory_figures import FIGURES
+from .figure_safe import figure_ok
 
 ROOT = Path(__file__).resolve().parent / "content" / "theory"
 SECTIONS = {"Правило": "rule", "Разобранный пример": "example", "Типичные ошибки": "mistakes", "Углубиться": "deep"}
@@ -74,6 +76,7 @@ def _inline_join(lines):
 
 _UL = re.compile(r"^\s{0,3}[-*•]\s+(.*)$")
 _OL = re.compile(r"^\s{0,3}(\d+)[.)]\s+(.*)$")
+_FIG = re.compile(r"@fig[ \t]+(\S+)")
 _TABLE_SEP = re.compile(r"^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 
 
@@ -105,6 +108,13 @@ def blocks(md):
             i += 1
             label = f' data-lang="{escape(lang)}"' if re.fullmatch(r"[\w+-]{1,20}", lang or "") else ""
             out.append(f'<pre class="th-code"{label}><code>{escape(chr(10).join(buf))}</code></pre>')
+            continue
+        if fig := _FIG.fullmatch(s):
+            entry = FIGURES.get(fig[1])
+            if entry and figure_ok(entry.get("svg")):
+                out.append(f'<figure class="th-figure">{entry["svg"]}'
+                           f'<figcaption>{escape(entry["caption"])}</figcaption></figure>')
+            i += 1
             continue
         if s.startswith("$$"):
             buf = [s[2:]]
@@ -141,6 +151,8 @@ def blocks(md):
             pat = _OL if ordered else _UL
             items, start = [], None
             while i < n and lines[i].strip():
+                if _FIG.fullmatch(lines[i].strip()):
+                    break
                 m = pat.match(lines[i])
                 if m:
                     if ordered and start is None:
@@ -167,7 +179,7 @@ def blocks(md):
 
 def _starts_block(lines, i):
     s = lines[i].strip()
-    if s.startswith(("```", "$$", "#")):
+    if s.startswith(("```", "$$", "#")) or _FIG.fullmatch(s):
         return True
     if s.startswith("|") and i + 1 < len(lines) and _TABLE_SEP.match(lines[i + 1].strip()):
         return True

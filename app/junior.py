@@ -262,46 +262,54 @@ def _day_rows(conn, sid, grade, today, extra=0):
     subjects = subjects_for(grade)
     if not subjects:
         return []
-    rows = list(conn.execute(
-        "SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ? ORDER BY slot", (sid, day)))
-    want = len(subjects) + max(0, int(extra))  # по одному на предмет класса, плюс «Ещё»
-    tasks = [get_task(r[1]) for r in rows]
-    if len(rows) >= want and all(t and t["grade"] == grade for t in tasks):
-        return tasks[:want] if len(tasks) > want else tasks
+    base = len(subjects)
+    want = base + max(0, int(extra))
+    kept, stale = {}, {}
+    for slot, task_id in conn.execute(
+            "SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ? AND slot < ? ORDER BY slot",
+            (sid, day, want)):
+        task = get_task(task_id)
+        if task and task["grade"] == grade:
+            kept[slot] = task
+        else:
+            stale[slot] = task_id
+    if all(slot in kept for slot in range(want)):
+        return [kept[slot] for slot in range(want)]
+
+    offset = today.toordinal() % base
+    # Продолжаем также план, начатый до появления ротации.
+    for slot, task in kept.items():
+        if slot < base:
+            offset = (subjects.index(SUBJECT_BY_ID[task["subject"]]) - slot) % base
+            break
+    subjects = subjects[offset:] + subjects[:offset]
     done = _solved(conn, sid)
     due = _due_review(conn, sid, grade)
-    existing_ids = {t["id"] for t in tasks if t}
-    picks = [t for t in tasks if t and t["grade"] == grade]
-    # базовый план: одно задание на предмет
-    if len(picks) < len(subjects):
-        picks = []
-        conn.execute("DELETE FROM primary_day WHERE student_id = ? AND day = ?", (sid, day))
-        for subj in subjects:
-            pick, why = _pick_subject(conn, sid, grade, subj, done, due)
-            if pick:
-                picks.append(pick)
-                done = set(done) | {pick["id"]}
-        for slot, task in enumerate(picks):
-            conn.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, ?, ?)",
-                         (sid, day, slot, task["id"]))
-        existing_ids = {t["id"] for t in picks}
-    # дополнительные слоты «Ещё»
-    while len(picks) < want:
-        # чередуем предметы; не вышло — пробуем остальные по кругу
-        pick = None
-        for k in range(len(subjects)):
-            subj = subjects[(len(picks) + k) % len(subjects)]
-            pick, why = _pick_subject(conn, sid, grade, subj, done | existing_ids, due)
-            if pick and pick["id"] not in existing_ids:
+    planned = {task["id"] for task in kept.values()}
+    picks = []
+    for slot in range(want):
+        task = kept.get(slot)
+        if task is None:
+            # У «Ещё» пробуем следующий предмет по кругу, если в этом кончились задания.
+            available_due = [t for t in due if t["id"] not in planned]
+            for k in range(base if slot >= base else 1):
+                subj = subjects[(slot + k) % base]
+                task, _ = _pick_subject(conn, sid, grade, subj, done | planned, available_due)
+                if task and task["id"] not in planned:
+                    break
+            else:
                 break
-            pick = None
-        if not pick:
-            break
-        picks.append(pick)
-        existing_ids.add(pick["id"])
-        done = set(done) | {pick["id"]}
-        conn.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, ?, ?)",
-                     (sid, day, len(picks) - 1, pick["id"]))
+            if slot in stale:
+                conn.execute("DELETE FROM primary_day WHERE student_id = ? AND day = ? AND slot = ? AND task_id = ?",
+                             (sid, day, slot, stale[slot]))
+            cur = conn.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, ?, ?) "
+                               "ON CONFLICT(student_id, day, slot) DO NOTHING", (sid, day, slot, task["id"]))
+            if cur.rowcount == 0:
+                row = conn.execute("SELECT task_id FROM primary_day WHERE student_id = ? AND day = ? AND slot = ?",
+                                   (sid, day, slot)).fetchone()
+                task = get_task(row[0])
+            planned.add(task["id"])
+        picks.append(task)
     return picks
 
 
@@ -328,47 +336,57 @@ def today_plan(conn, sid, grade, today=None, extra=0):
     items = []
     used = {s["id"]: 0 for s in subjects}
     planned_topics = set()
-    for task in _day_rows(conn, sid, grade, today, extra=extra):
-        subj = SUBJECT_BY_ID[task["subject"]]
-        eid = exam_id_of(grade, task["subject"])
+    groups = {}
+    extra_groups = {}
+    rows = _day_rows(conn, sid, grade, today, extra=extra)
+    for slot, task in enumerate(rows):
+        subject = task["subject"]
+        subj = SUBJECT_BY_ID[subject]
+        over = slot >= len(subjects)
+        section = extra_groups if over else groups
+        if subject not in section:
+            section[subject] = {"subject": subject, "subject_title": subj["title"], "emoji": subj["emoji"],
+                                "theory": None, "tasks": [], "done": True, "over": over, "minutes": 0}
+        group = section[subject]
+        eid = exam_id_of(grade, subject)
         tkey = theory_key_of(task)
         th = theory.get(eid, tkey) if tkey else None
         topic_mark = (eid, tkey)
-        if th and tkey and str(tkey) not in seen.get(eid, set()) and topic_mark not in planned_topics:
+        if (th and not group["theory"] and str(tkey) not in seen[eid] and topic_mark not in planned_topics
+                and used[subject] + th["minutes"] <= SUBJECT_DAY_MINUTES):
             planned_topics.add(topic_mark)
-            minutes = th["minutes"]
-            if used.get(task["subject"], 0) + minutes <= SUBJECT_DAY_MINUTES:
-                used[task["subject"]] = used.get(task["subject"], 0) + minutes
-                items.append({
-                    "kind": "theory", "id": "th-%s-%s" % (task["subject"], tkey),
-                    "exam_id": eid, "key": tkey, "topic": th["topic"], "minutes": minutes,
-                    "done": False, "why": "разобраться", "subject": task["subject"],
-                    "subject_title": subj["title"], "emoji": subj["emoji"],
-                    "prompt": "Разобраться: %s" % th["topic"],
-                    "href": "/u2/learn/%s/%s" % (eid, tkey),
-                })
-        why = "готово" if task["id"] in solved_today else next(("повтори" for t in due if t["id"] == task["id"]), "новое")
-        minutes = TASK_MINUTES
-        used.setdefault(task["subject"], 0)
-        over = used[task["subject"]] + minutes > SUBJECT_DAY_MINUTES
-        used[task["subject"]] += minutes
-        items.append({
-            **public(task), "kind": "task", "why": why, "done": task["id"] in solved_today,
-            "subject_title": subj["title"], "emoji": subj["emoji"], "minutes": minutes,
-            "over": over, "href": "/u2/p/%s/%s" % (task["subject"], task["id"]),
-        })
-    # отметить теорию выполненной, если ученик её уже открыл (после захода на learn)
-    for it in items:
-        if it["kind"] == "theory":
-            it["done"] = str(it["key"]) in seen.get(it["exam_id"], set())
-            if it["done"]:
-                it["why"] = "готово"
-    recommended = [it for it in items if not it.get("over")]
-    extra_items = [it for it in items if it.get("over")]
-    done_n = sum(1 for it in recommended if it["done"])
-    goal = max(1, len(recommended))
-    minutes_total = sum(int(it.get("minutes") or 0) for it in recommended)
+            lesson = {
+                "kind": "theory", "id": "th-%s-%s" % (subject, tkey),
+                "exam_id": eid, "key": tkey, "topic": th["topic"], "minutes": th["minutes"],
+                "done": False, "why": "разобраться", "subject": subject,
+                "subject_title": subj["title"], "emoji": subj["emoji"],
+                "prompt": "Разобраться: %s" % th["topic"], "over": over,
+                "href": "/u2/learn/%s/%s" % (eid, tkey),
+            }
+            items.append(lesson)
+            group["theory"] = lesson
+            group["minutes"] += lesson["minutes"]
+            used[subject] += lesson["minutes"]
+        done = task["id"] in solved_today
+        why = "готово" if done else next(("повтори" for t in due if t["id"] == task["id"]), "новое")
+        item = {
+            **public(task), "kind": "task", "why": why, "done": done,
+            "subject_title": subj["title"], "emoji": subj["emoji"], "minutes": TASK_MINUTES,
+            "over": over, "href": "/u2/p/%s/%s" % (subject, task["id"]),
+        }
+        items.append(item)
+        group["tasks"].append(item)
+        group["done"] = group["done"] and done
+        group["minutes"] += TASK_MINUTES
+        used[subject] += TASK_MINUTES
+    recommended = [it for it in items if not it["over"]]
+    extra_items = [it for it in items if it["over"]]
+    tasks = [it for it in recommended if it["kind"] == "task"]
+    goal = len(tasks)
+    done_n = sum(it["done"] for it in tasks)
+    minutes_total = sum(it["minutes"] for it in recommended)
     return {"items": items, "recommended": recommended, "extra_items": extra_items,
+            "groups": list(groups.values()), "extra_groups": list(extra_groups.values()),
             "done": done_n, "goal": goal, "finished": done_n >= goal and goal > 0,
             "used": used, "extra": extra, "minutes_total": minutes_total}
 

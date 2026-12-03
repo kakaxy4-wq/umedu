@@ -187,11 +187,7 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
             day = mod.today_plan(conn, sid, st["grade"], extra=extra)
         mins_line = ""
         if mod is junior:
-            total = day.get("minutes_total")
-            if total is None:
-                total = sum(int(it.get("minutes") or 0) for it in (day.get("recommended") or day.get("items") or [])
-                            if not it.get("over"))
-            mins_line = "На сегодня около %s. Хочешь больше — жми «Ещё»." % junior.ru_minutes(total)
+            mins_line = "На сегодня около %s. Хочешь больше — жми «Ещё»." % junior.ru_minutes(day["minutes_total"])
         elif mod is primary:
             # число заданий словами и по классу: 3 класс — три, 4 класс — четыре (с литературным чтением)
             mins_line = "%s на сегодня. Хочешь больше — жми Ещё." % _tasks_phrase(day["goal"])

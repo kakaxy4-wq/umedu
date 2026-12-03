@@ -1,10 +1,11 @@
 """Младший путь 5–8 класс: без ОГЭ, математика, геометрия (8 класс) и русский, теория и мягкий лимит 15 минут."""
 import re
+from datetime import date, timedelta
 
 import pytest
 
 from app import config
-from test_app import _fam_csrf, client, login  # noqa: F401
+from test_app import _fam_csrf, client, login, sid_of  # noqa: F401
 from test_primary import _child
 
 
@@ -365,6 +366,113 @@ def test_parent_child_junior_and_grade_lock(client, monkeypatch):  # noqa: F811
     row4 = connect().execute("SELECT grade, subjects FROM users WHERE id = ?", (row4["id"],)).fetchone()
     assert row4[0] == 5 and row4[1] == "junior"
     assert students.is_junior_path({"grade": 5, "subjects": "junior"})
+
+
+def test_day_rows_rotate_and_keep_slots(client):  # noqa: F811
+    from app import junior
+    from app.db import connect
+    sid = sid_of()
+    start = date(2026, 12, 3)
+    subjects = [s["id"] for s in junior.subjects_for(8)]
+    with connect() as conn:
+        for day in (start, start + timedelta(days=1)):
+            shift = day.toordinal() % len(subjects)
+            expected = subjects[shift:] + subjects[:shift]
+            base = junior._day_rows(conn, sid, 8, day)
+            assert [t["subject"] for t in base] == expected
+            assert junior._day_rows(conn, sid, 8, day) == base
+            extended = junior._day_rows(conn, sid, 8, day, extra=len(subjects))
+            assert extended[:len(base)] == base
+            assert [t["subject"] for t in extended[len(base):]] == expected
+            assert junior.day_extra(conn, sid, day, grade=8) == len(subjects)
+
+
+@pytest.mark.parametrize("extra", [False, True])
+def test_day_rows_use_winner_of_slot_conflict(client, monkeypatch, extra):  # noqa: F811
+    from app import junior
+    from app.db import connect
+    sid = sid_of()
+    day = date(2026, 12, 3)
+    slot = len(junior.subjects_for(8)) if extra else 0
+    if extra:
+        with connect() as conn:
+            junior._day_rows(conn, sid, 8, day)
+
+    pick = junior._pick_subject
+    winner = None
+
+    def competing_pick(conn, sid, grade, subj, done, due):
+        nonlocal winner
+        candidate, why = pick(conn, sid, grade, subj, done, due)
+        if winner is None:
+            winner = junior.tasks_for(grade, subj["id"])[-1]
+            assert candidate["id"] != winner["id"]
+            with connect() as other:
+                other.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, ?, ?)",
+                              (sid, day.isoformat(), slot, winner["id"]))
+        return candidate, why
+
+    monkeypatch.setattr(junior, "_pick_subject", competing_pick)
+    with connect() as conn:
+        tasks = junior._day_rows(conn, sid, 8, day, extra=int(extra))
+        assert tasks[slot] == winner
+        stored = conn.execute("SELECT task_id FROM primary_day WHERE student_id = ? AND day = ? ORDER BY slot",
+                              (sid, day.isoformat()))
+        assert [t["id"] for t in tasks] == [r[0] for r in stored]
+        assert junior._day_rows(conn, sid, 8, day, extra=int(extra)) == tasks
+
+
+def test_grouped_plan_progress_and_minutes(client, monkeypatch):  # noqa: F811
+    from app import junior
+    from app.db import connect
+    _umedu(monkeypatch)
+    sid = sid_of()
+    with connect() as conn:
+        conn.execute("UPDATE users SET grade = 8, subjects = 'junior' WHERE id = ?", (sid,))
+    login(client, "student")
+    page = client.get("/u2/today")
+    day = page.context["day"]
+    groups = day["groups"]
+    assert day["done"] == 0 and day["goal"] == len(groups) == 5
+    assert day["extra_groups"] == []
+    assert page.text.count('<article class="u2-card jr-card') == 5
+    assert page.text.count('<i class="">') == day["goal"]
+    for group in groups:
+        task, = group["tasks"]
+        lesson = group["theory"]
+        assert lesson["subject"] == task["subject"] == group["subject"]
+        assert not group["done"] and not group["over"]
+        assert group["minutes"] == task["minutes"] + lesson["minutes"]
+        assert lesson["href"] in page.text and task["href"] in page.text
+    total = sum(g["minutes"] for g in groups)
+    assert day["minutes_total"] == total
+    assert "На сегодня около " + junior.ru_minutes(total) in page.text
+
+    lesson = groups[0]["theory"]
+    assert client.get(lesson["href"]).status_code == 200
+    page = client.get("/u2/today")
+    assert page.context["day"]["groups"][0]["theory"] is None
+    assert lesson["href"] not in page.text
+    assert "Цель дня: 0 из 5" in page.text
+    assert "На сегодня около " + junior.ru_minutes(total - lesson["minutes"]) in page.text
+
+    with connect() as conn:
+        rows = junior._day_rows(conn, sid, 8, config.today(), extra=6)
+        for task in (rows[0], rows[5]):
+            junior.answer(conn, sid, task, task["accept"][0])
+    page = client.get("/u2/today")
+    day = page.context["day"]
+    assert day["done"] == 1 and day["goal"] == 5
+    assert day["groups"][0]["done"]
+    assert day["minutes_total"] == total - lesson["minutes"]
+    assert '<h2 class="u2-h2">Ещё</h2>' in page.text
+    assert page.text.count('<article class="u2-card jr-card jr-over">') == 5
+    extras = day["extra_groups"]
+    assert [g["subject"] for g in extras] == [g["subject"] for g in groups]
+    assert all(g["over"] for g in extras)
+    assert [t["done"] for t in extras[0]["tasks"]] == [True, False]
+    assert not extras[0]["done"]
+    assert [t["id"] for t in day["extra_items"] if t["kind"] == "task"] == [t["id"] for t in rows[5:]]
 
 
 def test_plan_minutes_theory_and_two_errors(client, monkeypatch):  # noqa: F811

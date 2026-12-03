@@ -19,6 +19,7 @@ VIDEO = Path(os.environ.get("CQ_LAB_VIDEO", "/tmp/umedu-lab-ohm-cycle.webm"))
 
 @pytest.fixture()
 def lab_server(tmp_path, monkeypatch):
+    pytest.importorskip("playwright.sync_api")
     monkeypatch.setenv("CQ_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "t.db")
@@ -62,7 +63,7 @@ def _set_range(page, name, value):
 
 
 def test_ohm_cycle_keyboard_themes_and_widths(lab_server):  # noqa: F811
-    playwright = pytest.importorskip("playwright.sync_api")
+    import playwright.sync_api as playwright
     import httpx
     url = "http://127.0.0.1:%d" % lab_server
     login = httpx.post(url + "/login", data={"username": "student", "password": "secret123"}, follow_redirects=False)

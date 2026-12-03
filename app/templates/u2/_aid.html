@@ -1,0 +1,31 @@
+{% macro hints_block(hints, more, url, csrf, seed=none, retry=false) %}
+<div id="hints">
+  {% for h in hints %}
+  <section class="aid-hint">
+    <h2>Подсказка {{ h.level }} · {{ 'намёк' if h.level == 1 else 'полная' }}</h2>
+    {% if seed is none %}<p>{{ h.text }}</p>{% else %}{% for para in h.text %}<p>{{ para }}</p>{% endfor %}{% endif %}
+  </section>
+  {% endfor %}
+  {% if more %}
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if seed is not none %}<input type="hidden" name="seed" value="{{ seed }}">{% endif %}
+    {% if retry %}<input type="hidden" name="retry" value="1">{% endif %}
+    <button class="u2-btn ghost aid-btn">{{ 'Ещё подсказка' if hints else 'Подсказка' }}</button>
+  </form>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro why_field() %}
+<details class="aid-why">
+  <summary>Объясни, как думал</summary>
+  <label>Твоё пояснение (необязательно)
+    <textarea name="why" maxlength="500"></textarea>
+  </label>
+</details>
+{% endmacro %}
+
+{% macro status_chip(status) %}
+<span class="entry-chip {{ status }}">{{ 'знаю' if status == 'know' else 'нужно разобраться' }}</span>
+{% endmacro %}

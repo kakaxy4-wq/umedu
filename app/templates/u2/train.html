@@ -1,5 +1,6 @@
 {% extends "u2/base.html" %}
 {% from "u2/_task.html" import task_body %}
+{% from "u2/_aid.html" import hints_block, why_field, status_chip %}
 {% block title %}{{ t.label }} · {{ c.title }}{% endblock %}
 {% block extra_head %}{% if mode == 'code' %}
 <link rel="stylesheet" href="/static/vendor/codemirror/codemirror.css?v={{ v }}">
@@ -7,6 +8,12 @@
 {% block content %}
 <a class="u2-back" href="/u2/subject/{{ c.id }}">← {{ c.title }}</a>
 <h1 class="u2-h1">{{ t.label }} · {{ t.title }}</h1>
+{% if entry %}
+<div class="u2-card entry-banner">
+  {% if entry.status %}{{ status_chip(entry.status) }} <a href="{{ entry.url }}">Пройти заново</a>
+  {% else %}<a href="{{ entry.url }}">Входная проверка: 5 вопросов по этому номеру</a>{% endif %}
+</div>
+{% endif %}
 {% if practice %}
 <p class="u2-hint">Тренируем часть навыка. Полный развёрнутый ответ здесь не оценивается и на прогноз балла не влияет.</p>
 {% endif %}
@@ -102,7 +109,6 @@
 {% if res and res.pending %}
 <section class="u2-card u2-res bad">
   <h2>Пока не то</h2>
-  <p>Подсказка: {% for para in res.hint %}{{ para }}{% endfor %}</p>
   <p class="u2-hint">Вторая попытка этого варианта. Если снова мимо — разберём полностью, и попытка запишется.</p>
 </section>
 {% elif res %}
@@ -123,12 +129,15 @@
 </section>
 {% endif %}
 
+{% if res and res.why_saved %}<p role="status">Пояснение сохранено — его увидит родитель</p>{% endif %}
 {% if user.role == 'student' and not (res and not res.pending) %}
   {% if mode == 'gen' or (res and res.pending) %}
+  {{ hints_block(hints, hint_more, hint_url, user.csrf, seed, res and res.pending) }}
   <form method="post" action="/u2/train/{{ c.id }}/{{ t.key }}" class="u2-card">
     <input type="hidden" name="csrf" value="{{ user.csrf }}">
     <input type="hidden" name="seed" value="{{ seed }}">
     {% if res and res.pending %}<input type="hidden" name="hint" value="1">{% endif %}
+    {{ why_field() }}
     <div class="u2-pick-row">
       <label>Ответ <input name="answer" autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus value="{{ given or '' }}"></label>
       <button class="u2-btn">Проверить</button>

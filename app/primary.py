@@ -15,7 +15,7 @@ import ast
 import re
 from datetime import timedelta
 
-from . import config, game
+from . import config, game, learn_aid
 from .content import curriculum
 from .content.primary_gen import KINDS_BY_SUBJECT as _GEN_KINDS
 from .content.primary_gen import TOPICS as _GEN_TOPICS
@@ -354,7 +354,12 @@ def _pick_subject(conn, sid, grade, subj, done, due, focus=None, strict=False):
         fresh = _first_fresh([topic_static], done)
         if fresh:
             return fresh, "новое"
-    fresh_all = [t for t in pool if t["id"] not in done]
+    status = learn_aid.status_map(conn, sid, learn_aid.school_scope(grade, subj["id"], True))
+    fresh_all = learn_aid.order_by_status([t for t in pool if t["id"] not in done], status)
+    if not focus:
+        gap = learn_aid.gap_first(fresh_all, status)   # входная проверка: тема с пробелом идёт раньше остальных
+        if gap:
+            return gap, "новое"
     gen_task = None
     if can_gen:
         pool_ids = {t["id"] for t in pool}
@@ -436,10 +441,17 @@ def today_plan(conn, sid, grade, today=None, extra=0):
     solved_today = _solved_on(conn, sid, today)
     due = _due_review(conn, sid, grade)
     out = []
+    gap_status = {}
     for task in _day_rows(conn, sid, grade, today, extra=extra):
         subj = SUBJECT_BY_ID[task["subject"]]
         done = task["id"] in solved_today
-        why = "готово" if done else next(("повтори" for t in due if t["id"] == task["id"]), "новое")
+        why = "готово" if done else next(("повтори" for t in due if t["id"] == task["id"]), None)
+        if why is None:
+            gaps = gap_status.get(task["subject"])
+            if gaps is None:
+                gaps = gap_status[task["subject"]] = learn_aid.status_map(
+                    conn, sid, learn_aid.school_scope(grade, task["subject"], True))
+            why = "пробел" if gaps.get(task["topic"]) == "gap" else "новое"
         out.append({**public(task), "why": why, "done": done, "extra": len(out) >= goal,
                     "subject_title": subj["title"], "emoji": subj["emoji"]})
     done_n = sum(1 for it in out[:goal] if it["done"])

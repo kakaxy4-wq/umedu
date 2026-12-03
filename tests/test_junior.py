@@ -1224,13 +1224,16 @@ def test_retry_hint_keeps_task_hint_and_theory_link(monkeypatch):
 
 
 def test_task_retry_page_has_theory_link(client, junior8):  # noqa: F811
-    """Первая ошибка в 8 классе: подсказка задания и ссылка «Открыть теорию» ведут на существующую теорию."""
+    """После первой ошибки доступна теория. Полная подсказка открывается второй кнопкой."""
     from app import junior
     task = next(t for t in junior.tasks_for(8, "geom") if t.get("hint"))
     page = client.get("/u2/p/geom/%s" % task["id"])
     token = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)
     r = client.post("/u2/p/geom/%s" % task["id"], data={"csrf": token, "answer": "zzz-неверно"})
     assert r.status_code == 200 and "Почти" in r.text
-    assert task["hint"] in r.text
+    assert task["hint"] not in r.text
+    hint_url = "/u2/p/geom/%s/hint" % task["id"]
+    assert task["hint"] not in client.post(hint_url, data={"csrf": token}).text
+    assert task["hint"] in client.post(hint_url, data={"csrf": token}).text
     link = re.search(r'class="u2-btn ghost jr-try-theory" href="([^"]+)"', r.text)
     assert link and client.get(link.group(1)).status_code == 200

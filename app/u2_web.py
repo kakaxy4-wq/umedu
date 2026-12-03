@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse
 
 from . import teacher_lesson
 from . import theory
-from . import account, auth, config, junior, labs, oge_drill, primary, russian
+from . import account, auth, config, family, junior, labs, learn_aid, oge_drill, primary, russian
 from . import exam_model as em
 from . import knowledge as kn
 from .content import inf_gen, math_gen, oge_gen, oge_u2, oge16_gen, onsite_extra, phys_gen
@@ -174,6 +174,39 @@ def _cross_site_bounce(request: Request, url: str) -> HTMLResponse | None:
     )
 
 
+def _gap_boost(exam, items, budget, status):
+    """План от пробелов: номера, где входная проверка дала «нужно разобраться», идут первыми. Чтобы уложиться в
+    минуты, с конца убираются обычные номера (повторения не трогаем); номер «знаю» из плана не исключаем."""
+    gaps = {_cast_key(k) for k, v in status.items() if v == "gap"} & set(u2_onsite.onsite(exam["id"]))
+    if not gaps:
+        return items
+    by_n = {it["n"]: it for it in items}
+    review = [it for it in items if it["why"] == "повторение"]
+    left = budget - sum(it["minutes"] for it in review)
+    priority = []
+    for task in em.tasks(exam):
+        n = task["n"]
+        if n not in gaps:
+            continue
+        item = by_n.get(n)
+        if item and item["why"] == "повторение":
+            continue
+        if not item:
+            item = {"n": n, "minutes": kn.task_minutes(task), "times": 1, "gain": 0.0}
+        per = item["minutes"] // item["times"]
+        times = min(item["times"], left // per)
+        if times > 0:
+            priority.append(dict(item, minutes=per * times, times=times, why="пробел"))
+            left -= per * times
+    out = [dict(it, why="пробел") for it in review if it["n"] in gaps] + priority
+    out.extend(it for it in review if it["n"] not in gaps)
+    for it in items:
+        if it["n"] not in gaps and it["why"] != "повторение" and it["minutes"] <= left:
+            out.append(it)
+            left -= it["minutes"]
+    return out
+
+
 @router.get("/today", response_class=HTMLResponse)
 def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
     bounced = _cross_site_bounce(request, "/u2/today")
@@ -206,8 +239,9 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
         budget = min(minutes.get(c["id"]) or 0, SUBJECT_DAY_MINUTES)
         if budget:
             due = _due(c["exam"], c["states"], today, budget)
-            items = theory.fit_plan(c["id"], _plan(c["exam"], c["states"], budget, today, due), budget,
-                                    theory.seen_keys(conn, sid, c["id"]))
+            planned = _gap_boost(c["exam"], _plan(c["exam"], c["states"], budget, today, due), budget,
+                                 learn_aid.status_map(conn, sid, c["id"]))
+            items = theory.fit_plan(c["id"], planned, budget, theory.seen_keys(conn, sid, c["id"]))
             for it in items:
                 it["title"] = _task_info(c["exam"], it["n"])["title"]
             plans.append({"card": c, "minutes": sum(i["minutes"] for i in items), "steps": items})
@@ -328,7 +362,9 @@ def u2_progress(request: Request, conn=Depends(get_db), user=Depends(auth.curren
     if found:
         sid, st, mod = found
         return _page(request, conn, user, "progress", "u2/jr_progress.html",
-                     overview=mod.summary(conn, sid, st["grade"]), grade=st["grade"])
+                     overview=mod.summary(conn, sid, st["grade"]), grade=st["grade"],
+                     notes=learn_aid.notes_recent(conn, sid, 5) if user["role"] == "student" else [],
+                     hint_stats=learn_aid.hint_stats(conn, sid) if user["role"] == "student" else None)
     sid, today = need_sid(conn, user), config.today()
     cards = _cards(conn, sid, today)
     for c in cards:
@@ -724,7 +760,48 @@ def u2_train(exam_id: str, raw: str, request: Request, seed: int = 0, conn=Depen
         if not 0 < seed < 10 ** 7:
             return back(f"/u2/train/{exam_id}/{key}?seed={_fresh_seed(conn, sid, exam_id, key)}")
         ctx.update(_play_ctx(exam_id, key, seed))
-    return _page(request, conn, user, "today", "u2/train.html", res=None, **ctx)
+    ctx.update(_oge_aid_ctx(conn, user, exam_id, key, ctx.get("seed"), ctx["t"]["title"]))
+    retry = ctx["mode"] == "gen" and request.query_params.get("retry") == "1"
+    return _page(request, conn, user, "today", "u2/train.html", res={"pending": True} if retry else None, **ctx)
+
+
+def _oge_hint_texts(exam_id, key, seed, title):
+    v = _variant(exam_id, key, seed)
+    steps = v.get("steps") or [""]
+    return learn_aid.oge_hint_texts(title, v["answer"], steps[0])
+
+
+def _oge_aid_ctx(conn, user, exam_id, key, seed, title):
+    """Подсказки и входная проверка на странице номера ОГЭ (только сгенерированные номера)."""
+    out = {"hints": [], "hint_more": False, "hint_url": "", "entry": None}
+    if user["role"] != "student" or key not in GENERATED.get(exam_id, ()):
+        return out
+    sid = user["id"]
+    status = learn_aid.status_map(conn, sid, exam_id).get(str(key))
+    out["entry"] = {"url": "/u2/check/%s/%s" % (exam_id, key), "status": status,
+                    "title": learn_aid.STATUS_TITLE.get(status, "")}
+    if seed and 0 < seed < 10 ** 7:
+        texts = _oge_hint_texts(exam_id, key, seed, title)
+        shown = learn_aid.hints_shown(conn, sid, exam_id, "%s:%s" % (key, seed), texts)
+        out["hints"] = [{"level": h["level"], "text": oge_drill.rich(h["text"])} for h in shown]
+        out["hint_more"] = len(shown) < learn_aid.HINT_LEVELS
+        out["hint_url"] = "/u2/train/%s/%s/hint" % (exam_id, key)
+    return out
+
+
+@router.post("/train/{exam_id}/{raw}/hint")
+def u2_train_hint(exam_id: str, raw: str, seed: int = Form(0), retry: int = Form(0), conn=Depends(get_db),
+                  user=Depends(auth.check_csrf)):
+    only_student(user)
+    sid = user["id"]
+    _enrolled(conn, sid, exam_id)
+    key = _task_key(em.load(exam_id), raw)
+    if key not in GENERATED.get(exam_id, ()) or not 0 < seed < 10 ** 7:
+        raise HTTPException(400)
+    with conn:
+        learn_aid.hint_next(conn, sid, exam_id, "%s:%s" % (key, seed))
+    suffix = "&retry=1" if retry == 1 else ""
+    return back(f"/u2/train/{exam_id}/{key}?seed={seed}{suffix}#hints")
 
 
 MAX_ATTEMPTS_PER_DAY = 1000  # живой ученик столько не решит; защита журнала попыток от накрутки скриптом
@@ -818,7 +895,8 @@ def _steps_view(v):
 
 @router.post("/train/{exam_id}/{raw}", response_class=HTMLResponse)
 def u2_train_submit(exam_id: str, raw: str, request: Request, seed: int = Form(0), answer: str = Form(""),
-                    score: int = Form(-1), hint: int = Form(0), conn=Depends(get_db), user=Depends(auth.check_csrf)):
+                    score: int = Form(-1), hint: int = Form(0), why: str = Form(""), conn=Depends(get_db),
+                    user=Depends(auth.check_csrf)):
     only_student(user)
     sid, today = user["id"], config.today()
     enr = _enrolled(conn, sid, exam_id)
@@ -832,12 +910,19 @@ def u2_train_submit(exam_id: str, raw: str, request: Request, seed: int = Form(0
             raise HTTPException(400)
         v = _variant(exam_id, key, seed)
         ok = _check(exam_id, v, answer[:100])
+        task_ref = "%s:%s" % (key, seed)
+        ctx_title = _task_info(exam, key)["title"]
+        prompt = v["text"].split("\n\n", 1)[0]
         if not ok and hint != 1:
+            with conn:
+                level = learn_aid.hint_used(conn, sid, exam_id, task_ref)
+                saved = learn_aid.note_save(conn, sid, exam_id, task_ref, why, ok, level, topic=ctx_title, prompt=prompt)
             th_offer = theory.note_answer(conn, sid, exam_id, key, False)
             ctx = _train_ctx(conn, sid, enr, key, today)
             ctx.update(_play_ctx(exam_id, key, seed), given=answer[:100])
+            ctx.update(_oge_aid_ctx(conn, user, exam_id, key, seed, ctx_title))
             return _page(request, conn, user, "today", "u2/train.html", theory_offer=th_offer,
-                         res={"ok": False, "pending": True, "hint": oge_drill.rich(v["steps"][0])}, **ctx)
+                         res={"ok": False, "pending": True, "why_saved": saved}, **ctx)
         _budget(conn, sid, today)
         if exam_id not in BANKS and key in oge_gen.GENERATORS:
             oge_drill.answer(conn, sid, key, seed, answer[:100])   # трофеи старого тренажёра
@@ -852,6 +937,10 @@ def u2_train_submit(exam_id: str, raw: str, request: Request, seed: int = Form(0
         res = {"ok": score == mx, "score": score, "max": mx}
         seed, given = None, None
     with conn:
+        if seed is not None:
+            level = learn_aid.hint_close(conn, sid, exam_id, task_ref, ok)
+            res["why_saved"] = learn_aid.note_save(conn, sid, exam_id, task_ref, why, ok, level,
+                                                   topic=ctx_title, prompt=prompt)
         kn.record(conn, sid, exam_id, key, got, today, seed=seed, given=given,
                   update_state=not onsite_extra.is_practice(exam_id, key))
         kn.log_forecast(conn, sid, exam_id, today)
@@ -859,6 +948,7 @@ def u2_train_submit(exam_id: str, raw: str, request: Request, seed: int = Form(0
     ctx = _train_ctx(conn, sid, enr, key, today)
     if ctx["generated"]:
         ctx.update(_play_ctx(exam_id, key, seed), given=answer[:100])
+    ctx.update(_oge_aid_ctx(conn, user, exam_id, key, None, ctx["t"]["title"]))
     after = ctx["c"]
     k = after["kind"]
     delta = {"from": before["fc"][k], "to": after["fc"][k], "primary": round(after["fc"]["primary"] - before["fc"]["primary"], 1)}
@@ -866,6 +956,98 @@ def u2_train_submit(exam_id: str, raw: str, request: Request, seed: int = Form(0
     u2_badges.sync(conn, sid, today)
     return _page(request, conn, user, "today", "u2/train.html", res=res, delta=delta, next_key=nxt,
                  theory_offer=th_offer, **ctx)
+
+
+# ------------------------------------------------------------------ входная проверка номера ОГЭ
+async def _entry_student(request: Request, conn=Depends(get_db)):
+    try:
+        user = auth.current_user(request, conn)
+    except auth.LoginRequired:
+        if family.load(request, conn):
+            raise HTTPException(403, "Входную проверку проходит ученик")
+        raise
+    only_student(user)
+    return await auth.check_csrf(request, user)
+
+
+def _check_target(conn, user, exam_id, raw):
+    sid = user["id"]
+    _enrolled(conn, sid, exam_id)
+    key = _task_key(em.load(exam_id), raw)
+    if key not in GENERATED.get(exam_id, ()) or u2_onsite.mode_of(exam_id, key) != "gen":
+        raise HTTPException(404)
+    return sid, key
+
+
+def _pick_entry_seeds(conn, sid, exam_id, key):
+    """5 вариантов номера с разными условиями (по отпечатку), не повторяющие недавние."""
+    avoid, seeds, fps = set(_recent_fps(conn, sid)), [], set()
+    for _ in range(300):
+        seed = random.randrange(1, 10 ** 6)
+        fp = _variant_fp(exam_id, key, seed)
+        if not fp or fp in fps or fp in avoid and len(seeds) < learn_aid.ENTRY_MIN - 1:
+            continue
+        fps.add(fp)
+        seeds.append(seed)
+        if len(seeds) == learn_aid.ENTRY_MIN:
+            break
+    if len(seeds) < learn_aid.ENTRY_MIN:
+        raise HTTPException(404)
+    return seeds
+
+
+@router.get("/check/{exam_id}/{raw}", response_class=HTMLResponse)
+def u2_check(exam_id: str, raw: str, request: Request, conn=Depends(get_db), user=Depends(_entry_student)):
+    sid, key = _check_target(conn, user, exam_id, raw)
+    row = learn_aid.entry_open(conn, sid, exam_id, key)
+    seeds = json.loads(row["tasks"]) if row else []
+    if seeds:
+        cid = row["id"]
+    else:
+        seeds = _pick_entry_seeds(conn, sid, exam_id, key)
+        with conn:
+            cid = learn_aid.entry_create(conn, sid, exam_id, key, seeds)
+    exam = em.load(exam_id)
+    items = []
+    for sd in seeds:
+        v = _variant(exam_id, key, sd)
+        items.append({"text": oge_drill.rich(v["text"]), "variant": oge_gen.public(v)})
+    t = _task_info(exam, key)
+    return _page(request, conn, user, "today", "u2/entry.html", topic="%s · %s" % (t["label"], t["title"]),
+                 check_id=cid, res=None, action="/u2/check/%s/%s" % (exam_id, key),
+                 back_url="/u2/train/%s/%s" % (exam_id, key), course={"title": _card(_enrolled(conn, sid, exam_id), {}, config.today())["title"]},
+                 items=items, oge=True)
+
+
+@router.post("/check/{exam_id}/{raw}", response_class=HTMLResponse)
+async def u2_check_submit(exam_id: str, raw: str, request: Request, conn=Depends(get_db),
+                          user=Depends(_entry_student)):
+    sid, key = _check_target(conn, user, exam_id, raw)
+    form = await request.form()
+    row = learn_aid.entry_row(conn, sid, form.get("check", ""))
+    if not row or row["finished_at"] or row["scope"] != exam_id or row["topic"] != str(key):
+        return back("/u2/check/%s/%s" % (exam_id, key))
+    seeds = json.loads(row["tasks"])
+    given = [str(form.get("a%d" % i, ""))[:100] for i in range(len(seeds))]
+    detail, oks = [], []
+    for sd, g in zip(seeds, given):
+        v = _variant(exam_id, key, sd)
+        ok = bool(g.strip()) and _check(exam_id, v, g)
+        oks.append(ok)
+        detail.append({"prompt": oge_drill.rich(v["text"]), "variant": oge_gen.public(v),
+                       "given": g, "ok": ok, "answer": v["answer"], "explain": v["explain"]})
+    with conn:
+        out = learn_aid.entry_finish(conn, sid, row["id"], oks, given)
+    if not out:
+        return back(f"/u2/check/{exam_id}/{key}")
+    exam = em.load(exam_id)
+    t = _task_info(exam, key)
+    return _page(request, conn, user, "today", "u2/entry.html", topic="%s · %s" % (t["label"], t["title"]),
+                 check_id=row["id"], items=[], oge=True,
+                 res={**out, "detail": detail, "theory_url": f"/u2/learn/{exam_id}/{key}" if theory.get(exam_id, key) else "",
+                      "practice_url": "/u2/train/%s/%s" % (exam_id, key)},
+                 action="", back_url="/u2/train/%s/%s" % (exam_id, key),
+                 course={"title": _card(_enrolled(conn, sid, exam_id), {}, config.today())["title"]})
 
 
 def _theory_link(exam_id, key, offer):
@@ -1049,7 +1231,16 @@ def u2_primary_subject(subject_id: str, request: Request, conn=Depends(get_db), 
     if not _primary_subject_ok(mod, st, subject_id):
         raise HTTPException(404)
     view = mod.subject_view(conn, sid, st["grade"], subject_id)
-    return _page(request, conn, user, "subjects", "u2/jr_subject.html", view=view, grade=st["grade"])
+    entry_info = {}
+    if user["role"] == "student" and st["grade"] >= 4:
+        grade = st["grade"]
+        scope = learn_aid.school_scope(grade, subject_id, mod is primary)
+        status = learn_aid.status_map(conn, sid, scope)
+        entry_info = {topic: {"n": n, "status": status.get(topic)}
+                      for n, topic in enumerate(learn_aid.topics_of(mod, grade, subject_id), 1)
+                      if learn_aid.entry_ready(mod, grade, subject_id, topic)}
+    return _page(request, conn, user, "subjects", "u2/jr_subject.html", view=view, grade=st["grade"],
+                 entry_info=entry_info)
 
 
 @router.get("/p/{subject_id}/practice", response_class=HTMLResponse)
@@ -1077,6 +1268,21 @@ def _jr_theory_url(mod, task):
     return "/u2/learn/%s/%s" % (junior.exam_id_of(task["grade"], task["subject"]), tkey) if tkey else ""
 
 
+def _aid_scope(st, mod, task):
+    return learn_aid.school_scope(st["grade"], task["subject"], mod is primary)
+
+
+def _aid_ctx(conn, user, st, mod, task, closed=False):
+    """Подсказки и поле «как думал» для школьного задания: взятые уровни и можно ли взять следующий."""
+    if user["role"] != "student" or closed:
+        return {"hints": [], "hint_more": False, "hint_url": ""}
+    scope = _aid_scope(st, mod, task)
+    texts = learn_aid.school_hint_texts(mod, task)
+    shown = learn_aid.hints_shown(conn, user["id"], scope, task["id"], texts)
+    return {"hints": shown, "hint_more": len(shown) < learn_aid.HINT_LEVELS,
+            "hint_url": "/u2/p/%s/%s/hint" % (task["subject"], task["id"])}
+
+
 @router.get("/p/{subject_id}/{task_id}", response_class=HTMLResponse)
 def u2_primary_task(subject_id: str, task_id: str, request: Request, conn=Depends(get_db),
                     user=Depends(auth.current_user)):
@@ -1084,14 +1290,25 @@ def u2_primary_task(subject_id: str, task_id: str, request: Request, conn=Depend
     misses = mod.trailing_misses(conn, sid, task["id"]) if user["role"] == "student" else 0
     res = None
     if misses == 1:
-        res = {"ok": False, "reveal": False, "retry": True, "answer": "", "hint": mod.hint_for(task),
+        res = {"ok": False, "reveal": False, "retry": True, "answer": "",
                "explain": "", "given": "", "next_id": None, "offer": False, "theory_url": _jr_theory_url(mod, task)}
-    return _page(request, conn, user, "today", "u2/jr_task.html", task=mod.public(task), res=res,
-                 quote=primary.split_quote(task["prompt"]), course=mod.SUBJECT_BY_ID[subject_id], grade=st["grade"])
+    return _page(request, conn, user, "today", "u2/jr_task.html", task={**mod.public(task), "hint": ""}, res=res,
+                 quote=primary.split_quote(task["prompt"]), course=mod.SUBJECT_BY_ID[subject_id], grade=st["grade"],
+                 **_aid_ctx(conn, user, st, mod, task))
+
+
+@router.post("/p/{subject_id}/{task_id}/hint")
+def u2_primary_hint(subject_id: str, task_id: str, conn=Depends(get_db), user=Depends(auth.check_csrf)):
+    """«Подсказка»: сервер сам выбирает уровень — сначала минимальный намёк, потом полную подсказку."""
+    only_student(user)
+    sid, st, task, mod = _primary_task(conn, user, subject_id, task_id)
+    with conn:
+        learn_aid.hint_next(conn, sid, _aid_scope(st, mod, task), task["id"])
+    return back("/u2/p/%s/%s#hints" % (subject_id, task["id"]))
 
 
 @router.post("/p/{subject_id}/{task_id}", response_class=HTMLResponse)
-def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: str = Form(""),
+def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: str = Form(""), why: str = Form(""),
                       conn=Depends(get_db), user=Depends(auth.check_csrf)):
     only_student(user)
     sid, st, task, mod = _primary_task(conn, user, subject_id, task_id)
@@ -1100,17 +1317,97 @@ def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: s
         ok, nxt, note = result[0], result[1], result[2]
         offer = result[3] if len(result) > 3 else False
         misses = mod.trailing_misses(conn, sid, task["id"])
+        scope = _aid_scope(st, mod, task)
+        level = learn_aid.hint_used(conn, sid, scope, task["id"])
+        if ok or misses >= 2:
+            learn_aid.hint_close(conn, sid, scope, task["id"], ok)
+        saved = learn_aid.note_save(conn, sid, scope, task["id"], why, ok, level,
+                                    topic=task["topic"], prompt=task["prompt"])
     reveal = ok or misses >= 2
     # первая ошибка — «Почти!»: ответ не раскрываем и расписание повторения не озвучиваем
     note = note if reveal else None
     theory_url = _jr_theory_url(mod, task)
-    return _page(request, conn, user, "today", "u2/jr_task.html", task=mod.public(task),
+    return _page(request, conn, user, "today", "u2/jr_task.html", task={**mod.public(task), "hint": ""},
                  quote=primary.split_quote(task["prompt"]), course=mod.SUBJECT_BY_ID[subject_id], grade=st["grade"],
                  res={"ok": ok, "reveal": reveal, "retry": not ok and not reveal,
                       "answer": task["accept"][0] if reveal else "",
-                      "hint": mod.hint_for(task), "explain": task["explain"] if reveal else "",
+                      "explain": task["explain"] if reveal else "",
                       "note": note, "given": answer, "next_id": nxt["id"] if nxt and reveal else None,
-                      "offer": bool(offer), "theory_url": theory_url})
+                      "offer": bool(offer), "theory_url": theory_url, "why_saved": saved},
+                 **_aid_ctx(conn, user, st, mod, task, closed=reveal))
+
+
+# ------------------------------------------------------------------ входная проверка темы (школа: 4 и 5–8 классы)
+def _entry_target(conn, user, subject_id, n):
+    found = _school_student(conn, user)
+    if not found:
+        raise HTTPException(404)
+    sid, st, mod = found
+    if st["grade"] < 4 or not _primary_subject_ok(mod, st, subject_id):
+        raise HTTPException(404)
+    topics = learn_aid.topics_of(mod, st["grade"], subject_id)
+    if not n.isdigit() or not 1 <= int(n) <= len(topics):
+        raise HTTPException(404)
+    topic = topics[int(n) - 1]
+    if not learn_aid.entry_ready(mod, st["grade"], subject_id, topic):
+        raise HTTPException(404)
+    return sid, st, mod, topic, learn_aid.school_scope(st["grade"], subject_id, mod is primary)
+
+
+def _entry_items(mod, row):
+    ids = json.loads(row["tasks"])
+    tasks = [mod.get_task(i) for i in ids]
+    return tasks if all(tasks) else []
+
+
+def _entry_theory(mod, st, subject_id, topic):
+    if mod is not junior:
+        return ""
+    key = junior.topic_keys(st["grade"], subject_id).get(topic)
+    return "/u2/learn/%s/%s" % (junior.exam_id_of(st["grade"], subject_id), key) if key else ""
+
+
+@router.get("/entry/{subject_id}/{n}", response_class=HTMLResponse)
+def u2_entry(subject_id: str, n: str, request: Request, conn=Depends(get_db), user=Depends(_entry_student)):
+    sid, st, mod, topic, scope = _entry_target(conn, user, subject_id, n)
+    row = learn_aid.entry_open(conn, sid, scope, topic)
+    tasks = _entry_items(mod, row) if row else []
+    if not tasks:
+        tasks = learn_aid.pick_entry_tasks(mod, st["grade"], subject_id, topic)
+        with conn:
+            cid = learn_aid.entry_create(conn, sid, scope, topic, [t["id"] for t in tasks])
+    else:
+        cid = row["id"]
+    return _page(request, conn, user, "subjects", "u2/entry.html", topic=topic, check_id=cid, res=None,
+                 action="/u2/entry/%s/%s" % (subject_id, n), back_url="/u2/p/%s" % subject_id,
+                 course=mod.SUBJECT_BY_ID[subject_id], items=[mod.public(t) for t in tasks], oge=False)
+
+
+@router.post("/entry/{subject_id}/{n}", response_class=HTMLResponse)
+async def u2_entry_submit(subject_id: str, n: str, request: Request, conn=Depends(get_db),
+                          user=Depends(_entry_student)):
+    sid, st, mod, topic, scope = _entry_target(conn, user, subject_id, n)
+    form = await request.form()
+    row = learn_aid.entry_row(conn, sid, form.get("check", ""))
+    if not row or row["finished_at"] or row["scope"] != scope or row["topic"] != topic:
+        return back("/u2/entry/%s/%s" % (subject_id, n))
+    tasks = _entry_items(mod, row)
+    if not tasks:
+        return back("/u2/entry/%s/%s" % (subject_id, n))
+    given = [str(form.get("a%d" % i, ""))[:100] for i in range(len(tasks))]
+    oks = [mod.check(t, g) for t, g in zip(tasks, given)]
+    with conn:
+        out = learn_aid.entry_finish(conn, sid, row["id"], oks, given)
+        if out and out["status"] == "gap" and mod is junior:
+            junior.update_day_after_gap(conn, sid, st["grade"], subject_id, topic)
+    if not out:
+        return back(f"/u2/entry/{subject_id}/{n}")
+    detail = [{"prompt": t["prompt"], "given": g, "ok": ok, "answer": t["accept"][0], "explain": t["explain"]}
+              for t, g, ok in zip(tasks, given, oks)]
+    return _page(request, conn, user, "subjects", "u2/entry.html", topic=topic, check_id=row["id"], items=[],
+                 res={**out, "detail": detail, "theory_url": _entry_theory(mod, st, subject_id, topic),
+                      "practice_url": "/u2/p/%s/%s" % (subject_id, tasks[0]["id"])},
+                 action="", back_url="/u2/p/%s" % subject_id, course=mod.SUBJECT_BY_ID[subject_id], oge=False)
 
 
 @router.get("/lab", response_class=HTMLResponse)

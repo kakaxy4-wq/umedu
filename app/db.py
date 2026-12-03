@@ -591,6 +591,47 @@ CREATE TABLE IF NOT EXISTS oauth_pending (
     display_name TEXT NOT NULL,
     expires_at TEXT NOT NULL
 );
+-- 1.6.7: входная проверка темы, подсказки-минимум и «как думал». Только новые таблицы, существующие не меняются.
+-- Откат без потери остальных данных: DROP TABLE IF EXISTS entry_check; DROP TABLE IF EXISTS hint_log; DROP TABLE IF EXISTS thought_note;
+CREATE TABLE IF NOT EXISTS entry_check (
+    id INTEGER PRIMARY KEY,
+    student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    scope TEXT NOT NULL,               -- jr-math-8 / pr-math-4 для школьных тем, id экзамена для номеров ОГЭ
+    topic TEXT NOT NULL,               -- название темы или номер задания
+    tasks TEXT NOT NULL,               -- JSON: id заданий (школа) или сиды вариантов (ОГЭ), в порядке показа
+    created_at TEXT NOT NULL,
+    finished_at TEXT,                  -- NULL — проверка начата, но не сдана
+    right_count INTEGER,
+    total INTEGER,
+    status TEXT,                       -- know «знаю» / gap «нужно разобраться»
+    answers TEXT                       -- JSON: ответы ученика (до 100 символов каждый)
+);
+CREATE INDEX IF NOT EXISTS idx_entry_check ON entry_check(student_id, scope, topic, id);
+CREATE TABLE IF NOT EXISTS hint_log (
+    id INTEGER PRIMARY KEY,
+    student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    scope TEXT NOT NULL,               -- school или id экзамена
+    task_id TEXT NOT NULL,             -- id задания или «номер:сид»
+    level INTEGER NOT NULL,            -- 1 — минимальный намёк, 2 — полная подсказка
+    created_at TEXT NOT NULL,
+    closed_at TEXT,                    -- когда ученик ответил после подсказки; NULL — ответа ещё не было
+    ok INTEGER                         -- верен ли этот ответ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_hint_open ON hint_log(student_id, scope, task_id, level) WHERE closed_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_hint_student ON hint_log(student_id, id);
+CREATE TABLE IF NOT EXISTS thought_note (
+    id INTEGER PRIMARY KEY,
+    student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    scope TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    topic TEXT NOT NULL DEFAULT '',
+    prompt TEXT NOT NULL DEFAULT '',   -- условие (начало) на момент ответа: карточка читается без банка
+    text TEXT NOT NULL,                -- «объясни, как думал», до 500 символов
+    ok INTEGER NOT NULL,
+    hints INTEGER NOT NULL DEFAULT 0,  -- какой уровень подсказки был взят
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_thought_student ON thought_note(student_id, id);
 """
 
 # Таблицы, которые в v1 были «общими на одного ученика» и в v2 получили student_id.
@@ -717,9 +758,14 @@ def _migrate_v1_to_v2(conn):
             if table not in {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
                 continue
             conn.execute("ALTER TABLE %s RENAME TO %s_v1" % (table, table))
-        for stmt in SCHEMA.split(";"):
-            if stmt.strip():
+        # executescript сделал бы COMMIT посреди миграции. Конец команды определяет SQLite,
+        # чтобы точки с запятой внутри комментариев и строк не разрывали CREATE TABLE.
+        stmt = ""
+        for line in SCHEMA.splitlines(keepends=True):
+            stmt += line
+            if sqlite3.complete_statement(stmt):
                 conn.execute(stmt)
+                stmt = ""
         for table, cols in PERSONAL_TABLES:
             old = table + "_v1"
             if old not in {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:

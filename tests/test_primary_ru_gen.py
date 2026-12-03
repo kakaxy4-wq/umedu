@@ -425,7 +425,7 @@ def test_ru_task_page_renders_choices_and_checks_answer(client, monkeypatch):  #
         assert page.status_code == 200 and task["prompt"] in page.text and task["topic"] in page.text, task_id
         assert page.text.count('class="jr-choice"') == 3, task_id
         assert all('value="%s"' % c in page.text for c in task["choices"])
-        assert task["hint"] in page.text and task["explain"] not in page.text, task_id
+        assert task["hint"] not in page.text and task["explain"] not in page.text, task_id
         csrf = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)
         wrong = next(c for c in task["choices"] if c != task["accept"][0])
         retry = client.post("/u2/p/russian/%s" % task_id, data={"csrf": csrf, "answer": wrong})

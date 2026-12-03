@@ -1210,3 +1210,27 @@ def test_grade8_figure_geometry():
     assert dist(mid1, mid2) < 0.2
     assert near(dot(sub(*d1), sub(*d2)) / (dist(*d1) * dist(*d2)), 0, 0.02)
     assert r.find("s:path", NS) is not None
+
+
+def test_retry_hint_keeps_task_hint_and_theory_link(monkeypatch):
+    """После первой ошибки — конкретная подсказка задания (не ответ) и кнопка «Открыть теорию»."""
+    from app import junior
+    t = {"subject": "phys", "accept": ["8"], "explain": "x", "hint": "Сравни отрезки двух касательных"}
+    assert junior.hint_for(t) == "Сравни отрезки двух касательных"
+    t_same = {**t, "hint": "8"}                       # подсказка не должна равняться ответу
+    assert "Разобраться" in junior.hint_for(t_same)
+    t_none = {"subject": "math", "accept": ["8"], "explain": "x"}
+    assert junior.hint_for(t_none) == "x" or "числа" in junior.hint_for(t_none)
+
+
+def test_task_retry_page_has_theory_link(client, junior8):  # noqa: F811
+    """Первая ошибка в 8 классе: подсказка задания и ссылка «Открыть теорию» ведут на существующую теорию."""
+    from app import junior
+    task = next(t for t in junior.tasks_for(8, "geom") if t.get("hint"))
+    page = client.get("/u2/p/geom/%s" % task["id"])
+    token = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)
+    r = client.post("/u2/p/geom/%s" % task["id"], data={"csrf": token, "answer": "zzz-неверно"})
+    assert r.status_code == 200 and "Почти" in r.text
+    assert task["hint"] in r.text
+    link = re.search(r'class="u2-btn ghost jr-try-theory" href="([^"]+)"', r.text)
+    assert link and client.get(link.group(1)).status_code == 200

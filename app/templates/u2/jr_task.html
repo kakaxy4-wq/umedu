@@ -3,10 +3,12 @@
 {% block content %}
 <p class="u2-back"><a href="/u2/today">← Сегодня</a></p>
 <p class="jr-topic">{{ course.emoji }} {{ task.topic }}</p>
+<div{% if task.figure %} class="jr-task-grid"{% endif %}>
 {% if task.figure %}
 {# рисунок к условию — статический SVG из банка, проверен junior.figure_ok (белый список тегов), поэтому |safe #}
 <figure class="jr-figure">{{ task.figure|safe }}</figure>
 {% endif %}
+<div class="jr-task-main">
 {% if quote %}
 {# литературное чтение: в условии строки стихов («строка / строка») — вводная строка, блок-цитата
    (каждая строка отдельно) и вопрос-заголовок; разбор условия — primary.split_quote, вывод экранирован #}
@@ -34,6 +36,7 @@
 <section class="jr-try">
   <h2>Почти! Попробуй ещё раз</h2>
   <p>{{ res.hint }}</p>
+  {% if res.theory_url %}<a class="u2-btn ghost jr-try-theory" href="{{ res.theory_url }}">Открыть теорию</a>{% endif %}
 </section>
 {% if user.role == 'student' %}
 <form method="post" action="/u2/p/{{ course.id }}/{{ task.id }}" class="jr-form">
@@ -79,4 +82,6 @@
 {% else %}
 <p class="u2-hint">Отвечает ученик.</p>
 {% endif %}
+</div>
+</div>
 {% endblock %}

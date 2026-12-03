@@ -364,6 +364,10 @@ def trailing_misses(conn, sid, task_id):
 
 
 def hint_for(task):
+    # конкретная подсказка задания (если она не выдаёт ответ) важнее общей фразы
+    own = str(task.get("hint") or "").strip()
+    if own and own.lower() not in {str(a).strip().lower() for a in task.get("accept", [])}:
+        return own
     if task.get("subject") in ("chem", "phys"):
         return "Перечитай «Разобраться»: проверь формулу, единицы и коэффициенты."
     answer = str(task["accept"][0])

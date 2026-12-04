@@ -1,4 +1,5 @@
 {% extends "u2/base.html" %}
+{% from "_macros.html" import self_note %}
 {% block title %}Прогресс{% endblock %}
 {% block content %}
 <h1 class="u2-h1">Прогресс</h1>
@@ -6,7 +7,7 @@
 {% for c in cards %}
 <section class="u2-card">
   <div class="u2-card-head"><h2>{{ c.title }}</h2><span class="u2-chip">попыток: {{ c.attempts }}</span></div>
-  {% if c.attempts == 0 %}
+  {% if c.attempts == 0 and not c.fc.self_based.count %}
   <p class="u2-hint">Чисел прогноза ещё нет: по этому экзамену нет решённых заданий.</p>
   {% else %}
   <div class="u2-band" role="img" aria-label="Прогноз первичного балла от {{ c.fc.low }} до {{ c.fc.high }} из {{ c.exam.max_points }}">
@@ -15,6 +16,7 @@
   </div>
   <p class="u2-hint">Первичный балл: {{ c.fc.low }}–{{ c.fc.high }} из {{ c.exam.max_points }}.</p>
   {% endif %}
+  {{ self_note(c.fc, "u2-hint") }}
   {% if c.chart %}{% set ch = c.chart %}
   <figure class="u2-chart">
     <svg viewBox="0 0 {{ ch.w }} {{ ch.h }}" preserveAspectRatio="none" role="img"

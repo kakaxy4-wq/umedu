@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import self_note %}
 {% from "_macros.html" import csrf_field %}
 {% block title %}К уроку{% endblock %}
 {% block content %}
@@ -33,7 +34,7 @@
     {% if row.week.primary_n %} Начальная школа: {{ row.week.primary_n }} заданий, верно {{ row.week.primary_ok }}.{% endif %}
     {% if row.week.tasks %} Задач по программированию: {{ row.week.tasks }}.{% endif %}
     {% if row.week.oge %} Тренажёр ОГЭ: {{ row.week.oge }}.{% endif %}
-    {% if row.week.fc %} Прогноз: {{ row.week.fc.points }} из {{ row.week.fc.max }} — «{{ row.week.fc.grade }}».{% endif %}
+    {% if row.week.fc %} Прогноз: {{ row.week.fc.points }} из {{ row.week.fc.max }} — «{{ row.week.fc.grade }}». {{ self_note(row.week.fc) }}{% endif %}
   </p>
 
   {% for e in row.exams %}

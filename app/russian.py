@@ -8,7 +8,7 @@ import json
 import random
 from datetime import timedelta
 
-from . import config, game
+from . import config, game, learn_aid
 from .content.ru import (DICT_ITEMS, ITEMS, RULES, SECTIONS, check_basis, check_comma, check_dictation, check_spell,
                          spelled)
 
@@ -95,7 +95,7 @@ def _earned_today(conn, sid):
                         "AND created_at >= ?", (sid, today())).fetchone()[0]
 
 
-def answer(conn, sid, item_id, given, mode, record=True):
+def answer(conn, sid, item_id, given, mode, record=True, rule_shown=False):
     """Проверить ответ, записать попытку, обновить повторение, начислить трофеи. Вызывать вне транзакции.
     record=False — только проверить (преподаватель пробует тренажёр, статистика ученика не трогается)."""
     item = ITEMS.get(item_id)
@@ -121,6 +121,9 @@ def answer(conn, sid, item_id, given, mode, record=True):
     with conn:
         conn.execute("INSERT INTO ru_attempts (student_id, item_id, rule, ok, answer, mode, created_at) "
                      "VALUES (?, ?, ?, ?, ?, ?, ?)", (sid, item_id, item["rule"], 1 if ok else 0, stored, mode, now))
+        if mode == "rule" and rule_shown:
+            learn_aid.hint_open(conn, sid, "ru", item_id, learn_aid.HINT_LEVELS)
+        level = learn_aid.hint_close(conn, sid, "ru", item_id, ok)
         row = conn.execute("SELECT box, due FROM ru_review WHERE student_id = ? AND item_id = ?", (sid, item_id)).fetchone()
         if not ok:
             due = (config.today() + timedelta(days=1)).isoformat()
@@ -128,7 +131,7 @@ def answer(conn, sid, item_id, given, mode, record=True):
                          "ON CONFLICT(student_id, item_id) DO UPDATE SET box = 0, due = excluded.due", (sid, item_id, due))
             result["review"] = "added"
         elif row and row["due"] <= today():
-            box = row["box"] + 1
+            box = learn_aid.review_step(row["box"], level)
             if box >= len(INTERVALS):
                 conn.execute("DELETE FROM ru_review WHERE student_id = ? AND item_id = ?", (sid, item_id))
                 result["review"] = "mastered"

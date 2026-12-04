@@ -25,7 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from markupsafe import Markup, escape
 from starlette.concurrency import run_in_threadpool
 
-from . import (account, art, auth, config, events, game, levels, learning_path, oauth_providers,
+from . import (account, art, auth, config, events, game, knowledge, levels, learning_path, oauth_providers,
                oge_drill, parent_bot, primary, russian, season, students, subjects, theme, today,
                weekly)
 
@@ -672,6 +672,12 @@ def oge_progress(conn, sid):
                     "drill": drill.get(num) if num in oge_drill.drill_numbers() or num == 16 else None,
                     "has_drill": num in oge_drill.drill_numbers()}
     out[15]["robot"] = (len(robot_solved(conn, sid)), len(robot_content.TASKS))
+    for n, st in knowledge.load_states(conn, sid, "oge-inf-2026").items():
+        if n in out:
+            if st["n"]:
+                out[n]["trained_p"] = knowledge.decay(st)["p"]
+            elif st.get("self_source") == "know":
+                out[n]["self_p"] = knowledge.decay(st)["p"]
     return out
 
 

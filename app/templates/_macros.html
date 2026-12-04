@@ -53,6 +53,12 @@
 </div>
 {%- endmacro %}
 
+{% macro self_note(fc, css="small muted") -%}
+  {% if fc.self_based and fc.self_based.count %}
+  <small class="{{ css }}">Часть прогноза основана на {% if fc.self_based.know_count == fc.self_based.count %}отметке «знаю»{% elif fc.self_based.know_count %}отметке «знаю» и самооценке по разделам{% else %}самооценке по разделам{% endif %}. Номеров без попыток в этой части прогноза — {{ fc.self_based.count }}. Первая попытка по номеру заменит оценку.</small>
+  {% endif %}
+{%- endmacro %}
+
 {% macro oge_forecast(fc, more=True) -%}
 <section class="card fc-card">
   <div class="eyebrow">🎯 Прогноз ОГЭ по информатике</div>
@@ -62,10 +68,11 @@
     <div class="fc-grade g{{ fc.grade }}">оценка «{{ fc.grade }}»</div>
   </div>
   <div class="progress"><i style="width: {{ (100 * fc.points / fc.max)|int }}%"></i></div>
-  <p class="small muted">По номерам, которые тренировались на сайте ({{ fc.known|length }} из 16){% if fc.unknown %}. Ещё до {{ fc.unknown_points }} баллов — в номерах {{ fc.unknown|join(', ') }}, их сайт пока не видел{% endif %}.{% if not fc.enough_data %} Данных мало — прогноз станет точнее после нескольких тренировок.{% endif %}</p>
+  <p class="small muted">Учтено номеров — {{ fc.known|length }} из 16{% if fc.unknown %}. Ещё до {{ fc.unknown_points }} баллов — в номерах {{ fc.unknown|join(', ') }}, их сайт пока не видел{% endif %}.{% if not fc.enough_data %} Данных мало — прогноз станет точнее после нескольких тренировок.{% endif %}</p>
   {% else %}
   <p class="muted">Прогноз появится после первых тренировок номеров ОГЭ.</p>
   {% endif %}
+  {{ self_note(fc) }}
   {% if more and fc.next %}
   <p class="small">Больше всего баллов даст: {% for n in fc.next %}<a class="pill" href="/oge/drill/{{ n }}">№{{ n }} 🎲</a> {% endfor %}</p>
   {% endif %}

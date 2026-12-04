@@ -633,6 +633,9 @@
     let item = null, chosen = new Set(), right = 0, total = 0, xp = 0, busy = false;
     let roles = [];                       // грамматическая основа: '' | 's' | 'p' для каждого слова
     const mistakes = [], seen = [];
+    const ruleHint = document.querySelector('.ru-rule-hint');
+    let ruleShown = false;
+    if (ruleHint) ruleHint.addEventListener('toggle', () => { if (ruleHint.open) ruleShown = true; });
     const RULE_ROUND = 10;                // «Потренировать правило» — 10 заданий подряд
 
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -715,7 +718,9 @@
     }
 
     async function send(answer) {
-      const r = await CQ.api('/api/ru/answer', { id: item.id, answer, mode: mode === 'spell' ? 'arena' : mode });
+      const data = { id: item.id, answer, mode: mode === 'spell' ? 'arena' : mode };
+      if (ruleHint) data.rule_shown = ruleShown || ruleHint.open;
+      const r = await CQ.api('/api/ru/answer', data);
       total++; if (r.ok) right++; xp += r.xp || 0; updateScore();
       if (!r.ok) mistakes.push({ item, r });
       CQ.handleNotices(r);
@@ -730,6 +735,7 @@
       if (mode === 'rule') url = '/api/ru/next?kind=rule&rule=' + encodeURIComponent(root.dataset.ruRule) + '&skip=' + seen.slice(-8).join(',');
       const r = await fetch(url, { credentials: 'same-origin' }).then((x) => x.json());
       item = r.item;
+      ruleShown = Boolean(ruleHint && ruleHint.open);
       if (!item) {
         if (mode === 'rule') return ruleSummary();
         card.hidden = true; summary.hidden = false;

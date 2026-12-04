@@ -1,4 +1,5 @@
 {% extends "u2/base.html" %}
+{% from "_macros.html" import self_note %}
 {% from "u2/_task.html" import task_body %}
 {% from "u2/_aid.html" import hints_block, why_field, status_chip %}
 {% block title %}{{ t.label }} · {{ c.title }}{% endblock %}
@@ -122,6 +123,7 @@
   {% endif %}
   <p class="u2-delta">Прогноз: {% if c.kind == 'grade' %}«{{ delta.from }}» → «{{ delta.to }}»{% else %}{{ delta.from }} → {{ delta.to }}{% endif %}
     · первичный {{ '+' if delta.primary >= 0 }}{{ delta.primary|string|replace('.', ',')|replace('-', '−') }}</p>
+  {{ self_note(c.fc, "u2-hint") }}
   <div class="u2-actions">
     {% if next_key is not none %}<a class="u2-btn" href="/u2/train/{{ c.id }}/{{ next_key }}">Дальше по плану: №{{ next_key }}</a>{% endif %}
     <a class="u2-btn ghost" href="/u2/train/{{ c.id }}/{{ t.key }}">{{ 'Ещё вариант' if mode != 'self' else 'Ещё раз этот номер' }}</a>

@@ -48,3 +48,24 @@ document.addEventListener("DOMContentLoaded", function () {
     }).observe(mist);
   }
 });
+
+// «Подсказка» на десктопе (>=1024 px): подсказка раскрывается в прилипающей панели под кнопкой, и прокрутка к якорю
+// #hints не нужна — иначе браузер после отправки формы крутил бы страницу (панель уезжала из-под взгляда). Запоминаем
+// позицию перед отправкой и возвращаем её после перезагрузки. Без JavaScript — как раньше, якорем.
+(function () {
+  var KEY = "u2-hint-scroll";
+  function wide() { return window.matchMedia("(min-width: 1024px)").matches; }
+  function get() { try { return sessionStorage.getItem(KEY); } catch (e) { return null; } }
+  if (wide() && window.location.hash === "#hints" && get() !== null) {
+    var y = get();
+    try { sessionStorage.removeItem(KEY); } catch (e) { /* приватный режим */ }
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);   // якоря больше нет
+    document.addEventListener("DOMContentLoaded", function () { window.scrollTo(0, Number(y) || 0); });
+  }
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (wide() && form && /\/hint$/.test(form.action)) {
+      try { sessionStorage.setItem(KEY, String(window.pageYOffset)); } catch (err) { /* ничего */ }
+    }
+  }, true);
+})();

@@ -1,17 +1,61 @@
 {% extends "u2/base.html" %}
 {% from "u2/_aid.html" import status_chip %}
+{# Ссылка входной проверки и её отметка держатся вместе: на десктопе переносятся строкой как одно целое.
+   Пробел между ними такой же, как был: на телефоне (display: contents) строка не меняется ни на пиксель. #}
 {% macro entry_link(topic) %}
   {% set info = entry_info.get(topic) %}
   {% if info %}
-  <a class="u2-btn ghost" href="/u2/entry/{{ view.subject.id }}/{{ info.n }}" aria-label="Входная проверка: {{ topic }}">Входная проверка</a>
-  {% if info.status %}{{ status_chip(info.status) }}{% endif %}
+  <span class="jr-subject-entry"><a class="u2-btn ghost" href="/u2/entry/{{ view.subject.id }}/{{ info.n }}" aria-label="Входная проверка: {{ topic }}">Входная проверка</a> {% if info.status %}{{ status_chip(info.status) }}{% endif %}</span>
   {% endif %}
 {% endmacro %}
 {% block title %}{{ view.subject.title }}{% endblock %}
-{% block main_class %}{% if view.program is undefined %} jr-subject{% endif %}{% endblock %}
+{% block main_class %}{% if view.program is undefined %} jr-subject{% endif %} two-col-page{% endblock %}
 {% macro progress(pct, label) %}
 <div class="jr-subject-bar" role="progressbar" aria-label="{{ label }}"
      aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100" style="--pct: {{ pct }}%"></div>
+{% endmacro %}
+{# Десктоп (>=1024 px): темы с прогрессом слева, справа прилипающая панель — статистика предмета, что подтянуть,
+   входные проверки (каркас layout.css). Панель видна только на десктопе: на телефоне страница как была. #}
+{% macro side_panel(side_on) %}
+{% if side_on %}
+<aside class="col-side" aria-label="Статистика предмета">
+{% if side.total %}
+<section class="u2-card side-card desk-only" aria-labelledby="side-stats">
+  <h2 class="side-h" id="side-stats">Статистика предмета</h2>
+  <p class="side-big">{{ side.done }} <small>из {{ side.total }}</small></p>
+  <p class="side-note">заданий решено хотя бы раз{% if side.total %} · {{ side.pct }}%{% endif %}</p>
+  <ul class="side-rows">
+    {% if side.topics_total %}<li><span>Тем завершено</span><b>{{ side.topics_done }} из {{ side.topics_total }}</b></li>{% endif %}
+    {% if side.theory %}<li><span>Теория прочитана</span><b>{{ side.theory.seen }} из {{ side.theory.all }}</b></li>{% endif %}
+    {% if side.entry and side.entry.all %}<li><span>Входные проверки пройдены</span><b>{{ side.entry.know + side.entry.gap }} из {{ side.entry.all }}</b></li>{% endif %}
+  </ul>
+</section>
+{% endif %}
+{% if side.weak %}
+<section class="u2-card side-card desk-only" aria-labelledby="side-weak">
+  <h2 class="side-h" id="side-weak">Что подтянуть</h2>
+  <ul class="side-topics">
+    {% for g in side.weak %}
+    <li><a href="/u2/p/{{ view.subject.id }}/{{ g.next_id }}" aria-label="Тренировать: {{ g.topic }}"><b>{{ g.topic }}</b>{{ progress(g.pct, 'Прогресс по теме «' ~ g.topic ~ '»') }}<small>{{ g.done }} из {{ g.total }} · Тренировать →</small></a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if side.entry and side.entry.all %}
+<section class="u2-card side-card desk-only" aria-labelledby="side-entry">
+  <h2 class="side-h" id="side-entry">Входные проверки</h2>
+  <ul class="side-rows">
+    <li><span>Знаю</span>{% if side.entry.know %}<span class="entry-chip know">{{ side.entry.know }}</span>{% else %}<b>—</b>{% endif %}</li>
+    <li><span>Нужно разобраться</span>{% if side.entry.gap %}<span class="entry-chip gap">{{ side.entry.gap }}</span>{% else %}<b>—</b>{% endif %}</li>
+    {% if side.entry.todo %}<li><span>Ещё не проверял</span><b>{{ side.entry.todo }}</b></li>{% endif %}
+  </ul>
+  {% if side.entry.next %}
+  <a class="u2-btn ghost side-btn" href="/u2/entry/{{ view.subject.id }}/{{ side.entry.next.n }}">Проверить: {{ side.entry.next.topic }}</a>
+  {% endif %}
+</section>
+{% endif %}
+</aside>
+{% endif %}
 {% endmacro %}
 {% block content %}
 <p class="u2-back"><a href="/u2/subjects">← Уроки</a></p>
@@ -22,6 +66,8 @@
   {{ progress(view.pct, 'Прогресс по предмету «' ~ view.subject.title ~ '»') }}
   {% if view.resume %}<a class="u2-btn" href="{{ view.resume.href }}">{{ view.resume.label }}</a>{% endif %}
 </header>
+{% set side_on = side and (side.total or side.weak or (side.entry and side.entry.all)) %}<div class="two-col{{ ' no-side' if not side_on }}">
+<div class="col-main">
 <div class="jr-subject-grid">
   {% for g in view.groups %}
   <article class="u2-card">
@@ -49,9 +95,14 @@
   </article>
   {% endfor %}
 </div>
+</div>
+{{ side_panel(side_on) }}
+</div>
 {% else %}
 <h1 class="u2-h1">{{ view.subject.emoji }} {{ view.subject.title }}</h1>
 {% if view.total %}<p class="jr-lead">Верно {{ view.done }} из {{ view.total }}</p>{% endif %}
+{% set side_on = side and (side.total or side.weak or (side.entry and side.entry.all)) %}<div class="two-col{{ ' no-side' if not side_on }}">
+<div class="col-main">
 {% if view.program %}
 <section class="u2-card jr-school">
   <h2>{{ view.program.title }}{% if view.program.authors[view.subject.id] %} · {{ view.program.authors[view.subject.id] }}{% endif %}</h2>
@@ -103,5 +154,8 @@
 </details>
 {% endif %}
 {% endfor %}
+</div>
+{{ side_panel(side_on) }}
+</div>
 {% endif %}
 {% endblock %}

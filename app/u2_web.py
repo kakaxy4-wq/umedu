@@ -20,7 +20,7 @@ from .content import inf_gen, math_gen, oge_gen, oge_u2, oge16_gen, onsite_extra
 from .content import robot as robot_content
 from .content.oge import OGE_NUMBERS
 from .content.ru import RULES as RU_RULES
-from . import pick, u2_badges, u2_onsite
+from . import pick, u2_badges, u2_onsite, u2_side
 from .db import get_db
 from . import students
 from .main import back, need_sid, only_student, render
@@ -227,7 +227,8 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
         school = primary.school_view(conn, sid, st["grade"]) if mod is primary else None
         return _page(request, conn, user, "today", "u2/jr_today.html",
                      plan=day["items"], day=day, grade=st["grade"], can_more=True,
-                     mins_line=mins_line, goal_phrase=_tasks_phrase(day["goal"]), school=school)
+                     mins_line=mins_line, goal_phrase=_tasks_phrase(day["goal"]), school=school,
+                     side=u2_side.today_side(conn, sid, st, mod, day))
     sid, today = need_sid(conn, user), config.today()
     cards = _cards(conn, sid, today)
     if not cards:
@@ -361,16 +362,25 @@ def u2_progress(request: Request, conn=Depends(get_db), user=Depends(auth.curren
     found = _school_student(conn, user)
     if found:
         sid, st, mod = found
+        days = u2_side.day_counts(conn, sid)
         return _page(request, conn, user, "progress", "u2/jr_progress.html",
                      overview=mod.summary(conn, sid, st["grade"]), grade=st["grade"],
                      notes=learn_aid.notes_recent(conn, sid, 5) if user["role"] == "student" else [],
-                     hint_stats=learn_aid.hint_stats(conn, sid) if user["role"] == "student" else None)
+                     hint_stats=learn_aid.hint_stats(conn, sid) if user["role"] == "student" else None,
+                     side={"days": days, "max": max([d["n"] for d in days] or [1])})
     sid, today = need_sid(conn, user), config.today()
     cards = _cards(conn, sid, today)
     for c in cards:
         c["chart"] = _chart(kn.history(conn, sid, c["id"], today=today), c["exam"]["max_points"])
         c["mastery"] = _mastery(c["exam"], c["states"], kn.streaks(conn, sid, c["id"]), today)
-    return _page(request, conn, user, "progress", "u2/progress.html", cards=cards)
+    # боковая панель десктопа: серия дней и «как я думал» — только ученику о его собственных данных
+    side = None
+    if user["role"] == "student":
+        act = kn.activity(conn, sid, today)
+        act["word"] = u2_side.plural(act["streak"], "день", "дня", "дней")
+        act["goal_word"] = u2_side.plural(act["goal"], "день", "дня", "дней")
+        side = {"act": act, "hint_stats": learn_aid.hint_stats(conn, sid), "notes": learn_aid.notes_recent(conn, sid, 4)}
+    return _page(request, conn, user, "progress", "u2/progress.html", cards=cards, side=side)
 
 
 SAG_P = 0.5                   # ниже — номер «проседает», даже если последняя попытка верная
@@ -1284,7 +1294,7 @@ def u2_primary_subject(subject_id: str, request: Request, conn=Depends(get_db), 
                       for n, topic in enumerate(learn_aid.topics_of(mod, grade, subject_id), 1)
                       if learn_aid.entry_ready(mod, grade, subject_id, topic)}
     return _page(request, conn, user, "subjects", "u2/jr_subject.html", view=view, grade=st["grade"],
-                 entry_info=entry_info)
+                 entry_info=entry_info, side=u2_side.subject(view, entry_info))
 
 
 @router.get("/p/{subject_id}/practice", response_class=HTMLResponse)

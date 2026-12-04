@@ -11,6 +11,8 @@
 {% block cm_head %}<link rel="stylesheet" href="/static/vendor/codemirror/codemirror.css?v={{ v }}">{% endblock %}
 <link rel="stylesheet" href="/static/css/app.css?v={{ v }}">
 {% if umedu2 %}<link rel="stylesheet" href="/static/css/umedu-auth.css?v={{ v }}">{% endif %}
+{# общий каркас двухколоночной раскладки десктопа (кабинет родителя, 1.6.9); без umedu класса two-col-page нет #}
+{% if umedu2 %}<link rel="stylesheet" href="/static/css/layout.css?v={{ v }}">{% endif %}
 {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -124,7 +126,7 @@
   </form>
 </nav>
 {% endif %}
-<main class="{% if user %}with-nav{% else %}plain{% endif %}">
+<main class="{% if user %}with-nav{% else %}plain{% endif %}{% block main_class %}{% endblock %}">
 {% block content %}{% endblock %}
 </main>
 {% if notices %}<script type="application/json" id="page-notices">{{ notices|tojson }}</script>{% endif %}

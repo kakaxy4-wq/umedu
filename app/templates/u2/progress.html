@@ -1,8 +1,13 @@
 {% extends "u2/base.html" %}
 {% block title %}Прогресс{% endblock %}
+{% block main_class %}two-col-page{% endblock %}
 {% block content %}
 <h1 class="u2-h1">Прогресс</h1>
 <p class="u2-actions"><a class="u2-btn ghost" href="/u2/mistakes">Мои ошибки</a></p>
+{# Десктоп (>=1024 px): слева прогноз и номера по группам, справа прилипающая панель — серия дней и «как я думал»
+   (подсказки и заметки). Панель показывается только на десктопе: на телефоне страница как была. #}
+<div class="two-col{% if not side %} no-side{% endif %}">
+<div class="col-main">
 {% for c in cards %}
 <section class="u2-card">
   <div class="u2-card-head"><h2>{{ c.title }}</h2><span class="u2-chip">попыток: {{ c.attempts }}</span></div>
@@ -23,7 +28,7 @@
       <polyline points="{{ ch.line }}" class="u2-chart-line" vector-effect="non-scaling-stroke"/>
     </svg>
     <figcaption>{{ ch.first.day[8:] }}.{{ ch.first.day[5:7] }} → {{ ch.last.day[8:] }}.{{ ch.last.day[5:7] }}: первичный {{ ch.first.primary_mean|round|int }} → {{ ch.last.primary_mean|round|int }},
-      {% if c.kind == 'grade' %}отметка «{{ ch.first.result }}» → «{{ ch.last.result }}»{% else %}{{ ch.first.result }} → {{ ch.last.result }} баллов{% endif %}</figcaption>
+    {% if c.kind == 'grade' %}отметка «{{ ch.first.result }}» → «{{ ch.last.result }}»{% else %}{{ ch.first.result }} → {{ ch.last.result }} баллов{% endif %}</figcaption>
   </figure>
   {% else %}<p class="u2-hint">График появится со второго дня занятий.</p>{% endif %}
   {% for g in c.groups %}
@@ -54,4 +59,32 @@
 {% else %}
 <p>Экзамен ещё не выбран. <a href="/u2/start">Выбрать</a></p>
 {% endfor %}
+</div>
+{% if side %}
+<aside class="col-side" aria-label="Серия и подсказки">
+{% if side.act %}
+{% set a = side.act %}
+<section class="u2-card side-card desk-only" aria-labelledby="side-streak">
+  <h2 class="side-h" id="side-streak">Серия</h2>
+  <p class="side-big">{{ a.streak }} <small>{{ a.word }} подряд</small></p>
+  <div class="u2-week" role="img" aria-label="На этой неделе {{ a.week_days }} из 7 дней с занятиями">
+    {% for d in a.week %}<span class="{{ 'on' if d }}{{ ' now' if loop.index0 == a.weekday }}">{{ ['пн','вт','ср','чт','пт','сб','вс'][loop.index0] }}</span>{% endfor %}
+  </div>
+  <p class="side-note">Цель недели — {{ a.goal }} {{ a.goal_word }}: {% if a.week_days >= a.goal %}<b class="u2-ok">выполнена</b>{% else %}{{ a.week_days }} из {{ a.goal }}{% endif %}.</p>
+</section>
+{% endif %}
+{% if side.hint_stats %}
+<section class="u2-card side-card desk-only" aria-labelledby="side-thought">
+  <h2 class="side-h" id="side-thought">Как я думал</h2>
+  {% set n = side.hint_stats.answers %}
+  <p class="side-note">За {{ side.hint_stats.days }} дней подсказка была в {{ n }} {{ 'ответе' if n % 10 == 1 and n % 100 != 11 else 'ответах' }}{% if n %}: · с намёком {{ side.hint_stats.minimal }}, с полной {{ side.hint_stats.full }} · верных после подсказки {{ side.hint_stats.right }}{% endif %}.</p>
+  {% for note in side.notes %}
+  <p class="side-thought"><b>{{ note.prompt }}</b><span class="aid-note">{{ note.text }}</span></p>
+  {% endfor %}
+  {% if not side.notes %}<p class="side-note">Заметок «как думал» пока нет: поле есть под каждым заданием.</p>{% endif %}
+</section>
+{% endif %}
+</aside>
+{% endif %}
+</div>
 {% endblock %}

@@ -1,14 +1,33 @@
 {% extends "u2/base.html" %}
 {% block title %}Успехи{% endblock %}
+{% block main_class %}two-col-page{% endblock %}
 {% block content %}
 <h1 class="u2-h1">Успехи, {{ grade }} класс</h1>
 <p class="jr-lead">Считаем задания, которые получились хотя бы раз.</p>
+{# Десктоп (>=1024 px): слева график «сколько заданий в день» и прогресс по предметам, справа прилипающая панель —
+   подсказки, заметки «как я думал» и последние ответы (каркас layout.css). Боковая панель в DOM после основного
+   контента — на телефоне порядок тот же, что был; график и полосы прогресса только для десктопа. #}
+<div class="two-col">
+<div class="col-main">
+{% if side and side.days %}
+<section class="u2-card desk-only" aria-labelledby="side-days">
+  <h2 class="side-h" id="side-days">Сколько заданий в день</h2>
+  <div class="act-chart" role="img" aria-label="Задания за {{ side.days|length }} дней: {% for d in side.days %}{{ d.title }}; {% endfor %}" style="--max: {{ side.max }}">
+    {% for d in side.days %}<i class="{{ 'off' if not d.n }}{{ ' today' if loop.last }}" style="--n: {{ d.n }}"><b>{{ d.n or '' }}</b><small>{{ d.label }}</small></i>{% endfor %}
+  </div>
+</section>
+{% endif %}
+<div class="jr-stat-grid">
 {% for s in overview.subjects %}
 <section class="u2-card">
   <h2>{{ s.emoji }} {{ s.title }}</h2>
   <p class="jr-score">{{ s.done }} из {{ s.total }}</p>
+  {% if s.total %}<div class="jr-subject-bar desk-only" role="progressbar" aria-label="Прогресс по предмету «{{ s.title }}»" aria-valuenow="{{ (100 * s.done / s.total)|round|int }}" aria-valuemin="0" aria-valuemax="100" style="--pct: {{ (100 * s.done / s.total)|round|int }}%"></div>{% endif %}
 </section>
 {% endfor %}
+</div>
+</div>
+<aside class="col-side" aria-label="Как я думал">
 {% if hint_stats %}
 <section class="u2-card">
   <h2>Как я думал</h2>
@@ -27,4 +46,6 @@
   {% endfor %}
 </ul>
 {% endif %}
+</aside>
+</div>
 {% endblock %}

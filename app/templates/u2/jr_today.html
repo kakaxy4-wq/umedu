@@ -1,6 +1,6 @@
 {% extends "u2/base.html" %}
 {% block title %}Сегодня{% endblock %}
-{% block main_class %}{% if day.groups is defined %} jr-today{% endif %}{% endblock %}
+{% block main_class %}{% if day.groups is defined %} jr-today{% endif %} two-col-page{% endblock %}
 {% macro subject_cards(groups) %}
 <div class="jr-plan-grid">
   {% for group in groups %}
@@ -25,11 +25,11 @@
 {% endmacro %}
 {% block content %}
 <h1 class="u2-h1">Сегодня, {{ grade }} класс</h1>
-<p class="jr-lead">Цель дня: {{ day.done }} из {{ day.goal }}.</p>
-{% if mins_line %}<p class="jr-mins">{{ mins_line }}</p>{% endif %}
-<div class="jr-dots" role="img" aria-label="{{ day.done }} из {{ day.goal }}">
-  {% for i in range(day.goal) %}<i class="{{ 'on' if i < day.done else '' }}"></i>{% endfor %}
-</div>
+{# Десктоп (>=1024 px): слева план, справа прилипающая панель — цель дня, серия, повторы и короткое «как заниматься».
+   В DOM основной контент идёт раньше панели; на телефоне цель дня была над планом, поэтому .side-first сохраняет
+   порядок строк сетки, а блоки .desk-only на телефоне не показываются. #}
+<div class="two-col side-first">
+<div class="col-main">
 {% if day.finished %}
 <section class="u2-card u2-res ok">
   {% if can_more %}
@@ -102,4 +102,44 @@
   {% endfor %}
 </section>
 {% endif %}
+</div>
+<aside class="col-side" aria-label="Цель дня">
+<div class="side-box jr-goal{% if day.finished %} is-done{% endif %}">
+  <p class="jr-lead"><span class="goal-kicker">Цель дня:</span> <span class="goal-count">{{ day.done }} из {{ day.goal }}</span><span class="goal-dot">.</span></p>
+  {% if mins_line %}<p class="jr-mins">{{ mins_line }}</p>{% endif %}
+  <div class="jr-dots" role="img" aria-label="{{ day.done }} из {{ day.goal }}">
+    {% for i in range(day.goal) %}<i class="{{ 'on' if i < day.done else '' }}"></i>{% endfor %}
+  </div>
+  {% if side %}
+  <p class="side-note desk-only">{% if day.finished %}План на сегодня выполнен{% if can_more %} — можно взять ещё задание, кнопка «Ещё» слева{% endif %}.{% else %}Осталось {{ side.left }} {{ side.left_word }}{% if side.minutes %} · около {{ side.minutes }} мин{% endif %}.{% endif %}</p>
+  {% endif %}
+</div>
+{% if side %}
+{% set a = side.act %}
+<section class="u2-card side-card desk-only" aria-labelledby="side-streak">
+  <h2 class="side-h" id="side-streak">Серия</h2>
+  <p class="side-big">{{ a.streak }} <small>{{ a.word }} подряд</small></p>
+  <div class="u2-week" role="img" aria-label="На этой неделе {{ a.week_days }} {{ a.week_word }} с занятиями из 7">
+    {% for d in a.week %}<span class="{{ 'on' if d }}{{ ' now' if loop.index0 == a.weekday }}">{{ ['пн','вт','ср','чт','пт','сб','вс'][loop.index0] }}</span>{% endfor %}
+  </div>
+  <p class="side-note">{% if a.today %}Сегодня уже занимался — серия продолжается.{% elif a.streak %}Одно задание сегодня — и серия продолжится.{% else %}Одно задание сегодня — и серия начнётся.{% endif %}</p>
+</section>
+{% if side.reviews.rows %}
+<section class="u2-card side-card desk-only" aria-labelledby="side-reviews">
+  <h2 class="side-h" id="side-reviews">Повторы</h2>
+  <ul class="side-reviews">
+    {% for r in side.reviews.rows %}
+    <li><b>{{ r.when }}</b><span>{{ r.count }} {{ r.count_word }}{% if r.titles %} · {{ r.titles }}{% endif %}{% if r.today %} — уже в плане{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+  <p class="side-note">Задание с ошибкой вернётся завтра, дальше — через 1, 3 и 7 дней после каждого верного ответа.{% if side.reviews.more %} В расписании ещё {{ side.reviews.more }}.{% endif %}</p>
+</section>
+{% endif %}
+<section class="u2-card side-card desk-only" aria-labelledby="side-how">
+  <h2 class="side-h" id="side-how">Как заниматься</h2>
+  <ol class="side-steps">{% for step in side.how %}<li>{{ step }}</li>{% endfor %}</ol>
+</section>
+{% endif %}
+</aside>
+</div>
 {% endblock %}

@@ -2,9 +2,16 @@
 {% from "_macros.html" import oge_forecast %}
 {% block title %}Успехи: {{ st.display_name }}{% endblock %}
 {% block body_class %}{% if umedu2 %}umedu-auth{% endif %}{% endblock %}
+{% block main_class %}{% if in_family or (school and fam) %} two-col-page{% endif %}{% endblock %}
 {% block content %}
 <div class="parent-page">
 {% if fam %}{% include "family/_bar.html" %}{% endif %}
+{# Десктоп (>=1024 px): слева сводка ребёнка, занятия, заметки «как думал» и успехи; справа прилипающая панель
+   настроек — тема в школе (4 класс), пароль ребёнка, класс (каркас layout.css). В DOM порядок прежний — настройки
+   идут между сводкой и остальным, как на телефоне (.side-middle: основной контент до и после панели). #}
+{% set has_side = in_family or (school and fam) %}
+<div class="{% if has_side %}two-col side-middle{% endif %}">
+<div class="col-main">
 <p class="eyebrow">👪 Для родителей · {{ site_name }}</p>
 {% if token and not linked %}
 <section class="card family-offer">
@@ -29,6 +36,16 @@
   </ul>
 </section>
 {% endif %}
+{% if primary %}
+<section class="card desk-only" aria-labelledby="child-activity">
+  <h2 id="child-activity">Занимался на сайте за 2 недели · {{ activity|selectattr('on')|list|length }} дн. из 14</h2>
+  <div class="act-days">{% for a in activity %}<span class="act-day {{ 'on' if a.on }}" title="{{ a.day.strftime('%d.%m') }}">{{ a.day.day }}</span>{% endfor %}</div>
+  <p class="small muted">Хороший ритм — 4–5 дней в неделю по 10–15 минут.</p>
+</section>
+{% endif %}
+</div>
+{% if has_side %}
+<div class="col-side">
 {% if school and fam %}
 <section class="card jr-school">
   <h2>Что сейчас проходим в школе?</h2>
@@ -93,6 +110,9 @@
   </form>
 </section>
 {% endif %}
+</div>
+{% endif %}
+<div class="col-main">
 
 {% if not primary %}
 <div class="grid grid-home">
@@ -247,5 +267,7 @@
 {% else %}
 <p class="muted small">Эту страницу видят только те, у кого есть ссылка. Если ссылка попала не туда — попросите преподавателя сделать новую, старая перестанет работать.</p>
 {% endif %}
+</div>
+</div>
 </div>
 {% endblock %}

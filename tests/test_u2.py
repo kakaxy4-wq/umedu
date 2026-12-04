@@ -316,7 +316,11 @@ def test_how_forecast_page(client, monkeypatch):  # noqa: F811
     assert f"2-я попытка: верно → шанс {p} %" in page
     assert 'href="/u2/how"' in client.get("/u2/subject/oge-math-2026").text
     today = client.get("/u2/today").text
-    assert 'href="/u2/how"' not in today                         # карточка — сама ссылка, вложенной не будет
+    # карточка прогноза — сама ссылка, вложенной ссылки в ней нет (вложенных <a> не бывает). С 1.6.9 «Как считается
+    # прогноз» на «Сегодня» стоит отдельной строкой под карточками — в панели десктопа (.desk-only)
+    cards = today.split('<a class="u2-card u2-link')[1:]
+    assert cards and all("/u2/how" not in c.split("</a>")[0] for c in cards)
+    assert '<a href="/u2/how">Как считается прогноз</a></p>' in today.split('class="col-side"')[1]
 
 
 def test_my_mistakes(client, monkeypatch):  # noqa: F811

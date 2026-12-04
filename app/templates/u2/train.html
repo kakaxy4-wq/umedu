@@ -2,6 +2,7 @@
 {% from "u2/_task.html" import task_body %}
 {% from "u2/_aid.html" import hints_block, why_field, status_chip %}
 {% block title %}{{ t.label }} · {{ c.title }}{% endblock %}
+{% block main_class %}{% if mode == 'gen' %}two-col-page{% endif %}{% endblock %}
 {% block extra_head %}{% if mode == 'code' %}
 <link rel="stylesheet" href="/static/vendor/codemirror/codemirror.css?v={{ v }}">
 {% endif %}{% endblock %}
@@ -43,6 +44,12 @@
 <p class="th-skip">Тема знакома? Решай сразу — задание ниже.</p>
 {% endif %}
 
+{# Задание с кратким ответом (gen) на десктопе (>=1024 px): слева условие и «Разобраться», справа прилипающая панель
+   ответа — результат, «объясни, как думал», поле ответа и подсказки (каркас layout.css). В DOM порядок прежний, поэтому
+   телефон не меняется; подсказка раскрывается под кнопкой и не толкает поле ответа. Остальные режимы (русский, Робот,
+   код) — в одну колонку, как были: обёртки без класса рамок не создают. #}
+<div class="{% if mode == 'gen' %}two-col{% endif %}">
+<div class="col-main">
 {% if mode == 'gen' %}
 <section class="u2-card u2-task">
   {{ task_body(text, variant) }}
@@ -106,6 +113,8 @@
   <a class="u2-btn" href="{{ theory.url }}">Вернуться к теории</a>
 </div>
 {% endif %}
+</div>
+<div class="col-side">
 {% if res and res.pending %}
 <section class="u2-card u2-res bad">
   <h2>Пока не то</h2>
@@ -136,6 +145,7 @@
   <form method="post" action="/u2/train/{{ c.id }}/{{ t.key }}" class="u2-card">
     <input type="hidden" name="csrf" value="{{ user.csrf }}">
     <input type="hidden" name="seed" value="{{ seed }}">
+    <p class="side-h desk-only">Твой ответ</p>
     {% if res and res.pending %}<input type="hidden" name="hint" value="1">{% endif %}
     {{ why_field() }}
     <div class="u2-pick-row">
@@ -145,6 +155,8 @@
   </form>
   {% endif %}
 {% endif %}
+</div>
+</div>
 {% endif %}
 {% endblock %}
 {% block scripts %}

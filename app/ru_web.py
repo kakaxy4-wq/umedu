@@ -129,7 +129,7 @@ async def ru_answer(request: Request, conn=Depends(get_db), user=Depends(auth.ch
     mode = data.get("mode") if data.get("mode") in ("comma", "spell", "arena", "review", "basis", "rule") else "comma"
     try:
         res = russian.answer(conn, sid, str(data.get("id", "")), data.get("answer"), mode,
-                             record=user["role"] == "student")
+                             record=user["role"] == "student", rule_shown=data.get("rule_shown") is True)
     except KeyError:
         raise HTTPException(404)
     res["notices"] = game.pop_notices(conn, sid) if user["role"] == "student" else []

@@ -123,7 +123,7 @@ def text(summary):
         else:
             lines.append("   сейчас открыт урок %d" % w["upto"])
         if w["fc"]:
-            lines.append("   🎯 прогноз ОГЭ: %d из %d — «%d»" % (w["fc"]["points"], w["fc"]["max"], w["fc"]["grade"]))
+            lines.append("   🎯 прогноз ОГЭ: " + forecast.report_points(w["fc"]))
         for a in w["alerts"][:3]:
             lines.append("   %s %s" % (a["emoji"], a["text"]))
     if config.BASE_URL:

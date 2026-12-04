@@ -656,25 +656,35 @@ def subject_view(conn, sid, grade, subject_id, today=None):
             "quarters": _quarters(program["id"], grade, subject_id, focus, today, solved) if program else []}
 
 
-def answer(conn, sid, task, given):
+def answer(conn, sid, task, given, why=""):
     """Пишет попытку и двигает расписание повторения.
 
     Возвращает (верно, следующее задание или None, пометка ученику или None).
     Вызывать внутри `with conn`.
     """
     ok = check(task, given)
-    note = record(conn, sid, task, ok, given)
+    scope = learn_aid.school_scope(task["grade"], task["subject"], True)
+    note = record(conn, sid, task, ok, given, scope=scope, why=why)
     focus = get_focus_topic(conn, sid, task["grade"], task["subject"])
     nxt = next_open(task["grade"], task["subject"], task["id"], _solved(conn, sid),
                     focus=focus, exclude=_recent(conn, sid))
     return ok, nxt, note
 
 
-def record(conn, sid, task, ok, given):
+def record(conn, sid, task, ok, given, *, scope=None, why=""):
     """Пишет попытку и ведёт расписание повторения. Возвращает пометку ученику или None."""
     conn.execute(
         "INSERT INTO primary_attempt (student_id, task_id, ok, given, created_at) VALUES (?, ?, ?, ?, ?)",
         (sid, task["id"], 1 if ok else 0, str(given or "")[:200], game.now_iso()))
+    level = 0
+    if scope:
+        # Первая ошибка оставляет подсказку открытой для второй попытки.
+        if ok or trailing_misses(conn, sid, task["id"]) >= 2:
+            level = learn_aid.hint_close(conn, sid, scope, task["id"], ok)
+        else:
+            level = learn_aid.hint_used(conn, sid, scope, task["id"])
+        if why:
+            learn_aid.note_save(conn, sid, scope, task["id"], why, ok, level, topic=task["topic"], prompt=task["prompt"])
     row = conn.execute("SELECT box, due FROM primary_review WHERE student_id = ? AND task_id = ?",
                        (sid, task["id"])).fetchone()
     if not ok:
@@ -684,7 +694,7 @@ def record(conn, sid, task, ok, given):
                      (sid, task["id"], due))
         return "Повторим завтра."
     if row and row["due"] <= config.today().isoformat():
-        box = row["box"] + 1
+        box = learn_aid.review_step(row["box"], level)
         if box >= len(REVIEW_INTERVALS):
             conn.execute("DELETE FROM primary_review WHERE student_id = ? AND task_id = ?", (sid, task["id"]))
             return "Выучено — больше не повторяем."

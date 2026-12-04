@@ -91,6 +91,20 @@ def code_attempt(conn, sid, seed, passed, code):
     return res
 
 
+def attempted_numbers(conn, sid):
+    """Номера с попытками в прежнем курсе, включая ошибки и тренировки старше 30 дней."""
+    from .content.checks import CHECK_BY_ID
+    from .content.oge import OGE_TASKS
+    tried = {r[0] for r in conn.execute("SELECT DISTINCT num FROM oge_drill WHERE student_id = ?", (sid,))}
+    tasks = {r[0] for r in conn.execute("SELECT DISTINCT task_id FROM task_attempts WHERE student_id = ?", (sid,))}
+    tried.update(t["oge"] for t in OGE_TASKS if t["id"] in tasks)
+    if conn.execute("SELECT 1 FROM robot_attempts WHERE student_id = ? LIMIT 1", (sid,)).fetchone():
+        tried.add(15)
+    if conn.execute("SELECT 1 FROM check_results WHERE student_id = ? AND check_id = 'oge1'", (sid,)).fetchone():
+        tried.update(int(topic.split()[0].lstrip("№")) for topic in CHECK_BY_ID["oge1"]["topics"])
+    return tried
+
+
 def stats(conn, sid):
     """По номеру: попыток и верных за 30 дней, освоен ли (последние три разных варианта — верно с первого раза)."""
     since = (config.today() - timedelta(days=30)).isoformat()

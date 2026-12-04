@@ -18,7 +18,7 @@ import time
 import urllib.request
 from datetime import datetime, timedelta
 
-from . import config, game, students, weekly
+from . import config, forecast, game, students, weekly
 from .db import connect, get_setting, set_setting
 
 log = logging.getLogger("codequest.parent_bot")
@@ -196,7 +196,7 @@ def child_text(w):
         for cid, right, total in w["checks"]:
             lines.append("• Проверка: %d из %d" % (right, total))
     if w["fc"]:
-        lines.append("🎯 Прогноз ОГЭ по информатике: %d из %d баллов — «%d»" % (w["fc"]["points"], w["fc"]["max"], w["fc"]["grade"]))
+        lines.append("🎯 Прогноз ОГЭ по информатике: " + forecast.report_points(w["fc"]))
     if config.BASE_URL:
         lines.append("Подробнее: %s/family/child/%d" % (config.BASE_URL, st["id"]))
     return "\n".join(lines)

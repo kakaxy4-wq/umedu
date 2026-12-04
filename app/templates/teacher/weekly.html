@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import self_note %}
 {% from "_macros.html" import csrf_field %}
 {% block title %}Сводка недели{% endblock %}
 {% block content %}
@@ -21,7 +22,7 @@
       {% if r.plans %}<li>📅 План дня выполнен: {{ r.plans }}</li>{% endif %}
       {% if r.oge %}<li>🎲 Тренажёр ОГЭ: {{ r.oge }} вариантов</li>{% endif %}
       {% if r.robot %}<li>🤖 Робот ОГЭ: {{ r.robot }}</li>{% endif %}
-      {% if r.fc %}<li>🎯 Прогноз ОГЭ: <b>{{ r.fc.points }} из {{ r.fc.max }}</b> — «{{ r.fc.grade }}»</li>{% endif %}
+      {% if r.fc %}<li>🎯 Прогноз ОГЭ: <b>{{ r.fc.points }} из {{ r.fc.max }}</b> — «{{ r.fc.grade }}» {{ self_note(r.fc) }}</li>{% endif %}
       {% if r.ru[0] %}<li>📖 Русский: {{ r.ru[0] }} ответов, верно {{ r.ru[1] }}%</li>{% endif %}
       {% if r.homework %}<li>📬 Домашек сдано: {{ r.homework }}</li>{% endif %}
       {% for cid, right, total in r.checks %}<li>📝 Проверка {{ cid }}: {{ right }}/{{ total }}</li>{% endfor %}

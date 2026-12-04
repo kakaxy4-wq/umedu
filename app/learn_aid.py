@@ -17,6 +17,8 @@ KNOW_MAX_WRONG = 1       # «знаю» — не больше одной оши�
 NOTE_MAX = 500
 HINT_LEVELS = 2          # 1 — минимальный намёк, 2 — полная подсказка (ответ не раскрывает)
 
+HINT_INFLUENCE = (1.0, 0.6, 0.3)  # доля обычного шага модели после верного ответа
+
 STATUS_TITLE = {"know": "знаю", "gap": "нужно разобраться"}
 
 
@@ -177,6 +179,19 @@ def gap_first(tasks, status):
 
 
 # ------------------------------------------------------------------ подсказка-минимум
+def hint_weight(level):
+    """Доля шага модели для верного ответа с этим уровнем подсказки."""
+    return HINT_INFLUENCE[level]
+
+
+def review_step(box, level):
+    """Коробка после верного ответа в срок. Без подсказки — шаг вперёд, после намёка
+    остаёмся на месте, после полной — шаг назад. Ниже коробки 0 (повтор завтра) не опускаемся.
+    Шаг за последнюю коробку завершает повторение. При ошибке всегда сбрасываем в 0.
+    """
+    return max(0, box + 1 - level)
+
+
 def _answer_tokens(answers):
     return [str(a).strip().lower() for a in answers if len(str(a).strip()) >= 2]
 
@@ -237,9 +252,14 @@ def hint_next(conn, sid, scope, task_id, levels=HINT_LEVELS):
     cur = hint_used(conn, sid, scope, task_id)
     if cur >= levels:
         return cur
-    conn.execute("INSERT OR IGNORE INTO hint_log (student_id, scope, task_id, level, created_at) VALUES (?, ?, ?, ?, ?)",
-                 (sid, scope, str(task_id), cur + 1, _now()))
+    hint_open(conn, sid, scope, task_id, cur + 1)
     return cur + 1
+
+
+def hint_open(conn, sid, scope, task_id, level):
+    """Записать показанный уровень. В старом русском тренажёре правило открывается сразу целиком."""
+    conn.execute("INSERT OR IGNORE INTO hint_log (student_id, scope, task_id, level, created_at) VALUES (?, ?, ?, ?, ?)",
+                 (sid, scope, str(task_id), level, _now()))
 
 
 def hints_shown(conn, sid, scope, task_id, texts):
@@ -250,11 +270,10 @@ def hints_shown(conn, sid, scope, task_id, texts):
 
 def hint_close(conn, sid, scope, task_id, ok):
     """Ответ дан: открытые подсказки закрываются этим ответом. Возвращает взятый уровень (0 — без подсказки)."""
-    level = hint_used(conn, sid, scope, task_id)
-    if level:
-        conn.execute("UPDATE hint_log SET closed_at = ?, ok = ? WHERE student_id = ? AND scope = ? AND task_id = ? "
-                     "AND closed_at IS NULL", (datetime.now().isoformat(timespec="microseconds"), 1 if ok else 0, sid, scope, str(task_id)))
-    return level
+    rows = conn.execute("UPDATE hint_log SET closed_at = ?, ok = ? WHERE student_id = ? AND scope = ? "
+                        "AND task_id = ? AND closed_at IS NULL RETURNING level",
+                        (datetime.now().isoformat(timespec="microseconds"), int(ok), sid, scope, str(task_id)))
+    return max((row[0] for row in rows), default=0)
 
 
 def hint_stats(conn, sid, days=14):

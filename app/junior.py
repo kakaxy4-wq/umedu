@@ -8,16 +8,14 @@
 """
 import ast
 import re
-from datetime import timedelta
 
-from . import config, figure_safe, game, learn_aid, theory
+from . import config, figure_safe, learn_aid, theory
 from .content.junior_gen import count_solved as _gen_count
 from .content.junior_gen import has_kinds as _gen_has
 from .content.junior_gen import make_random as _gen_random
 from .content.junior_gen import task_by_id as _gen_task
 from .content.junior_tasks import TASKS
 
-REVIEW_INTERVALS = [1, 3, 7, 14]
 SUBJECT_DAY_MINUTES = 15
 TASK_MINUTES = 3
 
@@ -47,7 +45,7 @@ _EXAM_SLUG = {"math": "math", "russian": "rus", "geom": "geom", "phys": "phys", 
 _SUBJECT_BY_SLUG = {v: k for k, v in _EXAM_SLUG.items()}
 
 # Как у начальной школы: ОГЭ, Python, игры и модели скрыты.
-from .primary import hidden_path  # noqa: F401  — тот же список путей
+from .primary import REVIEW_INTERVALS, hidden_path, record, trailing_misses  # noqa: F401  — общие повторы 3–8 классов
 
 
 def norm(text, keep_punct=False):
@@ -387,17 +385,6 @@ def first_open_for_theory(conn, sid, grade, subject, key):
     return next((t for t in pool if t["id"] not in done), pool[0] if pool else None)
 
 
-def trailing_misses(conn, sid, task_id):
-    n = 0
-    for (ok,) in conn.execute(
-            "SELECT ok FROM primary_attempt WHERE student_id = ? AND task_id = ? ORDER BY id DESC LIMIT 2",
-            (sid, task_id)):
-        if ok:
-            break
-        n += 1
-    return n
-
-
 def hint_for(task):
     # конкретная подсказка задания (если она не выдаёт ответ) важнее общей фразы
     own = str(task.get("hint") or "").strip()
@@ -479,39 +466,16 @@ def subject_view(conn, sid, grade, subject_id):
             "pct": round(100 * done / total) if total else 0, "resume": resume}
 
 
-def answer(conn, sid, task, given):
+def answer(conn, sid, task, given, why=""):
     ok = check(task, given)
-    note = record(conn, sid, task, ok, given)
+    scope = learn_aid.school_scope(task["grade"], task["subject"], False)
+    note = record(conn, sid, task, ok, given, scope=scope, why=why)
     offer = False
     tkey = theory_key_of(task)
     if tkey:
         offer = theory.note_answer(conn, sid, exam_id_of(task["grade"], task["subject"]), tkey, ok)
     nxt = next_open(task["grade"], task["subject"], task["id"], _solved(conn, sid))
     return ok, nxt, note, offer
-
-
-def record(conn, sid, task, ok, given):
-    conn.execute(
-        "INSERT INTO primary_attempt (student_id, task_id, ok, given, created_at) VALUES (?, ?, ?, ?, ?)",
-        (sid, task["id"], 1 if ok else 0, str(given or "")[:200], game.now_iso()))
-    row = conn.execute("SELECT box, due FROM primary_review WHERE student_id = ? AND task_id = ?",
-                       (sid, task["id"])).fetchone()
-    if not ok:
-        due = (config.today() + timedelta(days=1)).isoformat()
-        conn.execute("INSERT INTO primary_review (student_id, task_id, box, due) VALUES (?, ?, 0, ?) "
-                     "ON CONFLICT(student_id, task_id) DO UPDATE SET box = 0, due = excluded.due",
-                     (sid, task["id"], due))
-        return "Повторим завтра."
-    if row and row["due"] <= config.today().isoformat():
-        box = row["box"] + 1
-        if box >= len(REVIEW_INTERVALS):
-            conn.execute("DELETE FROM primary_review WHERE student_id = ? AND task_id = ?", (sid, task["id"]))
-            return "Выучено — больше не повторяем."
-        due = (config.today() + timedelta(days=REVIEW_INTERVALS[box])).isoformat()
-        conn.execute("UPDATE primary_review SET box = ?, due = ? WHERE student_id = ? AND task_id = ?",
-                     (box, due, sid, task["id"]))
-        return "Повторим через %d дн." % REVIEW_INTERVALS[box]
-    return None
 
 
 def next_open(grade, subject, current_id, solved):

@@ -26,8 +26,11 @@
 {% else %}
 <p>5–7 вопросов, ~3 минуты, это не оценка: по результату тема получит отметку «знаю» или «нужно разобраться».</p>
 <form action="{{ action }}" method="post">
+  {# Набор и № попытки сервер не запоминает при заходе (GET ничего не пишет в базу): они едут в форме. #}
   <input type="hidden" name="csrf" value="{{ user.csrf }}">
   <input type="hidden" name="check" value="{{ check_id }}">
+  <input type="hidden" name="items" value="{{ entry_items }}">
+  <input type="hidden" name="attempt" value="{{ attempt }}">
   {% for q in items %}
   {% set name = 'a' ~ loop.index0 %}
   <section class="u2-card entry-question" role="group" aria-labelledby="{{ name }}-title {{ name }}-prompt">

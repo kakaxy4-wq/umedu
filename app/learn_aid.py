@@ -57,6 +57,11 @@ def entry_ready(mod, grade, subject, topic):
     return n >= ENTRY_MIN
 
 
+def entry_rng(*parts):
+    """Детерминированный генератор набора: ученик + область + тема (+ номер попытки)."""
+    return random.Random("|".join(str(p) for p in parts))
+
+
 def pick_entry_tasks(mod, grade, subject, topic, rng=None):
     """5–7 заданий темы: сначала статика (перемешана), недостающее добирает генератор того же вида."""
     rng = rng or random
@@ -70,7 +75,7 @@ def pick_entry_tasks(mod, grade, subject, topic, rng=None):
         for _ in range(30):
             if len(out) >= ENTRY_MIN + 1:
                 break
-            task = primary_gen.make_random(grade, subject, seen, kinds=kinds)
+            task = primary_gen.make_random(grade, subject, seen, kinds=kinds, rng=rng)
             if task and task["id"] not in seen:
                 seen.add(task["id"])
                 out.append(task)
@@ -78,7 +83,8 @@ def pick_entry_tasks(mod, grade, subject, topic, rng=None):
 
 
 def entry_open(conn, sid, scope, topic):
-    """Начатая, но не сданная проверка этой темы этого ученика."""
+    """Начатая, но не сданная проверка этой темы этого ученика. С 1.6.8 GET страницу не создаёт,
+    попадаются только строки, открытые при заходе до обновления, — их досдаём."""
     return conn.execute("SELECT * FROM entry_check WHERE student_id = ? AND scope = ? AND topic = ? "
                         "AND finished_at IS NULL ORDER BY id DESC LIMIT 1", (sid, scope, str(topic))).fetchone()
 
@@ -113,6 +119,24 @@ def entry_finish(conn, sid, check_id, oks, answers):
     if not cur.rowcount:
         return None
     return {"right": right, "total": total, "status": status}
+
+
+def entry_count(conn, sid, scope, topic):
+    """Сколько проверок темы ученик уже сдал. Это же номер следующей попытки: из него строится набор
+    и он едет в форме, поэтому повторный POST старой формы второй записи не создаёт."""
+    return conn.execute("SELECT COUNT(*) FROM entry_check WHERE student_id = ? AND scope = ? AND topic = ? "
+                        "AND finished_at IS NOT NULL", (sid, scope, str(topic))).fetchone()[0]
+
+
+def entry_submit(conn, sid, scope, topic, items, oks, answers, attempt):
+    """Строка проверки появляется только при отправке ответов: создать и сразу завершить.
+    attempt — номер попытки, для которой собран набор (сколько было сдано, когда открыли страницу).
+    Не совпал с текущим — форму уже сдали (повторный POST) или подделали, ничего не пишем.
+    Возвращает (итог как entry_finish, id строки)."""
+    if attempt != entry_count(conn, sid, scope, topic):
+        return None, None
+    cid = entry_create(conn, sid, scope, topic, items)
+    return entry_finish(conn, sid, cid, oks, answers), cid
 
 
 def status_map(conn, sid, scope):

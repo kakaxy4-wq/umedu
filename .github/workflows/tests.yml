@@ -5,6 +5,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Полная история: tests/test_learn_aid.py читает схему 2b0235f через `git show`
+          # (проверка миграции рабочей базы); с глубиной по умолчанию (1) коммита в клоне нет.
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

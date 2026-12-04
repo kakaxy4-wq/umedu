@@ -979,11 +979,33 @@ def _check_target(conn, user, exam_id, raw):
     return sid, key
 
 
-def _pick_entry_seeds(conn, sid, exam_id, key):
+def _form_int(value):
+    """Целое из поля формы или None."""
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _entry_post_target(conn, form, sid, scope, topic):
+    """Куда относится отправленная форма входной проверки: (открытая строка или None, № попытки из формы).
+    None — поле check чужое, битое или эта проверка уже сдана: форму не принимаем. check пустой или 0 —
+    набор едет скрытым полем items, строку создаст entry_submit (запись только при отправке ответов)."""
+    raw = str(form.get("check", "") or "").strip()
+    if raw in ("", "0"):
+        return None, _form_int(form.get("attempt"))
+    row = learn_aid.entry_row(conn, sid, raw)
+    if not row or row["finished_at"] or row["scope"] != scope or row["topic"] != topic:
+        return None
+    return row, None
+
+
+def _pick_entry_seeds(conn, sid, exam_id, key, rng=None):
     """5 вариантов номера с разными условиями (по отпечатку), не повторяющие недавние."""
+    rng = rng or random
     avoid, seeds, fps = set(_recent_fps(conn, sid)), [], set()
     for _ in range(300):
-        seed = random.randrange(1, 10 ** 6)
+        seed = rng.randrange(1, 10 ** 6)
         fp = _variant_fp(exam_id, key, seed)
         if not fp or fp in fps or fp in avoid and len(seeds) < learn_aid.ENTRY_MIN - 1:
             continue
@@ -996,17 +1018,31 @@ def _pick_entry_seeds(conn, sid, exam_id, key):
     return seeds
 
 
+def _entry_form_seeds(exam_id, key, raw):
+    """Сиды вариантов из скрытого поля формы: 5–7 разных, каждый собирается в вариант. Иначе — пусто."""
+    try:
+        seeds = json.loads(raw) if isinstance(raw, str) else None
+    except ValueError:
+        seeds = None
+    if not isinstance(seeds, list) or not all(type(s) is int for s in seeds):
+        return []
+    if not learn_aid.ENTRY_MIN <= len(seeds) <= learn_aid.ENTRY_MAX or len(set(seeds)) != len(seeds):
+        return []
+    return seeds if all(0 < s < 10 ** 6 and _variant_fp(exam_id, key, s) for s in seeds) else []
+
+
 @router.get("/check/{exam_id}/{raw}", response_class=HTMLResponse)
 def u2_check(exam_id: str, raw: str, request: Request, conn=Depends(get_db), user=Depends(_entry_student)):
+    """GET ничего не пишет в entry_check: сиды детерминированы по (ученик, номер, № попытки) и едут
+    в форме скрытым полем — строка появляется только при отправке ответов."""
     sid, key = _check_target(conn, user, exam_id, raw)
-    row = learn_aid.entry_open(conn, sid, exam_id, key)
+    attempt = learn_aid.entry_count(conn, sid, exam_id, key)
+    row = learn_aid.entry_open(conn, sid, exam_id, key)          # начата до 1.6.8 — досдаём её
     seeds = json.loads(row["tasks"]) if row else []
-    if seeds:
-        cid = row["id"]
-    else:
-        seeds = _pick_entry_seeds(conn, sid, exam_id, key)
-        with conn:
-            cid = learn_aid.entry_create(conn, sid, exam_id, key, seeds)
+    cid = row["id"] if seeds else 0
+    if not seeds:
+        seeds = _pick_entry_seeds(conn, sid, exam_id, key,
+                                  rng=learn_aid.entry_rng(sid, exam_id, key, attempt))
     exam = em.load(exam_id)
     items = []
     for sd in seeds:
@@ -1014,7 +1050,8 @@ def u2_check(exam_id: str, raw: str, request: Request, conn=Depends(get_db), use
         items.append({"text": oge_drill.rich(v["text"]), "variant": oge_gen.public(v)})
     t = _task_info(exam, key)
     return _page(request, conn, user, "today", "u2/entry.html", topic="%s · %s" % (t["label"], t["title"]),
-                 check_id=cid, res=None, action="/u2/check/%s/%s" % (exam_id, key),
+                 check_id=cid, entry_items=json.dumps(seeds), attempt=attempt, res=None,
+                 action="/u2/check/%s/%s" % (exam_id, key),
                  back_url="/u2/train/%s/%s" % (exam_id, key), course={"title": _card(_enrolled(conn, sid, exam_id), {}, config.today())["title"]},
                  items=items, oge=True)
 
@@ -1023,11 +1060,15 @@ def u2_check(exam_id: str, raw: str, request: Request, conn=Depends(get_db), use
 async def u2_check_submit(exam_id: str, raw: str, request: Request, conn=Depends(get_db),
                           user=Depends(_entry_student)):
     sid, key = _check_target(conn, user, exam_id, raw)
+    url = "/u2/check/%s/%s" % (exam_id, key)
     form = await request.form()
-    row = learn_aid.entry_row(conn, sid, form.get("check", ""))
-    if not row or row["finished_at"] or row["scope"] != exam_id or row["topic"] != str(key):
-        return back("/u2/check/%s/%s" % (exam_id, key))
-    seeds = json.loads(row["tasks"])
+    target = _entry_post_target(conn, form, sid, exam_id, str(key))
+    if not target:
+        return back(url)
+    row, attempt = target
+    seeds = json.loads(row["tasks"]) if row else _entry_form_seeds(exam_id, key, form.get("items"))
+    if not seeds:
+        return back(url)
     given = [str(form.get("a%d" % i, ""))[:100] for i in range(len(seeds))]
     detail, oks = [], []
     for sd, g in zip(seeds, given):
@@ -1037,13 +1078,16 @@ async def u2_check_submit(exam_id: str, raw: str, request: Request, conn=Depends
         detail.append({"prompt": oge_drill.rich(v["text"]), "variant": oge_gen.public(v),
                        "given": g, "ok": ok, "answer": v["answer"], "explain": v["explain"]})
     with conn:
-        out = learn_aid.entry_finish(conn, sid, row["id"], oks, given)
+        if row:
+            out, cid = learn_aid.entry_finish(conn, sid, row["id"], oks, given), row["id"]
+        else:
+            out, cid = learn_aid.entry_submit(conn, sid, exam_id, key, seeds, oks, given, attempt)
     if not out:
-        return back(f"/u2/check/{exam_id}/{key}")
+        return back(url)
     exam = em.load(exam_id)
     t = _task_info(exam, key)
     return _page(request, conn, user, "today", "u2/entry.html", topic="%s · %s" % (t["label"], t["title"]),
-                 check_id=row["id"], items=[], oge=True,
+                 check_id=cid, items=[], oge=True,
                  res={**out, "detail": detail, "theory_url": f"/u2/learn/{exam_id}/{key}" if theory.get(exam_id, key) else "",
                       "practice_url": "/u2/train/%s/%s" % (exam_id, key)},
                  action="", back_url="/u2/train/%s/%s" % (exam_id, key),
@@ -1360,6 +1404,22 @@ def _entry_items(mod, row):
     return tasks if all(tasks) else []
 
 
+def _entry_form_tasks(mod, grade, subject_id, topic, raw):
+    """Задания входной проверки из скрытого поля формы: 5–7 разных id этой темы, класса и предмета.
+    Иначе — пусто: форму подделали или она от другой страницы."""
+    try:
+        ids = json.loads(raw) if isinstance(raw, str) else None
+    except ValueError:
+        ids = None
+    if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+        return []
+    if not learn_aid.ENTRY_MIN <= len(ids) <= learn_aid.ENTRY_MAX or len(set(ids)) != len(ids):
+        return []
+    tasks = [mod.get_task(i) for i in ids]
+    return tasks if all(tasks) and all(t["topic"] == topic and t["grade"] == grade and t["subject"] == subject_id
+                                       for t in tasks) else []
+
+
 def _entry_theory(mod, st, subject_id, topic):
     if mod is not junior:
         return ""
@@ -1369,16 +1429,18 @@ def _entry_theory(mod, st, subject_id, topic):
 
 @router.get("/entry/{subject_id}/{n}", response_class=HTMLResponse)
 def u2_entry(subject_id: str, n: str, request: Request, conn=Depends(get_db), user=Depends(_entry_student)):
+    """GET ничего не пишет в entry_check: набор детерминирован по (ученик, тема, № попытки) и едет
+    в форме скрытым полем — строка появляется только при отправке ответов."""
     sid, st, mod, topic, scope = _entry_target(conn, user, subject_id, n)
-    row = learn_aid.entry_open(conn, sid, scope, topic)
+    attempt = learn_aid.entry_count(conn, sid, scope, topic)
+    row = learn_aid.entry_open(conn, sid, scope, topic)          # начата до 1.6.8 — досдаём её
     tasks = _entry_items(mod, row) if row else []
+    cid = row["id"] if tasks else 0
     if not tasks:
-        tasks = learn_aid.pick_entry_tasks(mod, st["grade"], subject_id, topic)
-        with conn:
-            cid = learn_aid.entry_create(conn, sid, scope, topic, [t["id"] for t in tasks])
-    else:
-        cid = row["id"]
-    return _page(request, conn, user, "subjects", "u2/entry.html", topic=topic, check_id=cid, res=None,
+        tasks = learn_aid.pick_entry_tasks(mod, st["grade"], subject_id, topic,
+                                           rng=learn_aid.entry_rng(sid, scope, topic, attempt))
+    return _page(request, conn, user, "subjects", "u2/entry.html", topic=topic, check_id=cid,
+                 entry_items=json.dumps([t["id"] for t in tasks]), attempt=attempt, res=None,
                  action="/u2/entry/%s/%s" % (subject_id, n), back_url="/u2/p/%s" % subject_id,
                  course=mod.SUBJECT_BY_ID[subject_id], items=[mod.public(t) for t in tasks], oge=False)
 
@@ -1387,24 +1449,30 @@ def u2_entry(subject_id: str, n: str, request: Request, conn=Depends(get_db), us
 async def u2_entry_submit(subject_id: str, n: str, request: Request, conn=Depends(get_db),
                           user=Depends(_entry_student)):
     sid, st, mod, topic, scope = _entry_target(conn, user, subject_id, n)
+    url = "/u2/entry/%s/%s" % (subject_id, n)
     form = await request.form()
-    row = learn_aid.entry_row(conn, sid, form.get("check", ""))
-    if not row or row["finished_at"] or row["scope"] != scope or row["topic"] != topic:
-        return back("/u2/entry/%s/%s" % (subject_id, n))
-    tasks = _entry_items(mod, row)
+    target = _entry_post_target(conn, form, sid, scope, topic)
+    if not target:
+        return back(url)
+    row, attempt = target
+    tasks = _entry_items(mod, row) if row else _entry_form_tasks(mod, st["grade"], subject_id, topic,
+                                                                   form.get("items"))
     if not tasks:
-        return back("/u2/entry/%s/%s" % (subject_id, n))
+        return back(url)
     given = [str(form.get("a%d" % i, ""))[:100] for i in range(len(tasks))]
     oks = [mod.check(t, g) for t, g in zip(tasks, given)]
     with conn:
-        out = learn_aid.entry_finish(conn, sid, row["id"], oks, given)
+        if row:
+            out, cid = learn_aid.entry_finish(conn, sid, row["id"], oks, given), row["id"]
+        else:
+            out, cid = learn_aid.entry_submit(conn, sid, scope, topic, [t["id"] for t in tasks], oks, given, attempt)
         if out and out["status"] == "gap" and mod is junior:
             junior.update_day_after_gap(conn, sid, st["grade"], subject_id, topic)
     if not out:
-        return back(f"/u2/entry/{subject_id}/{n}")
+        return back(url)
     detail = [{"prompt": t["prompt"], "given": g, "ok": ok, "answer": t["accept"][0], "explain": t["explain"]}
               for t, g, ok in zip(tasks, given, oks)]
-    return _page(request, conn, user, "subjects", "u2/entry.html", topic=topic, check_id=row["id"], items=[],
+    return _page(request, conn, user, "subjects", "u2/entry.html", topic=topic, check_id=cid, items=[],
                  res={**out, "detail": detail, "theory_url": _entry_theory(mod, st, subject_id, topic),
                       "practice_url": "/u2/p/%s/%s" % (subject_id, tasks[0]["id"])},
                  action="", back_url="/u2/p/%s" % subject_id, course=mod.SUBJECT_BY_ID[subject_id], oge=False)

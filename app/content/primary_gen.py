@@ -800,11 +800,13 @@ def _register_lit_kinds():
 _register_lit_kinds()
 
 
-def make_random(grade, subject="math", exclude=(), tries=12, kinds=None):
+def make_random(grade, subject="math", exclude=(), tries=12, kinds=None, rng=None):
     """Случайный нерешённый вариант предмета. exclude — уже решённые и текущий id.
     kinds — если задан, выбирать только из этих видов (например, виды выбранной темы):
-    берём пересечение с тем, что доступно для класса и предмета."""
+    берём пересечение с тем, что доступно для класса и предмета. rng — для повторяемого набора."""
     import random
+    if rng is None:
+        rng = random
     avail = KINDS_BY_SUBJECT.get((grade, subject), ())
     if kinds is None:
         wanted = avail
@@ -814,7 +816,7 @@ def make_random(grade, subject="math", exclude=(), tries=12, kinds=None):
     if not pool:
         return None
     for _ in range(tries):
-        task = _RANDOM[random.choice(pool)](random, grade)
+        task = _RANDOM[rng.choice(pool)](rng, grade)
         if task and task["id"] not in exclude:
             return task
     return None

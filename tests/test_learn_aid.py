@@ -1,10 +1,12 @@
 """Входные проверки, подсказки и пояснения в школе и на ОГЭ."""
 import ast
+import html
 import json
 import re
 import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -32,8 +34,27 @@ def _student(client, sid):
     return _token(client.get("/u2/subjects").text)
 
 
-def _check_id(page):
-    return int(re.search(r'name="check" value="(\d+)"', page).group(1))
+def _hidden(page, name):
+    """Значение скрытого поля формы."""
+    return html.unescape(re.search(r'name="%s" value="([^"]*)"' % name, page).group(1))
+
+
+def _entry_form(page):
+    """Скрытые поля формы входной проверки — как их отправит браузер вместе с ответами."""
+    return {name: _hidden(page, name) for name in ("check", "items", "attempt")}
+
+
+def _entry_items(page):
+    return json.loads(_hidden(page, "items"))
+
+
+def _entry_rows(conn, sid, scope=None, topic=None):
+    """Строки entry_check ученика — все или одной области и темы — по порядку."""
+    sql, args = "SELECT * FROM entry_check WHERE student_id = ?", [sid]
+    if scope:
+        sql += " AND scope = ? AND topic = ?"
+        args += [scope, topic]
+    return conn.execute(sql + " ORDER BY id", args).fetchall()
 
 
 def _tables(conn):
@@ -98,33 +119,163 @@ def test_school_entry_and_plan(client, grade, mod, number):
         # План уже зафиксирован при заходе с главной до входной проверки.
         assert client.get("/u2/today").status_code == 200
     for status, wrong in (("know", 0), ("gap", 3)):
-        page = client.get(url)
-        assert page.status_code == 200 and f"Входная проверка: {topic}" in page.text
-        check = _check_id(page.text)
-        assert _check_id(client.get(url).text) == check
-        row = learn_aid.entry_open(conn, sid, scope, topic)
-        assert row["id"] == check
-        tasks = [mod.get_task(tid) for tid in json.loads(row["tasks"])]
+        before = len(_entry_rows(conn, sid, scope, topic))
+        page = client.get(url).text
+        assert f"Входная проверка: {topic}" in page
+        assert _entry_items(client.get(url).text) == _entry_items(page)     # обновление страницы — тот же набор
+        assert len(_entry_rows(conn, sid, scope, topic)) == before          # GET ничего не пишет
+        items = _entry_items(page)
+        tasks = [mod.get_task(tid) for tid in items]
         assert 5 <= len(tasks) <= 7 and all(t["topic"] == topic for t in tasks)
-        data = {"csrf": csrf, "check": check}
+        data = {**_entry_form(page), "csrf": csrf}
         for i, t in enumerate(tasks):
-            assert f'name="a{i}"' in page.text
+            assert f'name="a{i}"' in page
             if t["choices"]:
-                assert f'type="radio" name="a{i}"' in page.text
+                assert f'type="radio" name="a{i}"' in page
             data[f"a{i}"] = "ошибка" if i < wrong else t["accept"][0]
         result = client.post(url, data=data)
         assert result.status_code == 200 and f"Верно {len(tasks) - wrong} из {len(tasks)}" in result.text
         assert result.text.count("Правильный ответ:") == wrong
         assert 'Тренировать тему' in result.text and ("Разобраться</a>" in result.text) == (grade == 8)
-        row = dict(learn_aid.entry_row(conn, sid, check))
+        rows = _entry_rows(conn, sid, scope, topic)
+        assert len(rows) == before + 1                                    # ровно одна новая — и завершённая
+        row = dict(rows[-1])
+        assert row["finished_at"] and row["tasks"] == json.dumps(items)
         assert (row["status"], row["right_count"], row["total"]) == (status, len(tasks) - wrong, len(tasks))
         assert f'entry-chip {status}' in client.get("/u2/p/math").text
-        repeated = client.post(url, data={"csrf": csrf, "check": check}, follow_redirects=False)
-        assert repeated.status_code == 303 and dict(learn_aid.entry_row(conn, sid, check)) == row
+        repeated = client.post(url, data=data, follow_redirects=False)
+        assert repeated.status_code == 303
+        assert [dict(r) for r in _entry_rows(conn, sid, scope, topic)] == [dict(r) for r in rows]
     if grade == 8:
         plan = junior.today_plan(conn, sid, grade)
         first = next(t for t in plan["items"] if t["subject"] == "math" and t["kind"] == "task")
         assert (first["topic"], first["why"]) == (topic, "пробел")
+
+
+@pytest.fixture(params=["school", "oge"])
+def entry_case(client, request):
+    """Страница входной проверки — тема начальной школы и номер ОГЭ: адрес и как ответить на всё верно."""
+    if request.param == "school":
+        _child(client, 4, "once4", "Ученик")
+        sid = sid_of("once4")
+        return SimpleNamespace(
+            csrf=_student(client, sid), sid=sid, school=True, url="/u2/entry/math/3",
+            scope=learn_aid.school_scope(4, "math", True), topic=learn_aid.topics_of(primary, 4, "math")[2],
+            answers=lambda items: {f"a{i}": primary.get_task(tid)["accept"][0] for i, tid in enumerate(items)})
+    from app import u2_web
+    exam_id = "oge-math-2026"
+    csrf = login(client, "student")
+    client.post("/u2/start", data={"csrf": csrf, "exam_id": exam_id, "goal": 4})
+    return SimpleNamespace(
+        csrf=csrf, sid=sid_of(), school=False, url=f"/u2/check/{exam_id}/9", scope=exam_id, topic="9",
+        answers=lambda seeds: {f"a{i}": u2_web._variant(exam_id, 9, s)["answer"] for i, s in enumerate(seeds)})
+
+
+def test_entry_row_only_on_submit_and_one_per_form(client, entry_case):
+    """GET страницы входной проверки ничего не пишет; POST создаёт ровно одну завершённую строку;
+    повторный POST той же формы (двойное нажатие, обновление страницы результата) второй не создаёт."""
+    conn = connect()
+    page = client.get(entry_case.url).text
+    assert _entry_items(client.get(entry_case.url).text) == _entry_items(page)   # два захода — один набор
+    assert _entry_rows(conn, entry_case.sid) == []
+    data = {**_entry_form(page), "csrf": entry_case.csrf, **entry_case.answers(_entry_items(page))}
+    result = client.post(entry_case.url, data=data)
+    items = _entry_items(page)
+    assert result.status_code == 200 and f"Верно {len(items)} из {len(items)}" in result.text
+    rows = _entry_rows(conn, entry_case.sid)
+    assert len(rows) == 1
+    assert (rows[0]["finished_at"] is not None, rows[0]["status"], rows[0]["tasks"]) == (True, "know", json.dumps(items))
+    assert learn_aid.status_map(conn, entry_case.sid, entry_case.scope) == {entry_case.topic: "know"}
+    repeated = client.post(entry_case.url, data=data, follow_redirects=False)
+    assert repeated.status_code == 303
+    assert [tuple(r) for r in _entry_rows(conn, entry_case.sid)] == [tuple(r) for r in rows]
+
+
+def test_entry_retake_is_a_new_attempt(client, entry_case):
+    """После сдачи новый заход — следующая попытка: пишется отдельной строкой, старая не трогается."""
+    conn = connect()
+    page = client.get(entry_case.url).text
+    first = client.post(entry_case.url, data={**_entry_form(page), "csrf": entry_case.csrf,
+                                              **entry_case.answers(_entry_items(page))})
+    assert first.status_code == 200
+    page = client.get(entry_case.url).text
+    assert _hidden(page, "attempt") == "1" and len(_entry_rows(conn, entry_case.sid)) == 1   # и снова без записи
+    result = client.post(entry_case.url, data={**_entry_form(page), "csrf": entry_case.csrf,
+                                               **entry_case.answers(_entry_items(page))})
+    assert result.status_code == 200
+    assert len(_entry_rows(conn, entry_case.sid, entry_case.scope, entry_case.topic)) == 2
+
+
+def test_entry_post_without_valid_form_writes_nothing(client, entry_case):
+    """POST без набора, с битым набором, с заданиями другой темы, с чужим № попытки или чужой проверкой
+    запись не создаёт — форма возвращается на страницу."""
+    conn = connect()
+    page = client.get(entry_case.url).text
+    items = _entry_items(page)
+    data = {**_entry_form(page), "csrf": entry_case.csrf, **entry_case.answers(items)}
+    forged = [{"csrf": entry_case.csrf},                                   # совсем без набора
+              {k: v for k, v in data.items() if k != "items"},
+              {**data, "items": "не json"},
+              {**data, "items": json.dumps(items[:2])},                    # меньше пяти вопросов
+              {**data, "items": json.dumps(items[:1] * len(items))},       # повторы
+              {**data, "attempt": "3"},                                    # № попытки не тот, что на странице
+              {**data, "check": "99999"}]                                  # чужая или несуществующая проверка
+    if entry_case.school:
+        other = [t["id"] for t in primary.tasks_for(4, "math") if t["topic"] != entry_case.topic]
+        assert len(other) >= len(items)
+        forged.append({**data, "items": json.dumps(other[:len(items)])})   # задания другой темы
+    for form in forged:
+        assert client.post(entry_case.url, data=form, follow_redirects=False).status_code == 303, form
+    assert _entry_rows(conn, entry_case.sid) == []
+
+
+def test_entry_opened_before_update_is_finished_on_submit(client, entry_case):
+    """Незавершённая строка, созданная при заходе старой версией: GET показывает её же и не плодит новые,
+    POST завершает её, повторный POST ничего не меняет."""
+    conn = connect()
+    items = _entry_items(client.get(entry_case.url).text)
+    with connect() as writer:
+        cid = learn_aid.entry_create(writer, entry_case.sid, entry_case.scope, entry_case.topic, items)
+    page = client.get(entry_case.url).text
+    assert _hidden(page, "check") == str(cid) and _entry_items(page) == items
+    assert len(_entry_rows(conn, entry_case.sid)) == 1 and not _entry_rows(conn, entry_case.sid)[0]["finished_at"]
+    data = {**_entry_form(page), "csrf": entry_case.csrf, **entry_case.answers(items)}
+    assert client.post(entry_case.url, data=data).status_code == 200
+    rows = _entry_rows(conn, entry_case.sid)
+    assert len(rows) == 1 and rows[0]["id"] == cid and rows[0]["finished_at"] and rows[0]["status"] == "know"
+    assert client.post(entry_case.url, data=data, follow_redirects=False).status_code == 303
+    assert [tuple(r) for r in _entry_rows(conn, entry_case.sid)] == [tuple(r) for r in rows]
+
+
+def _entry_set(sid, scope, mod, grade, topic, attempt):
+    return [t["id"] for t in learn_aid.pick_entry_tasks(mod, grade, "math", topic,
+                                                        rng=learn_aid.entry_rng(sid, scope, topic, attempt))]
+
+
+def test_entry_set_is_deterministic_and_submit_checks_attempt(client):
+    """Набор темы (вместе с добором генератором) повторяется по (ученик, тема, № попытки) и меняется
+    с попыткой; entry_submit пишет только при совпавшем № попытки — пересдача даже с тем же набором
+    отдельная, повторный POST — нет."""
+    sid = sid_of()
+    with connect() as conn:
+        for mod, grade, number in ((primary, 4, 3), (junior, 8, 2)):
+            topic = learn_aid.topics_of(mod, grade, "math")[number - 1]
+            scope = learn_aid.school_scope(grade, "math", mod is primary)
+            first = _entry_set(sid, scope, mod, grade, topic, 0)
+            assert first == _entry_set(sid, scope, mod, grade, topic, 0) and 5 <= len(first) <= 7
+            assert first != _entry_set(sid, scope, mod, grade, topic, 1)
+            right = [True] * len(first)
+            assert learn_aid.entry_submit(conn, sid, scope, topic, first, right, ["да"] * len(first), 1) == (None, None)
+            assert learn_aid.entry_submit(conn, sid, scope, topic, first, right, ["да"] * len(first), None) == (None, None)
+            assert _entry_rows(conn, sid, scope, topic) == []
+            out, cid = learn_aid.entry_submit(conn, sid, scope, topic, first, right, ["да"] * len(first), 0)
+            assert out == {"right": len(first), "total": len(first), "status": "know"} and cid
+            assert learn_aid.entry_submit(conn, sid, scope, topic, first, right, ["да"] * len(first), 0) == (None, None)
+            assert len(_entry_rows(conn, sid, scope, topic)) == 1
+            out, _ = learn_aid.entry_submit(conn, sid, scope, topic, first, [False] * len(first), [""] * len(first), 1)
+            assert out == {"right": 0, "total": len(first), "status": "gap"}
+            assert [r["status"] for r in _entry_rows(conn, sid, scope, topic)] == ["know", "gap"]
+            assert learn_aid.status_map(conn, sid, scope) == {topic: "gap"}
 
 
 def test_entry_student_only(client):
@@ -182,9 +333,13 @@ def test_hints_notes_and_family_isolation(client):
     result = client.post(url, data={"csrf": csrf, "answer": task["accept"][0], "why": "  "}).text
     assert "Пояснение сохранено" not in result and len(learn_aid.notes_recent(conn, sid_a)) == 1
     entry_url = "/u2/entry/math/1"
-    check = _check_id(client.get(entry_url).text)
-    client.post(entry_url, data={"csrf": csrf, "check": check})
-    open_a = _check_id(client.get(entry_url).text)
+    entry_page = client.get(entry_url).text
+    entry_items = _entry_items(entry_page)
+    client.post(entry_url, data={**_entry_form(entry_page), "csrf": csrf})
+    rows_a = _entry_rows(conn, sid_a)
+    assert len(rows_a) == 1 and rows_a[0]["finished_at"]
+    row_a = dict(rows_a[0])
+    assert row_a["tasks"] == json.dumps(entry_items)
     client.post(hint_url, data=data)
     assert learn_aid.hint_used(conn, sid_a, scope, task["id"]) == 1
     for path in ("/u2/progress", f"/parent/{token_a}"):
@@ -195,12 +350,12 @@ def test_hints_notes_and_family_isolation(client):
     assert first not in client.get(url).text
     assert "текстА" not in client.get("/u2/progress").text
     assert "entry-chip gap" not in client.get("/u2/p/math").text
-    check_b = _check_id(client.get(entry_url).text)
-    assert check_b != open_a
-    foreign = client.post(entry_url, data={"check": open_a, "csrf": csrf_b}, follow_redirects=False)
+    assert client.get(entry_url).status_code == 200
+    assert conn.execute("SELECT COUNT(*) FROM entry_check WHERE student_id = ?", (sid_b,)).fetchone()[0] == 0
+    foreign = client.post(entry_url, data={"check": row_a["id"], "csrf": csrf_b}, follow_redirects=False)
     assert foreign.status_code == 303
-    assert learn_aid.entry_row(conn, sid_a, open_a)["finished_at"] is None
-    assert learn_aid.entry_row(conn, sid_b, check_b)["finished_at"] is None
+    assert dict(learn_aid.entry_row(conn, sid_a, row_a["id"])) == row_a
+    assert conn.execute("SELECT COUNT(*) FROM entry_check WHERE student_id = ?", (sid_b,)).fetchone()[0] == 0
     page = client.get(f"/parent/{token_b}").text
     assert all(t not in page for t in ("Входные проверки", "Как думал ребёнок", "Подсказки за 14 дней", "текстА"))
     client.post(url, data={"csrf": csrf_b, "answer": "нет", "why": "Заметка ученика Б"})
@@ -249,12 +404,12 @@ def test_oge_entry_plan_and_seeded_hints(client):
     seed = 11
     ref = f"9:{seed}"
     assert "Входная проверка: 5 вопросов по этому номеру" in client.get(url, params={"seed": seed}).text
-    check = _check_id(client.get(check_url).text)
-    seeds = json.loads(learn_aid.entry_row(conn, sid, check)["tasks"])
+    page = client.get(check_url).text
+    seeds = _entry_items(page)
     assert len(set(seeds)) == len(seeds) == 5
     data = {f"a{i}": u2_web._variant(exam_id, 9, s)["answer"] for i, s in enumerate(seeds)}
     data.update(a0="нет", a1="нет", a2="нет")
-    res = client.post(check_url, data={**data, "csrf": csrf, "check": check})
+    res = client.post(check_url, data={**data, "csrf": csrf, **_entry_form(page)})
     assert res.status_code == 200 and "Верно 2 из 5" in res.text and "Правильный ответ:" in res.text
     assert "пробел по входной проверке" in client.get("/u2/today").text
     exam = exam_model.load(exam_id)

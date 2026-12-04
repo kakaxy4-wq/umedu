@@ -607,13 +607,21 @@ html.u2.junior h1.jr-prompt.after-quote { margin-top: 18px; }
 .jr-try-theory { margin-top: 10px; min-height: 48px; display: inline-flex; align-items: center; }
 .jr-form { scroll-margin-bottom: 96px; padding-bottom: 12px; }
 .jr-figure { margin-left: auto; margin-right: auto; }
-.jr-figure svg { max-height: 32vh; width: 100%; }
-.jr-figure svg text { font-family: var(--body); font-weight: 600; }
+/* Один масштаб подписей в .jr-figure и во входной проверке (.u2-fig). */
+svg.bank-figure { max-width: min(100%, 420px); margin-inline: auto; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bank-figure text { fill: currentColor; stroke: none; text-anchor: middle; font-family: var(--body); font-size: 13px; }
+.bank-figure .var { font-style: italic; }
+.bank-figure .aux { stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .6; }
+.bank-figure .acc { stroke: var(--ultra, currentColor); }
+.bank-figure .accent-text { fill: var(--ultra, currentColor); }
+.bank-figure .point { fill: currentColor; stroke: none; }
+:root[data-theme="dark"] .bank-figure { --ultra: var(--link); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bank-figure { --ultra: var(--link); } }
 @media (min-width: 1024px) {
   .jr-task-grid { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 28px; align-items: start; }
   html.u2.junior .u2-main:has(.jr-task-grid) { max-width: 960px; }
   .jr-task-grid .jr-figure { margin: 0; }
-  .jr-figure svg { max-height: none; width: 100%; }
 }
 
 .aid-hint, .entry-title, .entry-question, .entry-result, .entry-banner, .aid-note { min-width: 0; overflow-wrap: anywhere; }

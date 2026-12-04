@@ -36,3 +36,6 @@
   .two-col > .side-box { display: block; }
   .two-col [id] { scroll-margin-top: calc(var(--sticky-top) + 8px); }
 }
+
+/* контраст дней активности на /family (1.6.9): muted на --bg2 давал 4.43 < 4.5 */
+.parent-page .act-day:not(.on) { color: var(--text); }

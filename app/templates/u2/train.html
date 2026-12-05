@@ -3,7 +3,7 @@
 {% from "u2/_task.html" import task_body %}
 {% from "u2/_aid.html" import hints_block, why_field, status_chip %}
 {% block title %}{{ t.label }} · {{ c.title }}{% endblock %}
-{% block main_class %}{% if mode == 'gen' %}two-col-page{% endif %}{% endblock %}
+{% block main_class %}{% if mode == 'gen' %} two-col-page{% endif %}{% endblock %}
 {% block extra_head %}{% if mode == 'code' %}
 <link rel="stylesheet" href="/static/vendor/codemirror/codemirror.css?v={{ v }}">
 {% endif %}{% endblock %}

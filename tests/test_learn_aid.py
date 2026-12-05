@@ -241,22 +241,118 @@ def test_entry_post_without_valid_form_writes_nothing(client, entry_case):
     assert _entry_rows(conn, entry_case.sid) == []
 
 
-def test_entry_opened_before_update_is_finished_on_submit(client, entry_case):
-    """Незавершённая строка, созданная при заходе старой версией: GET показывает её же и не плодит новые,
-    POST завершает её, повторный POST ничего не меняет."""
-    conn = connect()
+def _stale_flags_off():
+    """База, какой она была до первого старта 1.6.10: флаг закрытия «хвостов» entry_check ещё не ставился."""
+    with connect() as c:
+        c.execute("DELETE FROM settings WHERE key = 'entry_stale_closed'")
+
+
+def _entry_open(client, entry_case):
+    """Открытая строка entry_check — как её оставил заход старой версии (GET до 1.6.8 писал в базу)."""
     items = _entry_items(client.get(entry_case.url).text)
     with connect() as writer:
         cid = learn_aid.entry_create(writer, entry_case.sid, entry_case.scope, entry_case.topic, items)
-    page = client.get(entry_case.url).text
-    assert _hidden(page, "check") == str(cid) and _entry_items(page) == items
-    assert len(_entry_rows(conn, entry_case.sid)) == 1 and not _entry_rows(conn, entry_case.sid)[0]["finished_at"]
-    data = {**_entry_form(page), "csrf": entry_case.csrf, **entry_case.answers(items)}
-    assert client.post(entry_case.url, data=data).status_code == 200
+    return cid, items
+
+
+def _entry_state(rows):
+    return [(r["id"], r["status"], bool(r["finished_at"])) for r in rows]
+
+
+def test_entry_opened_before_update_is_closed_not_finished(client, entry_case):
+    """Открытая строка, созданная при заходе старой версией, — брошенный «хвост», а не начатая попытка (1.6.10).
+    При старте её закрывают статусом 'stale': GET больше не возвращает старый check id (набор — по № попытки,
+    который хвост не увеличивает), POST со старым check id не принимается. Строка и её данные на месте, finished_at
+    пуст. Обычная сдача — первая попытка новой строкой; хвост не стал «знаю», в историю и прогноз ОГЭ не попал."""
+    conn = connect()
+    cid, items = _entry_open(client, entry_case)
+    before = [tuple(r) for r in _entry_rows(conn, entry_case.sid)]
+    keep = ("student_id", "scope", "topic", "tasks", "created_at", "right_count", "total", "answers")
+    _stale_flags_off()
+    init_db()                                                   # старт сервера после обновления
     rows = _entry_rows(conn, entry_case.sid)
-    assert len(rows) == 1 and rows[0]["id"] == cid and rows[0]["finished_at"] and rows[0]["status"] == "know"
-    assert client.post(entry_case.url, data=data, follow_redirects=False).status_code == 303
-    assert [tuple(r) for r in _entry_rows(conn, entry_case.sid)] == [tuple(r) for r in rows]
+    assert _entry_state(rows) == [(cid, "stale", False)]
+    assert [rows[0][k] for k in keep] == [before[0][k] for k in keep]       # данные строки на месте
+    assert learn_aid.entry_count(conn, entry_case.sid, entry_case.scope, entry_case.topic) == 0
+    assert learn_aid.status_map(conn, entry_case.sid, entry_case.scope) == {}
+    assert learn_aid.results(conn, entry_case.sid) == []
+    page = client.get(entry_case.url).text
+    assert _hidden(page, "check") == "0" and _hidden(page, "attempt") == "0"   # не старый check id, № попытки не вырос
+    assert _entry_items(page) == items
+    assert _entry_state(_entry_rows(conn, entry_case.sid)) == [(cid, "stale", False)]      # GET ничего не пишет
+    old = {**_entry_form(page), "check": str(cid), "csrf": entry_case.csrf, **entry_case.answers(items)}
+    assert client.post(entry_case.url, data=old, follow_redirects=False).status_code == 303  # вкладка, открытая до обновления
+    assert _entry_state(_entry_rows(conn, entry_case.sid)) == [(cid, "stale", False)]
+    if not entry_case.school:
+        from app import knowledge
+        states = knowledge.load_states(conn, entry_case.sid, entry_case.scope)
+        assert states.get(9, {}).get("self_source") != "know"      # «хвост» не поднимает прогноз ОГЭ
+    assert client.post(entry_case.url, data={**_entry_form(page), "csrf": entry_case.csrf,
+                                             **entry_case.answers(items)}).status_code == 200
+    rows = _entry_rows(conn, entry_case.sid)
+    assert _entry_state(rows) == [(cid, "stale", False), (rows[1]["id"], "know", True)] and rows[1]["id"] != cid
+    assert learn_aid.entry_count(conn, entry_case.sid, entry_case.scope, entry_case.topic) == 1
+    assert learn_aid.status_map(conn, entry_case.sid, entry_case.scope) == {entry_case.topic: "know"}
+    assert [r["id"] for r in learn_aid.results(conn, entry_case.sid)] == [rows[1]["id"]]   # в истории только сданные
+    if not entry_case.school:
+        assert knowledge.load_states(conn, entry_case.sid, entry_case.scope)[9]["self_source"] == "know"
+
+
+def test_entry_stale_closed_at_startup_once(client, entry_case):
+    """Старт после обновления: открытые строки закрываются статусом 'stale', сданные не меняются, повторный старт —
+    no-op (флаг в settings, снимок базы тот же). Схема не меняется — только статус у существующих строк."""
+    conn = connect()
+    items = _entry_items(client.get(entry_case.url).text)
+    with connect() as writer:
+        _, done = learn_aid.entry_submit(writer, entry_case.sid, entry_case.scope, entry_case.topic, items,
+                                         [True] * len(items), ["ok"] * len(items), 0)          # сданная проверка
+        tails = [_entry_open(client, entry_case)[0] for _ in range(2)]           # два открытых «хвоста»
+    before = {r["id"]: dict(r) for r in _entry_rows(conn, entry_case.sid)}
+    _stale_flags_off()
+    init_db()
+    rows = _entry_rows(conn, entry_case.sid)
+    assert _entry_state(rows) == [(done, "know", True)] + [(i, "stale", False) for i in tails]
+    assert dict(rows[0]) == before[done]                                # сданную не трогали
+    for r in rows[1:]:
+        assert [k for k in r.keys() if r[k] != before[r["id"]][k]] == ["status"]   # у «хвоста» поменялось только это
+    assert conn.execute("SELECT value FROM settings WHERE key = 'entry_stale_closed'").fetchone()[0] == "1"
+    with connect() as c:
+        dump = list(c.iterdump())
+    init_db()
+    with connect() as c:
+        assert list(c.iterdump()) == dump                               # повторный прогон — ничего не меняется
+    with connect() as writer:
+        assert learn_aid.close_stale(writer) == 0                       # и вручную повторно — no-op
+    assert _entry_state(_entry_rows(conn, entry_case.sid)) == _entry_state(rows)
+
+
+def test_entry_left_open_after_startup_is_closed_on_next_submit(client, entry_case):
+    """Строка, оставшаяся открытой уже после старта (сбой между созданием и сдачей), в счёт не попадает
+    (№ попытки, отметки, история) и закрывается лениво при следующей отправке ответов."""
+    conn = connect()
+    cid, items = _entry_open(client, entry_case)
+    assert learn_aid.entry_count(conn, entry_case.sid, entry_case.scope, entry_case.topic) == 0
+    assert learn_aid.status_map(conn, entry_case.sid, entry_case.scope) == {}
+    assert learn_aid.results(conn, entry_case.sid) == []
+    assert client.post(entry_case.url, data={**_entry_form(client.get(entry_case.url).text), "csrf": entry_case.csrf,
+                                             **entry_case.answers(items)}).status_code == 200
+    rows = _entry_rows(conn, entry_case.sid)
+    assert _entry_state(rows) == [(cid, "stale", False), (rows[1]["id"], "know", True)]
+    assert rows[1]["total"] == len(items)
+    assert learn_aid.entry_count(conn, entry_case.sid, entry_case.scope, entry_case.topic) == 1
+    assert [r["id"] for r in learn_aid.results(conn, entry_case.sid)] == [rows[1]["id"]]
+
+
+def test_entry_finish_refuses_stale_row(client, entry_case):
+    """Закрытый «хвост» нельзя досдать даже напрямую: он не «знаю» и не «пробел»."""
+    conn = connect()
+    cid, items = _entry_open(client, entry_case)
+    with connect() as writer:
+        assert learn_aid.close_stale(writer) == 1 and learn_aid.close_stale(writer) == 0
+        assert learn_aid.entry_finish(writer, entry_case.sid, cid, [True] * len(items), ["да"] * len(items)) is None
+        assert learn_aid.close_stale(writer, entry_case.sid) == 0
+    row = _entry_rows(conn, entry_case.sid)[0]
+    assert (row["status"], row["finished_at"], row["right_count"], row["total"]) == ("stale", None, None, None)
 
 
 def _entry_set(sid, scope, mod, grade, topic, attempt):

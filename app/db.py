@@ -828,6 +828,22 @@ def _backfill_minor(conn):
     conn.execute("INSERT INTO settings (key, value) VALUES ('minor_backfill', '1')")
 
 
+def _close_stale_entry(conn):
+    """1.6.10: открытые строки entry_check (finished_at IS NULL) — «хвосты» заходов до 1.6.8, когда GET создавал
+    запись, — закрываем статусом 'stale' (app.learn_aid.STALE): не «знаю» и не «пробел», не попытка (entry_count
+    смотрит на finished_at), в историю и прогноз не попадает. Строки и их данные на месте, схема та же.
+    Один раз по флагу в settings; строки, оставшиеся открытыми позже (сбой между созданием и сдачей), закрывает
+    лениво learn_aid.close_stale при отправке ответов."""
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    if "entry_check" not in tables or "settings" not in tables:
+        return
+    if conn.execute("SELECT 1 FROM settings WHERE key = 'entry_stale_closed'").fetchone():
+        return
+    from .learn_aid import close_stale
+    close_stale(conn)
+    conn.execute("INSERT INTO settings (key, value) VALUES ('entry_stale_closed', '1')")
+
+
 def init_db():
     conn = connect()
     conn.isolation_level = None  # транзакциями миграции управляем сами
@@ -846,6 +862,7 @@ def init_db():
             conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('economy_v2', '1')")
         _economy_v2(conn)
         _backfill_minor(conn)
+        _close_stale_entry(conn)
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
     conn.close()
 

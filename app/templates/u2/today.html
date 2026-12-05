@@ -1,10 +1,12 @@
 {% extends "u2/base.html" %}
 {% from "u2/_fc.html" import forecast %}
 {% block title %}Сегодня{% endblock %}
+{% block main_class %} two-col-page{% endblock %}
 {% block content %}
 <h1 class="u2-h1">Сегодня · {{ total }} минут</h1>
-<div class="u2-today">
-<div class="u2-today-main">
+{# Десктоп (>=1024 px): план слева, справа прилипающая панель с прогнозом (каркас layout.css); на телефоне прогноз был под планом и остался там. #}
+<div class="two-col">
+<div class="col-main">
 {% set nxt = namespace(step=none, card=none) %}
 {% if teacher_tasks %}
 <section class="u2-card" aria-label="Задания от преподавателя">
@@ -69,7 +71,7 @@
 {% endfor %}
 <p class="u2-hint"><a href="/u2/lab">Лаборатория опытов</a> — вопрос, измерение, закон. <a href="/u2/models">Интерактивные модели</a> — покрутить.</p>
 </div>
-<aside class="u2-today-side">
+<aside class="col-side" aria-label="Прогноз">
 <h2 class="u2-h2">Прогноз</h2>
 {% for c in cards %}
 <a class="u2-card u2-link" href="/u2/subject/{{ c.id }}">
@@ -77,6 +79,7 @@
   {{ forecast(c, how=False) }}
 </a>
 {% endfor %}
+<p class="u2-hint desk-only"><a href="/u2/how">Как считается прогноз</a></p>
 </aside>
 </div>
 {% endblock %}

@@ -1,21 +1,15 @@
 {% extends "u2/base.html" %}
 {% from "u2/_fc.html" import forecast %}
 {% block title %}{{ c.title }}{% endblock %}
+{% block main_class %} two-col-page{% endblock %}
 {% block content %}
 <a class="u2-back" href="/u2/subjects">← Предметы</a>
 <h1 class="u2-h1">{{ c.title }}</h1>
-<section class="u2-card">{{ forecast(c) }}</section>
-{% if proj %}
-<section class="u2-card u2-proj">
-  <h2>К дню экзамена</h2>
-  <div class="u2-row"><span>{% if proj.pace %}В нынешнем темпе — около {{ proj.pace }} мин в день{% else %}Если не заниматься{% endif %}</span>
-    <b>{% if c.kind == 'grade' %}«{{ proj.now }}»{% else %}{{ proj.now }}{% endif %}</b></div>
-  {% if proj.planned %}<div class="u2-row"><span>По плану — {{ proj.planned }} мин в день</span>
-    <b>{% if c.kind == 'grade' %}«{{ proj.plan }}»{% else %}{{ proj.plan }}{% endif %}</b></div>{% endif %}
-  <p class="u2-hint">Учитываем и рост от тренировок, и забывание без практики. Это оценка, а не обещание: чем больше
-    решено заданий, тем она точнее.</p>
-</section>
-{% endif %}
+{# Десктоп (>=1024 px): путь к цели и номера слева, справа прилипающая панель прогноза — карточка прогноза и
+   «К дню экзамена» (каркас layout.css). В DOM основной контент раньше панели; на телефоне прогноз был над ним,
+   поэтому .side-first сохраняет порядок. #}
+<div class="two-col side-first">
+<div class="col-main">
 {% if path %}
 <section class="u2-card">
   <h2>Путь к цели {% if c.kind == 'grade' %}«{{ c.goal }}»{% else %}{{ c.goal }}{% endif %}</h2>
@@ -68,4 +62,20 @@
 <p class="u2-hint">Нажми на номер, чтобы потренировать его. Источник шкалы: {{ c.exam.source|replace('lenta.ru ', '') }}.</p>
 {% if c.kind == 'grade' %}<p class="u2-hint">Перевод в отметку — по рекомендациям Рособрнадзора. Регион может утвердить свою шкалу:
   уточни в школе, если отметка близко к границе.</p>{% endif %}
+</div>
+<aside class="col-side" aria-label="Прогноз">
+<section class="u2-card">{{ forecast(c) }}</section>
+{% if proj %}
+<section class="u2-card u2-proj">
+  <h2>К дню экзамена</h2>
+  <div class="u2-row"><span>{% if proj.pace %}В нынешнем темпе — около {{ proj.pace }} мин в день{% else %}Если не заниматься{% endif %}</span>
+    <b>{% if c.kind == 'grade' %}«{{ proj.now }}»{% else %}{{ proj.now }}{% endif %}</b></div>
+  {% if proj.planned %}<div class="u2-row"><span>По плану — {{ proj.planned }} мин в день</span>
+    <b>{% if c.kind == 'grade' %}«{{ proj.plan }}»{% else %}{{ proj.plan }}{% endif %}</b></div>{% endif %}
+  <p class="u2-hint">Учитываем и рост от тренировок, и забывание без практики. Это оценка, а не обещание: чем больше
+    решено заданий, тем она точнее.</p>
+</section>
+{% endif %}
+</aside>
+</div>
 {% endblock %}

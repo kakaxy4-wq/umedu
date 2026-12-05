@@ -1,9 +1,16 @@
 {% extends "base.html" %}
+{% from "_macros.html" import self_note %}
 {% block title %}Кабинет родителя{% endblock %}
+{% block main_class %} two-col-page{% endblock %}
 {% block content %}
 <div class="parent-page">
 {% include "family/_bar.html" %}
 <h1>Здравствуйте, {{ fam.display_name }}!</h1>
+{# Десктоп (>=1024 px): слева дети со сводками, справа прилипающая панель — занятия за 2 недели, Telegram,
+   «завести аккаунт ребёнку» и пояснения (каркас layout.css). В DOM основной контент раньше панели; на телефоне
+   порядок тот же, что был, а карточка «Занятия за 2 недели» показывается только на десктопе. #}
+<div class="two-col">
+<div class="col-main">
 {% for k in kids %}
 <a class="card family-kid" href="/family/child/{{ k.st.id }}">
   <span class="family-kid-rank">{{ k.me.level.emoji }}</span>
@@ -12,7 +19,7 @@
     {% if umedu2 and k.st.grade in (3, 4) %}<small class="muted">{{ k.st.grade }} класс</small>
     <small>{{ k.subjects_line or "Математика, русский язык и окружающий мир" }}</small>
     {% else %}<small class="muted">{{ k.me.level.title }}</small>
-    <small>Дней с занятиями за неделю: {{ k.days }} из 7 · последний вход {{ k.st.last_seen_at|ago }}{% if k.fc and k.fc.enough_data %} · прогноз ОГЭ: <b>{{ k.fc.grade }}</b>{% endif %}</small>{% endif %}
+    <small>Дней с занятиями за неделю: {{ k.days }} из 7 · последний вход {{ k.st.last_seen_at|ago }}{% if k.fc and k.fc.enough_data %} · прогноз ОГЭ: <b>{{ k.fc.grade }}</b> {{ self_note(k.fc) }}{% endif %}</small>{% endif %}
   </span>
   <span class="btn btn-small btn-ghost">Подробнее →</span>
 </a>
@@ -21,6 +28,21 @@
   <p>Пока здесь никого нет. Откройте ссылку для родителей, которую дал преподаватель, и нажмите «Добавить в мой кабинет».</p>
 </section>
 {% endfor %}
+</div>
+<aside class="col-side" aria-label="Занятия и настройки">
+{% if activity %}
+<section class="card desk-only" aria-labelledby="family-activity">
+  <h2 class="side-h" id="family-activity">Занятия за 2 недели</h2>
+  <ul class="side-kids">
+    {% for a in activity %}
+    <li><b>{{ a.name }}</b>
+      <span class="act-days act-week" role="img" aria-label="{{ a.count }} из 14 дней">{% for d in a.days %}<span class="act-day {{ 'on' if d.on }}" title="{{ d.day.strftime('%d.%m') }}" aria-hidden="true">{{ d.day.day }}</span>{% endfor %}</span>
+      <small>{{ a.count }} из 14 дней</small></li>
+    {% endfor %}
+  </ul>
+  <p class="muted small">Хороший ритм — 4–5 дней в неделю по 10–15 минут.</p>
+</section>
+{% endif %}
 {% if tg and kids %}
 <section class="card family-tg">
   <div class="eyebrow">📬 Отчёт в Telegram</div>
@@ -38,9 +60,11 @@
   {% endif %}
 </section>
 {% endif %}
-{% if open_signup %}<p><a class="btn btn-ghost" href="/family/new-child">➕ Завести аккаунт ребёнку</a></p>{% endif %}
+{% if open_signup %}<p class="side-add"><a class="btn btn-ghost" href="/family/new-child">➕ Завести аккаунт ребёнку</a></p>{% endif %}
 {% if has_minor %}<p class="muted small">Ребёнку младше 14 лет ник в галерее включаете вы — на странице ребёнка. Там же можно удалить его аккаунт.</p>{% endif %}
 <p class="muted small">Ещё один ребёнок занимается здесь же? Откройте его ссылку для родителей — она добавит его в этот кабинет.
   <a href="/privacy">Как мы обращаемся с данными</a> · <a href="/family/delete">удалить мой кабинет</a>.</p>
+</aside>
+</div>
 </div>
 {% endblock %}

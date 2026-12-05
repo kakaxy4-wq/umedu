@@ -62,9 +62,21 @@ def _tables(conn):
     return {name: [tuple(r) for r in conn.execute(f'PRAGMA table_info("{name}")')] for name, in names}
 
 
+SCHEMA_COMMIT = "2b0235f"          # схема, с которой обновляем рабочую базу (1.6.7)
+
+
+def _has_commit(root, ref):
+    """Есть ли коммит в локальном репозитории. Мелкий клон (clone --depth, checkout с fetch-depth: 1) его
+    не приносит; в каталоге без .git git тоже ничего не найдёт."""
+    probe = subprocess.run(["git", "cat-file", "-e", ref + "^{commit}"], cwd=root, capture_output=True)
+    return probe.returncode == 0
+
+
 def test_migrate_production_schema(tmp_path, monkeypatch):
     root = Path(__file__).resolve().parents[1]
-    old = subprocess.check_output(["git", "show", "2b0235f:app/db.py"], cwd=root, text=True)
+    if not _has_commit(root, SCHEMA_COMMIT):
+        pytest.skip("в этом клоне нет коммита %s: нужна полная история (в CI — checkout с fetch-depth: 0)" % SCHEMA_COMMIT)
+    old = subprocess.check_output(["git", "show", SCHEMA_COMMIT + ":app/db.py"], cwd=root, text=True)
     ddl = {}
     for stmt in ast.parse(old).body:
         if isinstance(stmt, ast.Assign) and isinstance(stmt.targets[0], ast.Name):

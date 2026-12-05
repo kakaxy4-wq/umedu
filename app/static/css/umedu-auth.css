@@ -10,6 +10,8 @@ body.umedu-auth {
   --line: #D9D6EA;
   --link: #3A2BFF;
   --soft: #ECEAF8;
+  --ok-fg: #0e7a48;      /* текст статусов: на --card и на плашках --ok-bg / --bad-bg не ниже 4.5:1 (WCAG AA); */
+  --bad-fg: #c2271c;     /* сами плашки и кнопки остаются --ok / --bad */
   background: var(--bg);
   color: var(--text);
 }
@@ -23,8 +25,13 @@ body.umedu-auth {
     --line: #4A4580;
     --link: #CFC2FF;
     --soft: #2E2A55;
+    --ok-fg: #3ddb8a;
+    --bad-fg: #ff8a82;
   }
 }
+/* 1.6.9: «Верно» в успехах ребёнка было #10a36b на белом — 3.24:1; ошибки в плашках — 4.4:1. Теперь токены --ok-fg / --bad-fg. */
+body.umedu-auth :is(.plus, .pill.ok) { color: var(--ok-fg); }
+body.umedu-auth :is(.pill.bad, .alert.bad) { color: var(--bad-fg); }
 body.umedu-auth.login-page {
   background: var(--bg);
 }
@@ -121,3 +128,38 @@ body.umedu-auth .wordmark i { color: #B8470A; }
 }
 .login-signup .btn { box-sizing: border-box; margin: 0; max-width: 100%; white-space: normal; font-size: 1rem; line-height: 1.25; padding: 12px 14px; }
 .login-signup { justify-items: stretch; }
+
+/* ---------- 1.6.9: кабинет родителя в две колонки (>=1024 px) ----------
+   Каркас — layout.css (.two-col / .col-main / .col-side / .side-middle / .desk-only): слева дети и сводки,
+   справа прилипающая панель. Ниже 1024 px правила не действуют: телефон точь-в-точь как был.
+   Цвета, радиус и тени — токены app.css (--card, --line, --muted, --link/--accent, --radius, --shadow). */
+@media (min-width: 1024px) {
+  main.plain.two-col-page { max-width: 1240px; }
+  main.plain.two-col-page .parent-page { max-width: none; }
+  .parent-page .two-col { --sticky-top: 24px; --side-gap: 16px; }
+  .parent-page .col-side > :is(.card, p, h2) { margin: 0; }
+  .parent-page .col-side > .side-add .btn { width: 100%; justify-content: center; min-height: 48px; border-radius: var(--radius); }
+  .parent-page .side-h { margin: 0 0 12px; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .parent-page .col-side .card { border-radius: 20px; }
+  .parent-page .side-kids { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .parent-page .side-kids li { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .parent-page .side-kids li:first-child { padding-top: 0; border-top: 0; }
+  .parent-page .side-kids b { font-weight: 700; }
+  .parent-page .side-kids small { color: var(--muted); }
+  .parent-page .act-week { display: grid; grid-template-columns: repeat(7, 28px); gap: 5px; margin: 0; }
+  .parent-page .act-week .act-day { width: 28px; height: 28px; }
+  .parent-page .col-side > .card > p:last-child, .parent-page .col-side > .muted.small:last-child { margin-bottom: 0; }
+  /* карточки-ссылки детей и карточки страницы ребёнка: мягкая тень и плавный hover */
+  .parent-page .col-main > .card { margin-bottom: 16px; }
+  .parent-page .family-kid { margin-bottom: 16px; transition: box-shadow .2s ease-out, border-color .2s ease-out, transform .2s ease-out; }
+  .parent-page .family-kid:hover { border-color: var(--link, var(--accent)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--link, var(--accent)) 12%, transparent), var(--shadow); transform: translateY(-1px); }
+  .parent-page :is(a, button, summary, input, [tabindex]):focus-visible { outline: 2px solid var(--link, var(--accent)); outline-offset: 3px; }
+  /* кнопки-«призраки» в кабинете (Выйти, Отключить, Убрать из кабинета) заливались ультрамарином из-за
+     специфичности button.btn — на десктопе они снова светлые, как на /family */
+  body.umedu-auth button.btn-ghost { background: var(--soft); color: var(--link); border: 1.5px solid var(--line); box-shadow: none; }
+  body.umedu-auth button.btn-ghost:hover { border-color: var(--link); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .parent-page .family-kid { transition: none; }
+  .parent-page .family-kid:hover { transform: none; }
+}

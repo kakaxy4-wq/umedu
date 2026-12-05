@@ -1,15 +1,19 @@
 {% extends "u2/base.html" %}
 {% from "u2/_aid.html" import hints_block, why_field %}
 {% block title %}{{ course.title }}{% endblock %}
+{% block main_class %} two-col-page{% endblock %}
 {% block content %}
 <p class="u2-back"><a href="/u2/today">← Сегодня</a></p>
 <p class="jr-topic">{{ course.emoji }} {{ task.topic }}</p>
-<div{% if task.figure %} class="jr-task-grid"{% endif %}>
+{# Десктоп (>=1024 px): слева условие и рисунок, справа прилипающая панель ответа — результат проверки, поле
+   «объясни, как думал», ответ и подсказки (каркас layout.css). В DOM порядок прежний, поэтому на телефоне
+   (обёртки без рамок) задание точь-в-точь как было; подсказка на десктопе раскрывается под кнопкой — не толкает поле. #}
+<div class="two-col jr-task{% if task.figure %} has-fig{% endif %}">
+<div class="col-main">
 {% if task.figure %}
 {# рисунок к условию — статический SVG из банка, проверен junior.figure_ok (белый список тегов), поэтому |safe #}
 <figure class="jr-figure">{{ task.figure|safe }}</figure>
 {% endif %}
-<div class="jr-task-main">
 {% if quote %}
 {# литературное чтение: в условии строки стихов («строка / строка») — вводная строка, блок-цитата
    (каждая строка отдельно) и вопрос-заголовок; разбор условия — primary.split_quote, вывод экранирован #}
@@ -20,6 +24,8 @@
 {# строки цитат в условии разделены « / » (как в учебнике) — показываем каждую строку с новой строки #}
 <h1 class="u2-h1 jr-prompt{% if task.prompt|length > 80 %} long{% endif %}">{% for line in task.prompt.split(' / ') %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</h1>
 {% endif %}
+</div>
+<div class="col-side">
 {% if res and res.ok %}
 <section class="u2-card u2-res ok">
   <h2>Верно!</h2>
@@ -58,6 +64,7 @@
 {{ hints_block(hints, hint_more, hint_url, user.csrf) }}
 <form method="post" action="/u2/p/{{ course.id }}/{{ task.id }}" class="jr-form">
   <input type="hidden" name="csrf" value="{{ user.csrf }}">
+  <p class="side-h desk-only">Твой ответ</p>
   {{ why_field() }}
   {% if task.choices %}
     {% for c in task.choices %}

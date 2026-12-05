@@ -140,11 +140,6 @@ html.u2 .cb-bar .btn.btn-ghost { background: transparent; color: var(--link); bo
 .u2-ico { width: 24px; height: 24px; display: block; }
 .u2-tab .u2-ico { stroke: var(--muted); fill: none; }
 .u2-tab.on .u2-ico { stroke: var(--ultra); }
-.u2-today { display: block; }
-@media (min-width: 1024px) {
-  .u2-today { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
-  .u2-today-side { position: sticky; top: 16px; }
-}
 .jr-dots { display: flex; gap: 8px; margin: 0 0 16px; }
 .jr-dots i { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line); background: var(--card); }
 .jr-dots i.on { background: var(--lime); border-color: var(--lime); }
@@ -551,6 +546,8 @@ body:has(.jr-subject) .u2-top a, .jr-subject a {
 .jr-subject-count { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
   margin: 12px 0 16px; color: var(--muted); font: 600 14px/1.5 var(--body); }
 .jr-subject-count .jr-subject-bar { flex: 1 1 5em; }
+.jr-subject-entry { display: contents; }        /* на телефоне ссылка и отметка лежат как раньше */
+.jr-stat-grid { display: contents; }                 /* карточки предметов «Успехов»: сеткой только на десктопе */
 .jr-subject-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 html.u2.junior .jr-subject-actions .u2-btn { justify-content: center; margin: 0; padding: 10px 14px; font-size: 16px; }
 .jr-subject details { margin-top: 16px; border-top: 1px solid var(--line); }
@@ -560,7 +557,7 @@ html.u2.junior .jr-subject-actions .u2-btn { justify-content: center; margin: 0;
 .jr-subject li a { display: flex; padding: 8px 0; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
 .jr-subject :is(a, summary):hover { text-decoration: underline; }
 .jr-subject :is(a, summary):focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-@media (min-width: 900px) {
+@media (min-width: 900px) and (max-width: 1023.98px) {
   html.u2.junior :is(.jr-today, .jr-subject) { max-width: 1080px; }
   html.u2.junior :is(.jr-plan-grid, .jr-subject-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -618,11 +615,7 @@ svg.bank-figure { max-width: min(100%, 420px); margin-inline: auto; fill: none; 
 .bank-figure .point { fill: currentColor; stroke: none; }
 :root[data-theme="dark"] .bank-figure { --ultra: var(--link); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bank-figure { --ultra: var(--link); } }
-@media (min-width: 1024px) {
-  .jr-task-grid { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 28px; align-items: start; }
-  html.u2.junior .u2-main:has(.jr-task-grid) { max-width: 960px; }
-  .jr-task-grid .jr-figure { margin: 0; }
-}
+/* С 1.6.9 экран задания — та же двухколоночная сетка .two-col, что и остальные страницы (см. конец файла). */
 
 .aid-hint, .entry-title, .entry-question, .entry-result, .entry-banner, .aid-note { min-width: 0; overflow-wrap: anywhere; }
 .aid-hint { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--line); border-left: 4px solid var(--link);
@@ -649,3 +642,123 @@ svg.bank-figure { max-width: min(100%, 420px); margin-inline: auto; fill: none; 
 .entry-wrong { color: var(--weak-fg); }
 .entry-result h2 { font-size: 24px; }
 .entry-result p { font-size: 20px; }
+
+/* ===== 1.6.9: двухколоночная раскладка десктопа (>=1024 px) =====
+   Каркас — layout.css (общий с кабинетом родителя): .two-col / .col-main / .col-side / .side-first / .desk-only.
+   Здесь — контейнер, токены и оформление /u2: «Сегодня», предмет, задание, «Успехи», «Прогресс».
+   Ниже 1024 px ни одно правило раздела не действует: телефон точь-в-точь как был. */
+:root {
+  --page-w: 1240px;                 /* контейнер страницы: колонка контента + 28 px + панель 360 px */
+  --r-card: 18px; --card-pad: 16px; /* как .u2-card */
+  --r-side: 18px; --side-pad: 16px;
+  --shadow-card: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent), 0 12px 28px -18px color-mix(in srgb, var(--ink) 24%, transparent);
+  --shadow-raise: 0 0 0 4px color-mix(in srgb, var(--ultra) 12%, transparent), var(--shadow-card);
+}
+html.u2.junior { --r-side: 22px; --side-pad: 20px; }    /* как .u2-card младшего пути */
+
+@media (min-width: 1024px) {
+  /* контейнер и шапка */
+  html.u2 .u2-main.two-col-page { max-width: var(--page-w); }
+  body:has(.two-col) > .u2-top { position: sticky; top: 0; z-index: 10;
+    box-shadow: 0 10px 24px -18px color-mix(in srgb, var(--ink) 70%, transparent); }
+  html.u2 .two-col-page :where(.u2-card:not(.th-step-card)) { box-shadow: var(--shadow-card); }
+  html.u2 .two-col-page .u2-card { transition: background .2s ease-out, border-color .2s ease-out, color .2s ease-out, box-shadow .2s ease-out; }
+  html.u2 .two-col-page .u2-card.u2-link:hover { box-shadow: var(--shadow-raise); }
+  html.u2 .two-col-page :is(a, button, summary, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+  html.u2.junior .two-col :is(.jr-plan-grid, .jr-subject-grid) { grid-template-columns: minmax(0, 1fr); }
+
+  /* панель: общее */
+  html.u2 .col-side > :is(.u2-card, .jr-form, .jr-try, .u2-h2, .jr-list, #hints) { margin: 0; }
+  html.u2 .col-side > .u2-h2 { margin: 8px 2px 0; }
+  html.u2 .col-side > [role="status"], html.u2 .col-side > .jr-prev, html.u2 .col-side > .u2-hint { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+  html.u2 .side-box { padding: var(--side-pad); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-side); box-shadow: var(--shadow-card); }
+  html.u2 .col-side .side-h { margin: 0 0 12px; font: 700 12px/16px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  html.u2 .col-side .side-big { margin: 0; font: 800 28px/1.15 var(--head); color: var(--text); }
+  html.u2 .col-side .side-big small { font: 600 14px/1.3 var(--body); color: var(--muted); }
+  html.u2 .col-side .side-note { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+  html.u2.junior .col-side :is(.side-note, .side-steps li) { font-size: 15px; }
+  html.u2 .col-side .side-rows { list-style: none; margin: 12px 0 0; padding: 0; }
+  html.u2 .col-side .side-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.4; }
+  html.u2 .col-side .side-rows li span { color: var(--muted); }
+  html.u2 .col-side .side-rows li b { color: var(--text); font-weight: 700; text-align: right; white-space: nowrap; }
+  html.u2 .col-side .side-rows .entry-chip { justify-self: end; }
+  html.u2 .col-side .side-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: s; }
+  html.u2 .col-side .side-steps li { counter-increment: s; position: relative; padding-left: 36px; line-height: 1.5; color: var(--text); }
+  html.u2 .col-side .side-steps li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 24px; height: 24px; border-radius: 50%;
+    display: grid; place-items: center; background: color-mix(in srgb, var(--ultra) 12%, var(--card)); color: var(--link); font: 700 12px/1 var(--mono); }
+  html.u2 .col-side .side-reviews { list-style: none; margin: 0; padding: 0; }
+  html.u2 .col-side .side-reviews li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); }
+  html.u2 .col-side .side-reviews li:first-child { padding-top: 0; border-top: 0; }
+  html.u2 .col-side .side-reviews b { color: var(--text); font-weight: 700; }
+  html.u2 .col-side .side-reviews span { color: var(--muted); font-size: 14px; line-height: 1.45; }
+  html.u2 .col-side .side-topics { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  html.u2 .col-side .side-topics a { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; color: var(--text);
+    text-decoration: none; transition: border-color .2s ease-out, box-shadow .2s ease-out; }
+  html.u2 .col-side .side-topics a:hover { border-color: var(--ultra); box-shadow: var(--shadow-card); text-decoration: none; }
+  html.u2 .col-side .side-topics b { font-weight: 700; font-size: 15px; line-height: 1.3; }
+  html.u2 .col-side .side-topics .jr-subject-bar { margin: 2px 0; }
+  html.u2 .col-side .side-topics small { color: var(--muted); font-size: 13px; }
+  html.u2 .col-side .side-btn { display: flex; justify-content: center; margin: 14px 0 0; }
+  html.u2 .col-side .side-thought { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+  html.u2 .col-side .side-thought b { display: block; font-weight: 700; font-size: 14px; line-height: 1.4; color: var(--text); }
+  html.u2 .col-side .side-thought .aid-note { font-size: 14px; line-height: 1.5; color: var(--muted); }
+  html.u2 .two-col.no-side { grid-template-columns: minmax(0, 1fr); max-width: 880px; }   /* панели нет — одна колонка читаемой ширины */
+  html.u2 .two-col .jr-stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+  html.u2 .two-col .jr-stat-grid > .u2-card { margin: 0; }
+  html.u2 .two-col .col-main > .u2-card { margin: 0 0 14px; }
+  html.u2 .col-side .u2-week { margin: 14px 0 12px; max-width: none; }
+  /* столбики «Сколько заданий в день» (Успехи): высота — доля от максимума, подписи — день недели */
+  html.u2 .act-chart { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+  html.u2 .act-chart i { display: grid; grid-template-rows: 18px 84px 18px; justify-items: center; font-style: normal; }
+  html.u2 .act-chart i::before { content: ""; grid-row: 2; align-self: end; width: 100%; min-width: 0; height: calc(var(--n) / var(--max) * 84px);
+    border-radius: 8px; background: color-mix(in srgb, var(--ultra) 72%, var(--card)); }
+  html.u2 .act-chart i.off::before { height: 4px; background: var(--line); }
+  html.u2 .act-chart i.today::before { background: var(--ultra); }
+  html.u2 .act-chart b, html.u2 .act-chart small { font: 600 12px/18px var(--mono); color: var(--muted); }
+  html.u2 .act-chart b { grid-row: 1; }
+  html.u2 .act-chart small { grid-row: 3; }
+
+  /* «Сегодня»: план слева, справа прилипающая панель — цель дня, серия, повторы, «как заниматься» */
+  html.u2 .col-side .jr-goal .jr-lead { margin: 0; }
+  html.u2 .col-side .goal-kicker { display: block; margin: 0 0 6px; font: 700 12px/16px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  html.u2 .col-side .goal-count { display: block; font: 800 40px/1.1 var(--head); letter-spacing: -.01em; color: var(--text); }
+  html.u2 .col-side .goal-dot { display: none; }
+  html.u2 .col-side .jr-goal .jr-mins { margin: 10px 0 14px; font-size: 14px; line-height: 1.45; color: var(--muted); hyphens: none; -webkit-hyphens: none; }
+  html.u2 .col-side .jr-goal .jr-dots { gap: 6px; margin: 0; }
+  html.u2 .col-side .jr-goal .jr-dots i { flex: 1 1 0; max-width: 44px; height: 12px; }
+  html.u2 .col-side .jr-goal.is-done .goal-count { color: var(--good-fg); }
+
+  /* страница предмета: шапка-карточка в строку (заголовок, счётчик, кнопка «Продолжить», полоса прогресса) */
+  html.u2 .jr-subject-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title btn" "note btn" "bar bar";
+    column-gap: 24px; row-gap: 6px; align-items: center; margin-bottom: 20px; }
+  html.u2 .jr-subject-head .u2-h1 { grid-area: title; margin: 0; }
+  html.u2 .jr-subject-head p { grid-area: note; margin: 0; }
+  html.u2 .jr-subject-head .jr-subject-bar { grid-area: bar; margin-top: 10px; }
+  html.u2 .jr-subject-head .u2-btn { grid-area: btn; margin: 0; justify-self: end; }
+  html.u2 .two-col .jr-subject-grid > .u2-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; row-gap: 14px; align-items: center; }
+  html.u2 .two-col .jr-subject-grid > .u2-card > h2 { grid-column: 1; grid-row: 1; margin: 0; }
+  html.u2 .two-col .jr-subject-grid > .u2-card > .jr-subject-count { grid-column: 2; grid-row: 1; margin: 0; min-width: 200px; justify-self: end; }
+  html.u2 .two-col .jr-subject-grid > .u2-card > .jr-subject-count .jr-subject-bar { flex: 0 1 160px; }
+  html.u2 .two-col .jr-subject-grid > .u2-card > .jr-subject-actions { grid-column: 1; grid-row: 2; }
+  html.u2 .two-col .jr-subject-grid > .u2-card > details { grid-column: 2; grid-row: 2; justify-self: end; margin-top: 0; border-top: 0; }
+  html.u2 .two-col .jr-subject-grid > .u2-card > details > summary { min-height: 44px; padding: 10px 0; white-space: nowrap; }
+  html.u2 .two-col .jr-subject-grid > .u2-card > details[open] { grid-column: 1 / -1; grid-row: 3; justify-self: stretch; margin-top: 4px; border-top: 1px solid var(--line); }
+  html.u2 .two-col .jr-subject-entry { display: inline-flex; align-items: center; gap: 8px; }
+
+  /* задание: слева условие (и рисунок), справа прилипающая панель ответа: результат, поле ответа, подсказки.
+     Подсказка раскрывается под кнопкой — панель и поле ответа не прыгают; поэтому #hints в панели идёт после формы,
+     а кнопка «Подсказка» — перед текстами подсказок. В DOM порядок прежний (телефон не меняется). */
+  html.u2 .two-col > .col-side > #hints { order: 1; display: grid; gap: var(--side-gap); scroll-margin-top: 100vh; }
+  html.u2 .two-col > .col-side > #hints > form { order: -1; }
+  html.u2 .col-side .aid-hint { margin: 0; }
+  html.u2 .col-side .aid-btn { display: flex; justify-content: center; margin: 0; }
+  html.u2 .col-side > .jr-form { margin: 0; padding: var(--side-pad); background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--r-side); box-shadow: var(--shadow-card); }
+  html.u2 .col-side > .jr-form > .u2-btn { display: flex; justify-content: center; margin: 12px 0 0; }
+  html.u2 .col-side > .jr-form > .aid-why:first-child { margin-top: 0; }
+  html.u2 .col-side > .jr-try { padding: var(--side-pad); border-radius: var(--r-side); }
+  html.u2 .col-side .u2-pick-row { flex-direction: column; align-items: stretch; }
+  html.u2 .col-side .u2-pick-row .u2-btn { display: flex; justify-content: center; }
+  html.u2 .col-side .u2-actions .u2-btn { flex: 1 1 auto; justify-content: center; text-align: center; }
+  html.u2 .two-col .jr-figure { margin: 0 0 20px; }
+}

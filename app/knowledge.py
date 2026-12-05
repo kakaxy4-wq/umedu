@@ -12,10 +12,12 @@
 import math
 from datetime import date, timedelta
 
-from . import config
+from . import config, learn_aid
 from . import exam_model as em
 
 PRIOR = 0.3                   # p номера, по которому ничего не знаем
+SELF_P = 0.7                  # исходная оценка для отметки «знаю» по номеру ОГЭ
+SELF_WEIGHT = 0.4             # учитываем эту долю отклонения самооценки от PRIOR
 HALF_LIFE_DAYS = 30
 ALPHA_MIN, ALPHA_FIRST = 0.15, 0.5
 LEARN_RATE = 0.25             # какую долю разрыва (1 − p) закрывает одна тренировка номера
@@ -35,7 +37,8 @@ def update(state, score, today=None, influence=1.0):
 
     influence < 1 уменьшает шаг. Так один мини-пробник не может сдвинуть прогноз на много баллов сразу.
     """
-    st = decay(state, today) if state else {"p": PRIOR, "n": 0}
+    # Первая зачтённая попытка заменяет самооценку ОГЭ.
+    st = decay(None if state and state.get("self_source") else state, today)
     alpha = max(ALPHA_MIN, ALPHA_FIRST / (1 + st["n"])) * min(max(float(influence), 0.0), 1.0)
     p = st["p"] + alpha * (min(max(score, 0.0), 1.0) - st["p"])
     return {"p": round(p, 4), "n": st["n"] + 1, "last": (today or config.today()).isoformat()}
@@ -43,6 +46,8 @@ def update(state, score, today=None, influence=1.0):
 
 def decay(state, today=None):
     """p с учётом забывания на сегодня. Без даты последней попытки — как есть."""
+    if state and state.get("self_source"):
+        state = {"n": 0, "last": state["last"], "p": PRIOR + SELF_WEIGHT * (state["p"] - PRIOR)}
     if not state or not state.get("last"):
         return dict(state or {"p": PRIOR, "n": 0})
     days = ((today or config.today()) - date.fromisoformat(state["last"])).days
@@ -66,6 +71,8 @@ def forecast(exam, states, today=None):
     """
     from .content import onsite_extra
     mean, var, expected, attempts = 0.0, 0.0, {}, 0
+    self_count = know_count = 0
+    self_points = band_extra = 0.0
     for key, pts in em.points(exam).items():
         st = _p(states, key, today)
         p = st["p"]
@@ -74,14 +81,24 @@ def forecast(exam, states, today=None):
         expected[key] = p * pts * w
         mean += expected[key]
         # неопределённость самого p: пока попыток мало, разброс шире биномиального
-        var += (pts * w) ** 2 * (p * (1 - p) + 0.25 / (1 + st.get("n", 0)))
-    sd = math.sqrt(var)
-    lo, hi = max(0, math.floor(mean - Z80 * sd)), min(exam["max_points"], math.ceil(mean + Z80 * sd))
+        spread = p * (1 - p)
+        source = states.get(key, {}).get("self_source")
+        if source and w:
+            self_count += 1
+            know_count += source == "know"
+            self_points += expected[key]
+            # Вилка покрывает и прогноз без самооценки, даже если ученик занизил оценку.
+            band_extra += abs(p - PRIOR) * pts * w
+            spread = max(spread, PRIOR * (1 - PRIOR))
+        var += (pts * w) ** 2 * (spread + 0.25 / (1 + st.get("n", 0)))
+    radius = Z80 * math.sqrt(var) + band_extra
+    lo, hi = max(0, math.floor(mean - radius)), min(exam["max_points"], math.ceil(mean + radius))
     # условия (геометрия, грамотность) проверяем на ожидаемых баллах по номерам
     scaled = {k: em.result(exam, _scaled(expected, v)) for k, v in (("mid", mean), ("low", lo), ("high", hi))}
     key = "grade" if exam["scale"]["kind"] == "grade" else "test"
     confidence = round(attempts / (attempts + CONFIDENCE_FULL), 2)
     return {"primary": round(mean, 1), "low": lo, "high": hi, "attempts": attempts,
+            "self_based": {"count": self_count, "points": round(self_points, 2), "know_count": know_count},
             "confidence": confidence, "show_point": attempts >= CONFIDENCE_FULL,
             key: scaled["mid"][key], key + "_low": scaled["low"][key], key + "_high": scaled["high"][key]}
 
@@ -234,7 +251,22 @@ def exams_of(conn, sid):
 
 def load_states(conn, sid, exam_id):
     rows = conn.execute("SELECT task_key, p, n, last FROM skill_state WHERE student_id = ? AND exam_id = ?", (sid, exam_id))
-    return {(int(k) if k.isdigit() else k): {"p": p, "n": n, "last": last} for k, p, n, last in rows}
+    states = {(int(k) if k.isdigit() else k): {"p": p, "n": n, "last": last} for k, p, n, last in rows}
+    if exam_id.startswith("oge-"):
+        # При n = 0 в skill_state хранится исходный ответ анкеты, в том числе у старых учеников.
+        for st in states.values():
+            if st["n"] == 0:
+                st["self_source"] = "section"
+        for topic, status in learn_aid.status_map(conn, sid, exam_id).items():
+            key = int(topic) if topic.isdigit() else topic
+            if status == "know" and not states.get(key, {}).get("n"):
+                states[key] = {"p": SELF_P, "n": 0, "last": None, "self_source": "know"}
+        if exam_id == "oge-inf-2026" and any(st.get("self_source") for st in states.values()):
+            from . import oge_drill
+            for number in oge_drill.attempted_numbers(conn, sid):
+                if states.get(number, {}).get("self_source"):
+                    del states[number]
+    return states
 
 
 def log_forecast(conn, sid, exam_id, today=None):
@@ -266,14 +298,21 @@ def seed(conn, sid, exam_id, key, p, today=None):
                  (sid, exam_id, str(key), round(min(max(p, 0.0), 1.0), 4), (today or config.today()).isoformat()))
 
 
-def record(conn, sid, exam_id, key, score, today=None, seed=None, given=None, update_state=True, influence=1.0):
+def record(conn, sid, exam_id, key, score, today=None, seed=None, given=None, update_state=True, influence=1.0,
+           hint_level=None):
     """Записывает попытку по номеру (или критерию) и возвращает новое состояние.
 
+    У верного ответа вес подсказки умножается на вес тренировки или пробника. Если подсказку
+    уже закрыли для записи пояснения, передают её уровень. Иначе берём его по варианту задания.
     update_state=False — тренировка части навыка: попытка есть в журнале, прогноз по номеру не меняется.
     """
     exam = em.load(exam_id)
     if key not in em.points(exam):
         raise KeyError(f"{exam_id}: нет номера {key!r}")
+    if seed is not None and hint_level is None:
+        hint_level = learn_aid.hint_close(conn, sid, exam_id, f"{key}:{seed}", score >= 1)
+    if score >= 1 and hint_level:
+        influence *= learn_aid.hint_weight(hint_level)
     if not update_state:
         # московская дата, а не UTC: тренировка после полуночи по МСК должна попадать в «сегодня»
         day = (today or config.today()).isoformat()

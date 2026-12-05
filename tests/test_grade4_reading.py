@@ -11,6 +11,12 @@ from test_grade4 import _csrf, _kind, _student, _umedu
 from app.content import curriculum
 from app.content.primary_lit_banks import BANKS, SECTION_TITLES
 
+
+def _text(html):
+    """Видимый текст страницы без тегов: с 1.6.9 «Цель дня: 0 из 4.» разбито на span (крупное число в панели десктопа)."""
+    return re.sub(r"<[^>]+>", "", html)
+
+
 TODAY = date(2026, 11, 30)                 # конец 2-й четверти, как в test_grade4
 CARDS = sum(len(bank) for bank in BANKS.values())
 # разделы учебника в его порядке: (id темы, четверть, вид генератора) — из спецификации предмета
@@ -126,7 +132,7 @@ def test_grade4_day_plan_has_four_slots_with_reading_and_grade3_three(client, mo
     assert _kind(reading["id"]) in BANKS and len(reading["choices"]) == 3 and not reading["numeric"]
     assert _kind(reading["id"]) in curriculum.kinds_for(focus)       # базовый слот — по теме, которую сейчас проходим
     page = client.get("/u2/today").text
-    assert "Цель дня: 0 из 4" in page and "📚 Литературное чтение" in page
+    assert "Цель дня: 0 из 4" in _text(page) and "📚 Литературное чтение" in page
     # 3 класс — как раньше: три слота, без литературного чтения
     sid3 = _student(client, "yaromir3plan", grade=3)
     with connect() as conn:
@@ -137,7 +143,7 @@ def test_grade4_day_plan_has_four_slots_with_reading_and_grade3_three(client, mo
     assert [it["subject"] for it in plan3["items"]] == ["math", "russian", "world"]
     assert subjects == ["math", "russian", "world"] and school is None
     page3 = client.get("/u2/today").text
-    assert "Цель дня: 0 из 3" in page3 and "Литературное чтение" not in page3
+    assert "Цель дня: 0 из 3" in _text(page3) and "Литературное чтение" not in page3
 
 
 def test_grade4_more_reaches_reading_on_third_extra_slot(client, monkeypatch):  # noqa: F811
@@ -239,7 +245,7 @@ def test_grade4_today_has_reading_card_and_four_cards(client, monkeypatch):  # n
     _student(client, "yaromir4today")
     page = client.get("/u2/today").text
     assert "Литературное чтение" in page
-    assert "Цель дня: 0 из 4" in page
+    assert "Цель дня: 0 из 4" in _text(page)
     assert page.count('class="u2-card u2-link jr-card') >= 4
 
 
@@ -248,7 +254,7 @@ def test_grade3_today_has_no_reading(client, monkeypatch):  # noqa: F811
     _student(client, "yaromir3noread", grade=3)
     page = client.get("/u2/today").text
     assert "Литературное чтение" not in page
-    assert "Цель дня: 0 из 3" in page
+    assert "Цель дня: 0 из 3" in _text(page)
     assert page.count('class="u2-card u2-link jr-card') == 3
 
 

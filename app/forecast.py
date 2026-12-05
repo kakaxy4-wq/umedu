@@ -3,7 +3,8 @@
 Считаем честно и только по тому, что сайт видел: тренажёр вариантов (№1–10, 12), Робот (№15), задачи в формате
 номера (№16 и др.), пробник первой части. Для номера — вероятность решить его на экзамене p; ожидаемый балл = Σ p ×
 баллы номера. Номера, которые на сайте не тренировались (11, 13, 14 делаются на занятии на компьютере), в прогноз
-не входят и показываются отдельно: «ещё до N баллов».
+не входят и показываются отдельно: «ещё до N баллов». До первой попытки отметка «знаю» по номеру даёт
+частичный вклад. В self_based.points возвращается сумма ожидаемых баллов по таким номерам.
 
 Баллы и шкала — по демоверсии ФИПИ (16 заданий, 21 первичный балл; «3» с 5, «4» с 11, «5» с 17). Если ФИПИ поменяет
 шкалу — правится только здесь.
@@ -36,14 +37,20 @@ def number_p(info):
     trial = info.get("trial")
     if trial and trial[1]:
         return 0.9 * trial[0] / trial[1]
-    return None
+    return info.get("trained_p")
 
 
 def forecast(progress):
     """progress — результат main.oge_progress: {номер: {...}}. Возвращает прогноз и что подтянуть."""
     known, unknown, expected = {}, [], 0.0
+    self_count, self_points = 0, 0.0
     for num, pts in POINTS.items():
-        p = number_p(progress.get(num, {}))
+        info = progress.get(num, {})
+        p = number_p(info)
+        if p is None and "self_p" in info:
+            p = info["self_p"]
+            self_count += 1
+            self_points += p * pts
         if p is None:
             unknown.append(num)
         else:
@@ -59,5 +66,14 @@ def forecast(progress):
         "known": {n: int(p * 100 + 0.5) for n, p in known.items()},
         "unknown": unknown, "unknown_points": sum(POINTS[n] for n in unknown),
         "next": [n for *_, n in gaps][:3],
-        "enough_data": len(known) >= 4,
+        "enough_data": len(known) - self_count >= 4,
+        "self_based": {"count": self_count, "points": round(self_points, 2), "know_count": self_count},
     }
+
+
+def report_points(fc):
+    """Балл и основание прогноза для коротких недельных отчётов."""
+    text = "%d из %d баллов — «%d»" % (fc["points"], fc["max"], fc["grade"])
+    if fc["self_based"]["count"]:
+        text += ". По отметке «знаю» учтено номеров — %d" % fc["self_based"]["count"]
+    return text

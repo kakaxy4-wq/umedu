@@ -1,0 +1,41 @@
+/* Двухколоночная раскладка десктопа (>=1024 px) — общий каркас для /u2 и кабинета родителя (1.6.9).
+   Оформление (цвета, радиусы, тени) — токены каждой системы в u2.css и umedu-auth.css; здесь только сетка.
+
+   .two-col      контейнер-сетка: основной контент слева, боковая панель справа (ширина и промежуток — переменные);
+   .col-main      основной контент — в DOM всегда первым, поэтому Tab и чтение с экрана идут как на экране;
+   .col-side      боковая панель: прилипает под шапкой (top = --sticky-top), карточки — .u2-card / .side-box;
+   .side-first    на телефоне панель была над основным контентом (цель дня, прогноз): порядок сохраняем строками сетки;
+   .side-middle   основной контент идёт и до, и после панели (страница ребёнка в кабинете родителя);
+   .side-box      карточка панели из элементов, которые на телефоне лежат прямо на странице;
+   .desk-only     блоки только для десктопа: на телефоне их нет, страница точь-в-точь как была.
+
+   Ниже 1024 px обёртки не создают рамок (display: contents) и не меняют отступы: телефон не меняется вообще.
+   Панель выше окна прокручивается сама (тонкая полоса), чтобы поле ответа не уезжало за край на низких экранах. */
+.two-col { --side-w: 360px; --col-gap: 28px; --side-gap: 12px; --sticky-top: 80px; }
+
+@media (max-width: 1023.98px) {
+  .desk-only { display: none !important; }
+  .two-col > .col-main, .two-col > .col-side, .two-col .side-box { display: contents; }
+  .two-col.side-first { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .two-col.side-first > .col-side { grid-row: 1; display: block; }
+  .two-col.side-first > .col-main { grid-row: 2; display: block; }
+}
+
+@media (min-width: 1024px) {
+  .two-col { display: grid; grid-template-columns: minmax(0, 1fr) var(--side-w); column-gap: var(--col-gap); row-gap: var(--col-gap);
+    align-items: start; }
+  .two-col > * { min-width: 0; }
+  .two-col > .col-main { grid-column: 1; }
+  .two-col > .col-side { grid-column: 2; grid-row: 1; position: sticky; top: var(--sticky-top);
+    display: grid; gap: var(--side-gap); align-content: start;
+    max-height: calc(100vh - var(--sticky-top) - 16px);
+    max-height: calc(100dvh - var(--sticky-top) - 16px);
+    overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: var(--line, #9994b8) transparent; }
+  .two-col.side-middle > .col-side { grid-row: 1 / span 2; }
+  .two-col > .side-box { display: block; }
+  .two-col [id] { scroll-margin-top: calc(var(--sticky-top) + 8px); }
+}
+
+/* контраст дней активности на /family (1.6.9): muted на --bg2 давал 4.43 < 4.5 */
+.parent-page .act-day:not(.on) { color: var(--text); }

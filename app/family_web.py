@@ -62,6 +62,17 @@ def _u2_cards(conn, sid):
     return out
 
 
+def _active_days(conn, sid, since):
+    """Даты занятий начиная с `since` (ISO-дата): события игры или ответы школьных заданий. Ученик 3–8 класса
+    пишет только primary_attempt, поэтому по одному журналу xp_events у него всегда выходил бы ноль."""
+    days = {r[0] for r in conn.execute(
+        "SELECT DISTINCT substr(created_at, 1, 10) FROM xp_events WHERE student_id = ? AND created_at >= ?", (sid, since))}
+    days |= {r[0] for r in conn.execute(
+        "SELECT DISTINCT substr(created_at, 1, 10) FROM primary_attempt WHERE student_id = ? AND created_at >= ?",
+        (sid, since))}
+    return days
+
+
 def _parent_ctx(conn, st):
     """Всё для страницы успехов ребёнка: и по секретной ссылке, и в кабинете родителя."""
     sid = st["id"]
@@ -71,11 +82,7 @@ def _parent_ctx(conn, st):
                            "WHERE student_id = ? ORDER BY finished_at", (sid,)).fetchall()
     subj = subjects.of(st)
     since = (config.today() - timedelta(days=13)).isoformat()
-    days = {r[0] for r in conn.execute("SELECT DISTINCT substr(created_at, 1, 10) FROM xp_events WHERE student_id = ? "
-                                       "AND created_at >= ?", (sid, since))}
-    days |= {r[0] for r in conn.execute(
-        "SELECT DISTINCT substr(created_at, 1, 10) FROM primary_attempt WHERE student_id = ? AND created_at >= ?",
-        (sid, since))}
+    days = _active_days(conn, sid, since)
     activity = [{"day": d, "on": d.isoformat() in days} for d in
                 (config.today() - timedelta(days=i) for i in range(13, -1, -1))]
     plans = conn.execute("SELECT COUNT(*) FROM xp_events WHERE student_id = ? AND kind = 'drop' AND ref LIKE 'today:%' "
@@ -217,18 +224,23 @@ def family_logout(request: Request, csrf: str = Form(""), conn=Depends(get_db)):
 @router.get("/family", response_class=HTMLResponse)
 def family_home(request: Request, conn=Depends(get_db)):
     fam = _family_only(request, conn)
-    week = (config.today() - timedelta(days=6)).isoformat()
-    kids = []
+    today = config.today()
+    week = (today - timedelta(days=6)).isoformat()
+    kids, activity = [], []
     for st in family.children(conn, fam["id"]):
         sid = st["id"]
-        days = conn.execute("SELECT COUNT(DISTINCT substr(created_at, 1, 10)) FROM xp_events WHERE student_id = ? "
-                            "AND created_at >= ?", (sid, week)).fetchone()[0]
+        days = _active_days(conn, sid, (today - timedelta(days=13)).isoformat())    # две недели — как на странице ребёнка
         is_primary = students.is_primary_grade(st.get("grade"))
         subjects_line = primary.subjects_line(st["grade"]) if is_primary else ""
-        kids.append({"st": st, "me": game.stats(conn, sid), "days": days, "subjects_line": subjects_line,
+        kids.append({"st": st, "me": game.stats(conn, sid), "days": sum(1 for d in days if d >= week),
+                     "subjects_line": subjects_line,
                      "fc": forecast.forecast(oge_progress(conn, sid)) if "python" in subjects.of(st) else None})
+        # занятия за 2 недели — карточка «Активность» боковой панели десктопа
+        activity.append({"name": st["display_name"], "count": len(days),
+                         "days": [{"day": d, "on": d.isoformat() in days}
+                                  for d in (today - timedelta(days=i) for i in range(13, -1, -1))]})
     return render(request, "family/home.html", conn, None, fam=fam, kids=kids, tg=parent_bot.enabled(),
-                  has_minor=any(k["st"]["minor"] for k in kids), tg_sent=request.query_params.get("tg"))
+                  has_minor=any(k["st"]["minor"] for k in kids), tg_sent=request.query_params.get("tg"), activity=activity)
 
 
 @router.post("/family/telegram")

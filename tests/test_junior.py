@@ -505,7 +505,10 @@ def test_subject_topic_cards(client, junior8):  # noqa: F811
     assert "Разобраться ✓" in html and "Тренировать" in html
     assert f'href="{view["resume"]["href"]}">Продолжить: {second["topic"]}</a>' in html
     assert client.get(view["resume"]["href"]).status_code == 200
-    assert html.count('role="progressbar"') == len(groups) + 1
+    # шапка + по полосе на тему; с 1.6.9 ещё по одной в панели десктопа «Что подтянуть» — темы начатые, но не завершённые
+    side = page.context["side"]
+    assert [g["topic"] for g in side["weak"]] == [second["topic"]]
+    assert html.count('role="progressbar"') == len(groups) + 1 + len(side["weak"])
     details = re.findall(r"<details([^>]*)>(.*?)</details>", html, re.S)
     assert len(details) == len(groups)
     for (attrs, body), g in zip(details, groups):
@@ -541,7 +544,11 @@ def test_grouped_plan_progress_and_minutes(client, junior8):  # noqa: F811
     page = client.get("/u2/today")
     assert page.context["day"]["groups"][0]["theory"] is None
     assert lesson["href"] not in page.text
-    assert "Цель дня: 0 из 5" in page.text
+    # та же строка «Цель дня: 0 из 5.»; с 1.6.9 она в панели (.side-box.jr-goal, на телефоне по-прежнему над планом)
+    # и разбита на span ради крупного числа на десктопе
+    goal = re.search(r'side-box jr-goal.*?<p class="jr-lead">(.*?)</p>', page.text, re.S)
+    assert goal and re.sub(r"<[^>]+>", "", goal.group(1)) == "Цель дня: 0 из 5."
+    assert page.text.index("side-box jr-goal") > page.text.index('class="col-main"')    # в DOM план раньше панели
     assert "На сегодня около " + junior.ru_minutes(total - lesson["minutes"]) in page.text
 
     with connect() as conn:

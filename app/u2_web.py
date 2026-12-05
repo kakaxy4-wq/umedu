@@ -20,7 +20,7 @@ from .content import inf_gen, math_gen, oge_gen, oge_u2, oge16_gen, onsite_extra
 from .content import robot as robot_content
 from .content.oge import OGE_NUMBERS
 from .content.ru import RULES as RU_RULES
-from . import pick, u2_badges, u2_onsite
+from . import pick, u2_badges, u2_onsite, u2_side
 from .db import get_db
 from . import students
 from .main import back, need_sid, only_student, render
@@ -87,7 +87,7 @@ def _due(exam, states, today, minutes):
     """Повторения: освоенные номера (p ≥ REVIEW_MIN_P), к которым давно не возвращались, — самые давние первыми.
     Занимают не больше половины времени, иначе на новое не остаётся."""
     old = sorted(((date.fromisoformat(s["last"]), k) for k, s in states.items()
-                  if isinstance(k, int) and s.get("last") and s["p"] >= REVIEW_MIN_P
+                  if isinstance(k, int) and not s.get("self_source") and s.get("last") and s["p"] >= REVIEW_MIN_P
                   and (today - date.fromisoformat(s["last"])).days >= REVIEW_AFTER_DAYS))
     by_n = {t["n"]: t for t in em.tasks(exam)}
     out, left = [], minutes // 2
@@ -227,7 +227,8 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
         school = primary.school_view(conn, sid, st["grade"]) if mod is primary else None
         return _page(request, conn, user, "today", "u2/jr_today.html",
                      plan=day["items"], day=day, grade=st["grade"], can_more=True,
-                     mins_line=mins_line, goal_phrase=_tasks_phrase(day["goal"]), school=school)
+                     mins_line=mins_line, goal_phrase=_tasks_phrase(day["goal"]), school=school,
+                     side=u2_side.today_side(conn, sid, st, mod, day))
     sid, today = need_sid(conn, user), config.today()
     cards = _cards(conn, sid, today)
     if not cards:
@@ -361,16 +362,25 @@ def u2_progress(request: Request, conn=Depends(get_db), user=Depends(auth.curren
     found = _school_student(conn, user)
     if found:
         sid, st, mod = found
+        days = u2_side.day_counts(conn, sid)
         return _page(request, conn, user, "progress", "u2/jr_progress.html",
                      overview=mod.summary(conn, sid, st["grade"]), grade=st["grade"],
                      notes=learn_aid.notes_recent(conn, sid, 5) if user["role"] == "student" else [],
-                     hint_stats=learn_aid.hint_stats(conn, sid) if user["role"] == "student" else None)
+                     hint_stats=learn_aid.hint_stats(conn, sid) if user["role"] == "student" else None,
+                     side={"days": days, "max": max([d["n"] for d in days] or [1])})
     sid, today = need_sid(conn, user), config.today()
     cards = _cards(conn, sid, today)
     for c in cards:
         c["chart"] = _chart(kn.history(conn, sid, c["id"], today=today), c["exam"]["max_points"])
         c["mastery"] = _mastery(c["exam"], c["states"], kn.streaks(conn, sid, c["id"]), today)
-    return _page(request, conn, user, "progress", "u2/progress.html", cards=cards)
+    # боковая панель десктопа: серия дней и «как я думал» — только ученику о его собственных данных
+    side = None
+    if user["role"] == "student":
+        act = kn.activity(conn, sid, today)
+        act["word"] = u2_side.plural(act["streak"], "день", "дня", "дней")
+        act["goal_word"] = u2_side.plural(act["goal"], "день", "дня", "дней")
+        side = {"act": act, "hint_stats": learn_aid.hint_stats(conn, sid), "notes": learn_aid.notes_recent(conn, sid, 4)}
+    return _page(request, conn, user, "progress", "u2/progress.html", cards=cards, side=side)
 
 
 SAG_P = 0.5                   # ниже — номер «проседает», даже если последняя попытка верная
@@ -937,12 +947,13 @@ def u2_train_submit(exam_id: str, raw: str, request: Request, seed: int = Form(0
         res = {"ok": score == mx, "score": score, "max": mx}
         seed, given = None, None
     with conn:
+        level = 0
         if seed is not None:
             level = learn_aid.hint_close(conn, sid, exam_id, task_ref, ok)
             res["why_saved"] = learn_aid.note_save(conn, sid, exam_id, task_ref, why, ok, level,
                                                    topic=ctx_title, prompt=prompt)
         kn.record(conn, sid, exam_id, key, got, today, seed=seed, given=given,
-                  update_state=not onsite_extra.is_practice(exam_id, key))
+                  update_state=not onsite_extra.is_practice(exam_id, key), hint_level=level)
         kn.log_forecast(conn, sid, exam_id, today)
     th_offer = theory.note_answer(conn, sid, exam_id, key, res["ok"])
     ctx = _train_ctx(conn, sid, enr, key, today)
@@ -1167,7 +1178,10 @@ async def u2_ru_answer(exam_id: str, raw: str, request: Request, conn=Depends(ge
     title, rule = RU_RULES[item["rule"]]
     pending = not ok and int(data.get("hint") or 0) != 1
     th = _theory_link(exam_id, key, theory.note_answer(conn, sid, exam_id, key, ok))
+    task_ref = f"{key}:{seed}"
     if pending:
+        with conn:
+            learn_aid.hint_next(conn, sid, exam_id, task_ref, levels=1)
         return {"ok": False, "pending": True, "hint": u2_onsite.rule_hint(item), "rule_title": title, **th}
     _budget(conn, sid, today)
     given = json.dumps(data.get("answer"), ensure_ascii=False)[:100]
@@ -1208,7 +1222,10 @@ async def u2_play(exam_id: str, raw: str, request: Request, conn=Depends(get_db)
         code = str(data.get("code", ""))[:100_000]
     passed = bool(data.get("passed")) and bool(code.strip())
     th = _theory_link(exam_id, key, theory.note_answer(conn, sid, exam_id, key, passed))
+    task_ref = f"{key}:{seed}"
     if not passed and int(data.get("hint") or 0) != 1:
+        with conn:
+            learn_aid.hint_next(conn, sid, exam_id, task_ref, levels=1)
         return {"ok": False, "pending": True, "hint": hint, **th}
     _budget(conn, sid, today)
     with conn:
@@ -1284,7 +1301,7 @@ def u2_primary_subject(subject_id: str, request: Request, conn=Depends(get_db), 
                       for n, topic in enumerate(learn_aid.topics_of(mod, grade, subject_id), 1)
                       if learn_aid.entry_ready(mod, grade, subject_id, topic)}
     return _page(request, conn, user, "subjects", "u2/jr_subject.html", view=view, grade=st["grade"],
-                 entry_info=entry_info)
+                 entry_info=entry_info, side=u2_side.subject(view, entry_info))
 
 
 @router.get("/p/{subject_id}/practice", response_class=HTMLResponse)
@@ -1357,17 +1374,11 @@ def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: s
     only_student(user)
     sid, st, task, mod = _primary_task(conn, user, subject_id, task_id)
     with conn:
-        result = mod.answer(conn, sid, task, answer)
-        ok, nxt, note = result[0], result[1], result[2]
+        why = learn_aid.clean_text(why)
+        result = mod.answer(conn, sid, task, answer, why=why)
+        ok, nxt, note = result[:3]
         offer = result[3] if len(result) > 3 else False
-        misses = mod.trailing_misses(conn, sid, task["id"])
-        scope = _aid_scope(st, mod, task)
-        level = learn_aid.hint_used(conn, sid, scope, task["id"])
-        if ok or misses >= 2:
-            learn_aid.hint_close(conn, sid, scope, task["id"], ok)
-        saved = learn_aid.note_save(conn, sid, scope, task["id"], why, ok, level,
-                                    topic=task["topic"], prompt=task["prompt"])
-    reveal = ok or misses >= 2
+        reveal = ok or mod.trailing_misses(conn, sid, task["id"]) >= 2
     # первая ошибка — «Почти!»: ответ не раскрываем и расписание повторения не озвучиваем
     note = note if reveal else None
     theory_url = _jr_theory_url(mod, task)
@@ -1377,7 +1388,7 @@ def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: s
                       "answer": task["accept"][0] if reveal else "",
                       "explain": task["explain"] if reveal else "",
                       "note": note, "given": answer, "next_id": nxt["id"] if nxt and reveal else None,
-                      "offer": bool(offer), "theory_url": theory_url, "why_saved": saved},
+                      "offer": bool(offer), "theory_url": theory_url, "why_saved": bool(why)},
                  **_aid_ctx(conn, user, st, mod, task, closed=reveal))
 
 

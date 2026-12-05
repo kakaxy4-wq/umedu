@@ -51,7 +51,8 @@
     {% endif %}
   </section>
   {% endfor %}
-  <div class="u2-actions"><button class="u2-btn">Проверить</button><a class="u2-btn ghost" href="{{ back_url }}">Назад</a></div>
+  {# .jr-dock: на телефоне кнопки прилипают над нижней панелью (u2.css 1.6.10) #}
+  <div class="u2-actions jr-dock"><button class="u2-btn">Проверить</button><a class="u2-btn ghost" href="{{ back_url }}">Назад</a></div>
 </form>
 {% endif %}
 {% endblock %}

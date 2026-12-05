@@ -49,7 +49,7 @@
    ответа — результат, «объясни, как думал», поле ответа и подсказки (каркас layout.css). В DOM порядок прежний, поэтому
    телефон не меняется; подсказка раскрывается под кнопкой и не толкает поле ответа. Остальные режимы (русский, Робот,
    код) — в одну колонку, как были: обёртки без класса рамок не создают. #}
-<div class="{% if mode == 'gen' %}two-col{% endif %}">
+<div class="{% if mode == 'gen' %}two-col train-task{% endif %}">
 <div class="col-main">
 {% if mode == 'gen' %}
 <section class="u2-card u2-task">
@@ -144,7 +144,8 @@
 {% if user.role == 'student' and not (res and not res.pending) %}
   {% if mode == 'gen' or (res and res.pending) %}
   {{ hints_block(hints, hint_more, hint_url, user.csrf, seed, res and res.pending) }}
-  <form method="post" action="/u2/train/{{ c.id }}/{{ t.key }}" class="u2-card">
+  {# .jr-dock: на телефоне карточка с полем и «Проверить» прилипает над нижней панелью (u2.css 1.6.10); на десктопе не действует #}
+  <form method="post" action="/u2/train/{{ c.id }}/{{ t.key }}" class="u2-card jr-dock">
     <input type="hidden" name="csrf" value="{{ user.csrf }}">
     <input type="hidden" name="seed" value="{{ seed }}">
     <p class="side-h desk-only">Твой ответ</p>

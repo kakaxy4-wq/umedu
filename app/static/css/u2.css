@@ -47,7 +47,7 @@ h1, h2 { font-family: var(--head); font-weight: 700; margin: 0; }
 .u2-logo img { width: 26px; height: 26px; }
 .u2-who { font-size: 14px; opacity: .85; }
 
-.u2-main { max-width: 720px; margin: 0 auto; padding: 16px 16px 96px; }
+.u2-main { max-width: 720px; margin: 0 auto; padding: 16px 16px calc(96px + var(--safe-b)); }   /* снизу — место под панель + 24 px (1.6.10: с safe-area) */
 .u2-h1 { font-size: 24px; margin: 8px 0 16px; }
 .u2-h2 { font: 700 18px var(--head); margin: 24px 0 12px; }
 .u2-back { display: inline-block; margin-top: 4px; font-size: 14px; text-decoration: none; }
@@ -116,8 +116,8 @@ html.u2 .cb-bar .btn.btn-ghost { background: transparent; color: var(--link); bo
   background: var(--bg); color: var(--text); font: 15px var(--body); }
 .u2-pick-row .u2-btn { margin-top: 0; }
 
-.u2-tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; height: 72px;
-  background: var(--card); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+.u2-tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; height: var(--tabs-h);
+  background: var(--card); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + var(--safe-b)); }   /* размеры — токены 1.6.10 в конце файла */
 @media (min-width: 1024px) {
   .u2-tabs { display: none; }
   .u2-nav { display: flex; gap: 4px; margin-left: auto; }
@@ -460,7 +460,7 @@ html.u2.junior .u2-seg button { font-size: 16px; padding: 12px 14px; }
 .th-deep .th-body { padding: 0 18px 18px; }
 
 .th-cta { margin: 16px 0 4px; }
-.th-cta.is-float { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 3; }
+.th-cta.is-float { position: sticky; bottom: var(--dock-b); z-index: 3; }   /* линия над панелью — та же, что у строки ответа (1.6.10) */
 .th-go { display: flex; justify-content: center; align-items: center; gap: 8px; width: 100%; margin: 0; padding: 15px 18px;
   font-size: 16px; border-radius: 16px; box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--ultra) 70%, transparent); }
 @media (min-width: 1024px) { .th-cta.is-float { bottom: 16px; } .th-go { width: auto; display: inline-flex; padding: 14px 28px; } .th-toc { margin: 0 0 12px; padding: 10px 0; } }
@@ -602,7 +602,7 @@ html.u2.junior h1.jr-prompt.after-quote { margin-top: 18px; }
 
 /* экран задания: рисунок и условие */
 .jr-try-theory { margin-top: 10px; min-height: 48px; display: inline-flex; align-items: center; }
-.jr-form { scroll-margin-bottom: 96px; padding-bottom: 12px; }
+.jr-form { scroll-margin-bottom: calc(96px + var(--safe-b)); padding-bottom: 12px; }
 .jr-figure { margin-left: auto; margin-right: auto; }
 /* Один масштаб подписей в .jr-figure и во входной проверке (.u2-fig). */
 svg.bank-figure { max-width: min(100%, 420px); margin-inline: auto; fill: none; stroke: currentColor;
@@ -754,11 +754,52 @@ html.u2.junior { --r-side: 22px; --side-pad: 20px; }    /* как .u2-card мл�
   html.u2 .col-side .aid-btn { display: flex; justify-content: center; margin: 0; }
   html.u2 .col-side > .jr-form { margin: 0; padding: var(--side-pad); background: var(--card); border: 1px solid var(--line);
     border-radius: var(--r-side); box-shadow: var(--shadow-card); }
-  html.u2 .col-side > .jr-form > .u2-btn { display: flex; justify-content: center; margin: 12px 0 0; }
+  html.u2 .col-side > .jr-form .u2-btn { display: flex; justify-content: center; margin: 12px 0 0; }   /* кнопка лежит в .jr-answer (без рамки) */
   html.u2 .col-side > .jr-form > .aid-why:first-child { margin-top: 0; }
   html.u2 .col-side > .jr-try { padding: var(--side-pad); border-radius: var(--r-side); }
   html.u2 .col-side .u2-pick-row { flex-direction: column; align-items: stretch; }
   html.u2 .col-side .u2-pick-row .u2-btn { display: flex; justify-content: center; }
   html.u2 .col-side .u2-actions .u2-btn { flex: 1 1 auto; justify-content: center; text-align: center; }
   html.u2 .two-col .jr-figure { margin: 0 0 20px; }
+}
+
+/* ===== 1.6.10: строка ответа над нижней панелью (телефон, <1024 px) =====
+   Внизу телефона лежит nav.u2-tabs (fixed, 72 px + safe-area). Поле ответа и «Проверить» на короткой странице,
+   после якоря #hints и при autofocus (прокрутка к полю — нижним краем окна) уходили под панель: приходилось
+   докручивать вручную. Теперь строка ответа прилипает к линии --dock-b (панель + 12 px + safe-area) и видна
+   целиком при любой прокрутке. В конце прокрутки строка стоит на своём месте: у .u2-main снизу панель + 24 px.
+   Токены — в одном месте (:root): панель, отступ страницы, кнопка теории (.th-cta.is-float) и строка ответа
+   считают от одних и тех же величин.
+     .jr-answer  обёртка «поле + кнопка» в задании (jr_task.html);
+     .jr-dock    прилипание на телефоне: .jr-answer, карточка формы тренировки (train.html) и кнопки входной
+                проверки (entry.html).
+   На >=1024 панели нет: .jr-answer — обёртка без рамки (display: contents), .jr-dock ничего не делает —
+   двухколоночная раскладка 1.6.9 точь-в-точку как была. Анимаций нет, prefers-reduced-motion не затронут. */
+:root {
+  --safe-b: env(safe-area-inset-bottom, 0px);    /* домашняя полоска iPhone: у панели и всего, что над ней */
+  --tabs-h: 72px;                                /* высота nav.u2-tabs без safe-area */
+  --dock-gap: 12px;                              /* зазор между прилипшей строкой и панелью */
+  --dock-b: calc(var(--tabs-h) + var(--dock-gap) + var(--safe-b));   /* линия над панелью: 84 px + safe-area */
+}
+.jr-answer { display: contents; }
+@media (max-width: 1023.98px) {
+  /* контейнер прилипания — вся страница (.u2-main): обёртки задания и тренировки без рамок, иначе строка
+     упирается в верх своей формы/сетки и на короткой странице остаётся под панелью */
+  .two-col.jr-task, .two-col.jr-task > .col-side, .two-col.jr-task > .col-side > .jr-form,
+  .two-col.train-task, .two-col.train-task > .col-side { display: contents; }
+  .jr-dock { position: sticky; bottom: var(--dock-b); z-index: 3; }
+  .jr-answer { display: block; margin-bottom: 12px; }   /* вместо padding-bottom формы, которая стала безрамочной */
+  /* Строка на фоне страницы (задание, входная проверка): непрозрачная кайма 12 px по бокам и снизу и мягкий переход
+     сверху скрывают текст, который прокручивается под прилипшей строкой. На своём месте (в конце прокрутки, на
+     короткой странице) их не видно: кайма и переход того же цвета, что фон, и лежат в отступах между блоками
+     (12 px над строкой). Карточке тренировки кайма не нужна — она непрозрачна сама. */
+  .jr-dock:not(.u2-card) { border-radius: 18px; box-shadow: -12px 12px 0 12px var(--bg), 12px 12px 0 12px var(--bg); }
+  .jr-dock:not(.u2-card)::before { content: ""; position: absolute; pointer-events: none; height: 12px; }
+  .jr-answer { background: var(--bg); }
+  .jr-answer::before { left: -12px; right: -12px; bottom: 100%; background: linear-gradient(var(--bg), transparent); }
+  /* кнопки входной проверки: верхние 12 px блока — отступ кнопок, в нём и лежит переход */
+  .u2-actions.jr-dock { background: linear-gradient(var(--bg), var(--bg)) 0 12px / 100% calc(100% - 12px) no-repeat; }
+  .u2-actions.jr-dock::before { left: 0; right: 0; top: 0; background: linear-gradient(transparent, var(--bg)); }
+  /* фокус с клавиатуры и проверка обязательных полей: поле останавливается над строкой ответа, а не под ней */
+  .jr-form .aid-why textarea, .entry-input, .entry-choice, .jr-choice { scroll-margin-bottom: calc(var(--dock-b) + 80px); }
 }

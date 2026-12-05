@@ -20,6 +20,9 @@ HINT_LEVELS = 2          # 1 — минимальный намёк, 2 — пол
 HINT_INFLUENCE = (1.0, 0.6, 0.3)  # доля обычного шага модели после верного ответа
 
 STATUS_TITLE = {"know": "знаю", "gap": "нужно разобраться"}
+STALE = "stale"          # открыта, но не сдана: «хвост» захода до 1.6.8 (GET создавал строку) или сбой между
+                         # созданием и сдачей. Не «знаю» и не «пробел», не попытка: finished_at остаётся пустым,
+                         # поэтому entry_count / status_map / results её не видят (1.6.10)
 
 
 def _now():
@@ -84,11 +87,17 @@ def pick_entry_tasks(mod, grade, subject, topic, rng=None):
     return out[:ENTRY_MAX]
 
 
-def entry_open(conn, sid, scope, topic):
-    """Начатая, но не сданная проверка этой темы этого ученика. С 1.6.8 GET страницу не создаёт,
-    попадаются только строки, открытые при заходе до обновления, — их досдаём."""
-    return conn.execute("SELECT * FROM entry_check WHERE student_id = ? AND scope = ? AND topic = ? "
-                        "AND finished_at IS NULL ORDER BY id DESC LIMIT 1", (sid, scope, str(topic))).fetchone()
+def close_stale(conn, sid=None):
+    """Закрыть открытые строки (finished_at IS NULL) статусом STALE — все или одного ученика; сколько закрыли.
+    С 1.6.8 строка появляется только при отправке ответов и сдаётся в том же запросе, поэтому любая открытая
+    строка — брошенный «хвост»: GET её не показывает, POST со старым check id не принимает.
+    Вызывается при старте (app.db.init_db, по флагу в settings) и лениво при отправке ответов.
+    Идемпотентно: повторный вызов ничего не меняет, сданные строки не трогает."""
+    sql, args = "UPDATE entry_check SET status = ? WHERE finished_at IS NULL AND status IS NOT ?", [STALE, STALE]
+    if sid is not None:
+        sql += " AND student_id = ?"
+        args.append(sid)
+    return conn.execute(sql, args).rowcount
 
 
 def entry_create(conn, sid, scope, topic, items):
@@ -107,17 +116,18 @@ def entry_row(conn, sid, check_id):
 
 
 def entry_finish(conn, sid, check_id, oks, answers):
-    """Сохранить результат: oks — список True/False по порядку заданий. Сданную проверку второй раз не пишем."""
+    """Сохранить результат: oks — список True/False по порядку заданий. Сданную проверку второй раз не пишем,
+    закрытый «хвост» (STALE) не досдаём — это не попытка."""
     row = entry_row(conn, sid, check_id)
-    if not row or row["finished_at"]:
+    if not row or row["finished_at"] or row["status"] == STALE:
         return None
     total = len(oks)
     right = sum(1 for o in oks if o)
     status = "know" if total - right <= KNOW_MAX_WRONG else "gap"
     cur = conn.execute(
         "UPDATE entry_check SET finished_at = ?, right_count = ?, total = ?, status = ?, answers = ? "
-        "WHERE id = ? AND student_id = ? AND finished_at IS NULL",
-        (_now(), right, total, status, json.dumps([str(a)[:100] for a in answers], ensure_ascii=False), row["id"], sid))
+        "WHERE id = ? AND student_id = ? AND finished_at IS NULL AND status IS NOT ?",
+        (_now(), right, total, status, json.dumps([str(a)[:100] for a in answers], ensure_ascii=False), row["id"], sid, STALE))
     if not cur.rowcount:
         return None
     return {"right": right, "total": total, "status": status}

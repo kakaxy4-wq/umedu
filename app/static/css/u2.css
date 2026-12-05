@@ -47,7 +47,7 @@ h1, h2 { font-family: var(--head); font-weight: 700; margin: 0; }
 .u2-logo img { width: 26px; height: 26px; }
 .u2-who { font-size: 14px; opacity: .85; }
 
-.u2-main { max-width: 720px; margin: 0 auto; padding: 16px 16px 96px; }
+.u2-main { max-width: 720px; margin: 0 auto; padding: 16px 16px calc(96px + var(--safe-b)); }   /* снизу — место под панель + 24 px (1.6.10: с safe-area) */
 .u2-h1 { font-size: 24px; margin: 8px 0 16px; }
 .u2-h2 { font: 700 18px var(--head); margin: 24px 0 12px; }
 .u2-back { display: inline-block; margin-top: 4px; font-size: 14px; text-decoration: none; }
@@ -460,7 +460,7 @@ html.u2.junior .u2-seg button { font-size: 16px; padding: 12px 14px; }
 .th-deep .th-body { padding: 0 18px 18px; }
 
 .th-cta { margin: 16px 0 4px; }
-.th-cta.is-float { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 3; }
+.th-cta.is-float { position: sticky; bottom: var(--dock-b); z-index: 3; }   /* линия над панелью — та же, что у строки ответа (1.6.10) */
 .th-go { display: flex; justify-content: center; align-items: center; gap: 8px; width: 100%; margin: 0; padding: 15px 18px;
   font-size: 16px; border-radius: 16px; box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--ultra) 70%, transparent); }
 @media (min-width: 1024px) { .th-cta.is-float { bottom: 16px; } .th-go { width: auto; display: inline-flex; padding: 14px 28px; } .th-toc { margin: 0 0 12px; padding: 10px 0; } }
@@ -754,7 +754,7 @@ html.u2.junior { --r-side: 22px; --side-pad: 20px; }    /* как .u2-card мл�
   html.u2 .col-side .aid-btn { display: flex; justify-content: center; margin: 0; }
   html.u2 .col-side > .jr-form { margin: 0; padding: var(--side-pad); background: var(--card); border: 1px solid var(--line);
     border-radius: var(--r-side); box-shadow: var(--shadow-card); }
-  html.u2 .col-side > .jr-form > .u2-btn { display: flex; justify-content: center; margin: 12px 0 0; }
+  html.u2 .col-side > .jr-form .u2-btn { display: flex; justify-content: center; margin: 12px 0 0; }   /* кнопка лежит в .jr-answer (без рамки) */
   html.u2 .col-side > .jr-form > .aid-why:first-child { margin-top: 0; }
   html.u2 .col-side > .jr-try { padding: var(--side-pad); border-radius: var(--r-side); }
   html.u2 .col-side .u2-pick-row { flex-direction: column; align-items: stretch; }

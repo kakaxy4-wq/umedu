@@ -71,8 +71,12 @@
     <button class="jr-choice" name="answer" value="{{ c }}">{{ c }}</button>
     {% endfor %}
   {% else %}
-  <input class="jr-input" name="answer" {% if task.numeric %}inputmode="numeric"{% endif %} autocomplete="off" required maxlength="40" aria-label="Ответ" placeholder="{{ 'Число' if task.numeric else ('Буква' if task.letter else 'Ответ') }}">
-  <button class="u2-btn">Проверить</button>
+  {# Поле и «Проверить» — одна строка ответа (.jr-answer): на телефоне она всплывает над нижней панелью целиком (u2.css, 1.6.10);
+     на десктопе обёртка без рамки (display: contents) — раскладка панели прежняя. #}
+  <div class="jr-answer">
+    <input class="jr-input" name="answer" {% if task.numeric %}inputmode="numeric"{% endif %} autocomplete="off" required maxlength="40" aria-label="Ответ" placeholder="{{ 'Число' if task.numeric else ('Буква' if task.letter else 'Ответ') }}">
+    <button class="u2-btn">Проверить</button>
+  </div>
   {% endif %}
 </form>
 {% if res and res.retry %}<p class="jr-prev">Правильный ответ покажем после второй попытки.</p>{% endif %}

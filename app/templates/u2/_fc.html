@@ -1,23 +1,25 @@
-{# прогноз одним блоком: отметка (ОГЭ) или тестовый балл (ЕГЭ) с вилкой #}
+{# прогноз одним блоком: отметка (ОГЭ) или тестовый балл (ЕГЭ) с вилкой. junior=True — те же числа для младшего пути
+   8 класса (переводной в 9 класс, app/perevod.py): другими словами о том, откуда данные — из мини-пробников;
+   ссылки «Как считается прогноз» там нет, потому что /u2/how школьному пути закрыт. #}
 {% from "_macros.html" import self_note %}
-{% macro forecast(c, how=True) %}
-{% set k = c.kind %}
+{% macro forecast(c, how=True, junior=False) %}
+{% set k = c.kind %}{% set conf = (c.fc.confidence * 100)|round|int %}{% if junior %}{% set no_data = "Прогноза пока нет: он появится после первого мини-пробника." %}{% set band = "вилка, доверие " ~ conf ~ "%. Для точечного прогноза нужно 8 решённых заданий (два мини-пробника). Пока " ~ c.fc.attempts ~ " из 8." %}{% set rough = "Прогноз пока грубый: решено заданий — " ~ c.attempts ~ ". Вилка сужается с каждым мини-пробником." %}{% else %}{% set no_data = "Прогноза пока нет: реши хотя бы одно задание по этому экзамену." %}{% set band = "вилка, доверие " ~ conf ~ "%. Для точечного прогноза нужно 8 попыток. Пока " ~ c.fc.attempts ~ " из 8." %}{% set rough = "Прогноз пока грубый: решено заданий — " ~ c.attempts ~ ". Вилка сужается с каждой попыткой." %}{% endif %}
 <div class="u2-fc">
   {% if c.attempts == 0 and not c.fc.self_based.count %}
-  <p class="u2-hint">Прогноза пока нет: реши хотя бы одно задание по этому экзамену.</p>
+  <p class="u2-hint">{{ no_data }}</p>
   {% elif not c.fc.show_point %}
   <div class="u2-fc-main">
     <span class="u2-big">{% if k == 'grade' %}«{{ c.fc.grade_low }}»–«{{ c.fc.grade_high }}»{% else %}{{ c.fc.test_low }}–{{ c.fc.test_high }}{% endif %}</span>
-    <span class="u2-fc-band">вилка, доверие {{ (c.fc.confidence * 100)|round|int }}%. Для точечного прогноза нужно 8 попыток. Пока {{ c.fc.attempts }} из 8.</span>
+    <span class="u2-fc-band">{{ band }}</span>
   </div>
   {% else %}
   <div class="u2-fc-main">
     {% if k == 'grade' %}<span class="u2-grade g{{ c.fc.grade }}">{{ c.fc.grade }}</span>
     {% else %}<span class="u2-big">{{ c.fc.test }}</span>{% endif %}
     <span class="u2-fc-band">{% if k == 'grade' %}{% if c.fc.grade_low != c.fc.grade_high %}от «{{ c.fc.grade_low }}» до «{{ c.fc.grade_high }}»{% else %}уверенно{% endif %}{% else %}{{ c.fc.test_low }}–{{ c.fc.test_high }} баллов{% endif %}
-      · первичный {{ c.fc.low }}–{{ c.fc.high }} из {{ c.exam.max_points }} · доверие {{ (c.fc.confidence * 100)|round|int }}%</span>
+      · первичный {{ c.fc.low }}–{{ c.fc.high }} из {{ c.exam.max_points }} · доверие {{ conf }}%</span>
   </div>
-  {% if c.attempts < 20 %}<p class="u2-hint">Прогноз пока грубый: решено заданий — {{ c.attempts }}. Вилка сужается с каждой попыткой.</p>{% endif %}
+  {% if c.attempts < 20 %}<p class="u2-hint">{{ rough }}</p>{% endif %}
   {% endif %}
   {{ self_note(c.fc, "u2-hint") }}
   {% if c.goal is not none and c.attempts %}

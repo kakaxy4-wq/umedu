@@ -16,6 +16,7 @@
 </section>
 {% for it in items %}
 <section class="u2-card u2-task">
+  {% if it.t.theme %}<p class="th-kicker">{{ it.t.theme }}</p>{% endif %}
   <div class="u2-card-head"><h2>{{ it.t.label }} · {{ it.t.title }}</h2><span class="u2-chip {{ 'u2-chip-bad' if not it.ok }}">{{ 'верно' if it.ok else 'неверно' }}</span></div>
   <p>Твой ответ: <b>{{ it.given or '—' }}</b> · верный: <b>{{ it.answer }}</b></p>
   <p class="u2-hint">{{ it.explain }}</p>
@@ -35,6 +36,7 @@
   <input type="hidden" name="seed" value="{{ seed }}">
   {% for it in items %}
   <section class="u2-card u2-task">
+    {% if it.t.theme %}<p class="th-kicker">{{ it.t.theme }}</p>{% endif %}
     <div class="u2-card-head"><h2>{{ it.t.label }} · {{ it.t.title }}</h2><span class="u2-chip">{{ it.t.points }} б.</span></div>
     {{ task_body(it.text, it.variant) }}
     <label class="u2-pick-row">Ответ <input name="a{{ it.t.key }}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>

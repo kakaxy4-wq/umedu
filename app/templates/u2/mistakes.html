@@ -9,6 +9,7 @@
   не повторится на экзамене.</p>
 {% for it in items %}
 <section class="u2-card u2-task">
+  {% if it.t.theme %}<p class="th-kicker">{{ it.t.theme }}</p>{% endif %}
   <div class="u2-card-head"><h2>{{ it.t.label }} · {{ it.t.title }}</h2>
     {% if it.fixed %}<span class="u2-chip">исправлено</span>{% else %}<span class="u2-chip u2-chip-bad">ошибка</span>{% endif %}</div>
   <p class="u2-hint">{{ it.exam }} · {{ it.day[8:] }}.{{ it.day[5:7] }}</p>

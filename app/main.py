@@ -371,6 +371,7 @@ from .chem_format import chem_text  # noqa: E402
 
 templates.env.filters["chem"] = chem_text
 templates.env.filters["ago"] = fmt_ago
+templates.env.filters["lcfirst"] = lambda text: str(text or "")[:1].lower() + str(text or "")[1:]   # «Проценты» → «проценты» в середине фразы
 
 
 def subject_id(conn, user):

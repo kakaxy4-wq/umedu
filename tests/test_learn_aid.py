@@ -266,7 +266,7 @@ def test_entry_opened_before_update_is_closed_not_finished(client, entry_case):
     пуст. Обычная сдача — первая попытка новой строкой; хвост не стал «знаю», в историю и прогноз ОГЭ не попал."""
     conn = connect()
     cid, items = _entry_open(client, entry_case)
-    before = [tuple(r) for r in _entry_rows(conn, entry_case.sid)]
+    before = [dict(r) for r in _entry_rows(conn, entry_case.sid)]     # dict, не tuple: ниже берём поля по имени
     keep = ("student_id", "scope", "topic", "tasks", "created_at", "right_count", "total", "answers")
     _stale_flags_off()
     init_db()                                                   # старт сервера после обновления
@@ -306,7 +306,8 @@ def test_entry_stale_closed_at_startup_once(client, entry_case):
     with connect() as writer:
         _, done = learn_aid.entry_submit(writer, entry_case.sid, entry_case.scope, entry_case.topic, items,
                                          [True] * len(items), ["ok"] * len(items), 0)          # сданная проверка
-        tails = [_entry_open(client, entry_case)[0] for _ in range(2)]           # два открытых «хвоста»
+    # «хвосты» — вне блока writer: он держит транзакцию, а _entry_open пишет через своё соединение (иначе locked)
+    tails = [_entry_open(client, entry_case)[0] for _ in range(2)]
     before = {r["id"]: dict(r) for r in _entry_rows(conn, entry_case.sid)}
     _stale_flags_off()
     init_db()

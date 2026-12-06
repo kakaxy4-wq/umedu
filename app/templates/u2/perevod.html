@@ -17,7 +17,7 @@
 <div class="col-main">
 {% for th in p.themes %}
 <section class="u2-card jr-theme">
-  <div class="u2-card-head"><h2>{{ th.name }}</h2><span class="u2-chip">{{ th.pct ~ '%' if th.tried else 'пока без данных' }}</span></div>
+  <div class="u2-card-head"><h2>{{ th.name }}</h2><span class="u2-chip{{ '' if th.tried else ' u2-chip-muted' }}">{{ th.pct ~ '%' if th.tried else 'пока без данных' }}</span></div>
   {% if th.tried %}<div class="jr-subject-bar" role="progressbar" aria-label="Шанс решить задания темы «{{ th.name }}»" aria-valuenow="{{ th.pct }}" aria-valuemin="0" aria-valuemax="100" style="--pct: {{ th.pct }}%"></div>{% endif %}
   <ul class="jr-theme-nums">
     {% for t in th.tasks %}

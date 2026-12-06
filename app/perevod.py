@@ -12,6 +12,10 @@
 
 Номера идут по кругу внутри темы: за столько недель, сколько в теме номеров, в пробнике побывает каждый номер темы,
 то есть за 4 недели — все 15 номеров экзамена.
+
+Родителю восьмиклассника прогноз виден с первого дня, а не после первого пробника (parent_view — карточка на странице
+ребёнка, parent_line — строка в карточке на /family): запись в exam_enroll появляется только со сдачей, поэтому
+карточка считается прямо из журнала, а пока данных нет — честно «Прогноза пока нет».
 """
 import random
 from datetime import date, timedelta
@@ -25,6 +29,7 @@ MOCK_MINUTES = 15              # 5 тем × 3 минуты — как один 
 DEFAULT_GOAL = 4               # цель отметки, пока ученик не выбрал другую (как в форме выбора экзамена)
 EPOCH = date(2026, 1, 5)       # понедельник: от него считается номер недели для ротации номеров
 HISTORY_WEEKS = 8
+WEAK_SHOWN = 3                  # «что подтянуть» родителю — не больше названий, чем в карточке экзамена (u2_web.WEAK_SHOWN)
 
 
 def linked(st):
@@ -121,6 +126,15 @@ def fc_line(fc):
     return "Прогноз: «%s» · уверенно" % fc["grade"]
 
 
+def fc_short(fc):
+    """Прогноз одной строкой ещё короче — для карточки ребёнка на /family (после «·» в общем тексте)."""
+    if not fc["attempts"]:
+        return "переводной в 9 класс: прогноза пока нет"
+    if not fc["show_point"]:
+        return "переводной в 9 класс: вилка «%s»–«%s», данных пока мало" % (fc["grade_low"], fc["grade_high"])
+    return "прогноз переводного: «%s»" % fc["grade"]
+
+
 def enrollment(conn, sid):
     return next((e for e in kn.exams_of(conn, sid) if e["exam_id"] == EXAM_ID), None)
 
@@ -162,11 +176,33 @@ def overview(conn, sid, today):
     last = _result(rows, items(sid, today))
     tried = sorted((kn.decay(states[n], today)["p"], n) for n, st in states.items() if st["n"])
     hist = history(conn, sid, today)
-    return {"c": c, "themes": themes, "last": last, "history": hist, "past": [h for h in hist if h is not last],
+    # «Прошлые мини-пробники»: history идёт с текущей недели, поэтому сданный на этой неделе — её первый элемент;
+    # он показан отдельно («На этой неделе: …») и в список прошлых не входит.
+    return {"c": c, "themes": themes, "last": last, "history": hist, "past": hist[1:] if last else hist,
             "next": next_when(today),
             "seen": sum(1 for st in states.values() if st["n"]),
             "right": len({r["task_key"] for r in rows if r["score"] >= 1}),      # номеров экзамена, решённых хотя бы раз
             "weak": [u2_web._task_info(exam_, n)["title"] for p, n in tried if p < u2_web.REVIEW_MIN_P],
+            "max": exam_["max_points"],
             "mock": {"open": last is None, "minutes": MOCK_MINUTES, "count": len(numbers(today)),
                      "next": monday(today) + timedelta(days=7), "last": last},
             "fc_line": fc_line(c["fc"])}
+
+
+def parent_view(conn, sid, st, today):
+    """Карточка переводного для страницы ребёнка в кабинете родителя и по секретной ссылке — только у
+    восьмиклассника на младшем пути (иначе None: родителю ученика 4 класса и девятиклассника с ОГЭ ничего не
+    добавляется). Прогноз считает та же модель, что ученику: до первого мини-пробника честно говорим, что прогноза
+    пока нет, пока попыток мало — показываем вилку (fc_line, fc_short)."""
+    if not linked(st):
+        return None
+    p = overview(conn, sid, today)
+    return {**p, "short": fc_short(p["c"]["fc"]), "weak": p["weak"][:WEAK_SHOWN]}
+
+
+def parent_line(conn, sid, st, today):
+    """Одна строка о переводном для карточки ребёнка на /family; None — остальным. Только прогноз, без истории:
+    страница родителя считает её для каждого ребёнка."""
+    if not linked(st):
+        return None
+    return fc_short(kn.forecast(exam(), kn.load_states(conn, sid, EXAM_ID), today))

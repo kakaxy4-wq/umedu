@@ -1734,7 +1734,7 @@ def u2_perevod_mock(request: Request, conn=Depends(get_db), user=Depends(auth.cu
         return back("/u2/perevod")
     items = _perevod_items(perevod.exam(), perevod.items(sid, today))
     return _page(request, conn, user, "subjects", "u2/jr_mock.html", items=items, result=None,
-                 minutes=perevod.MOCK_MINUTES, next=perevod.next_when(today))
+                 minutes=perevod.MOCK_MINUTES, next=perevod.next_when(today), week=perevod.monday(today).isoformat())
 
 
 @router.post("/perevod/mock", response_class=HTMLResponse)
@@ -1742,15 +1742,20 @@ async def u2_perevod_mock_submit(request: Request, conn=Depends(get_db), user=De
     """Сдача пробника недели: каждая задача — попытка в журнале и шаг прогноза (с тем же потолком влияния, что у
     мини-пробника экзаменационного пути). Первый сданный пробник связывает ученика с экзаменом (exam_enroll):
     на экзаменационном пути прогресс и прогноз уже будут на месте. Повторная отправка (обновление страницы)
-    ничего не пишет второй раз — показывает уже записанный итог."""
+    ничего не пишет второй раз — показывает уже записанный итог. Форма несёт неделю набора (скрытое поле week):
+    форма, открытая на прошлой неделе, в новый набор ничего не записывает."""
     sid = only_student(user)
     found = _linked_student(conn, user)
     if not found:
         raise HTTPException(404)
     today = config.today()
+    form = await request.form()
+    if str(form.get("week", "")).strip() != perevod.monday(today).isoformat():
+        # вкладка пережила воскресенье (или форма подделана): ответы не относятся к набору этой недели — ничего
+        # не пишем, ученик попадает на страницу переводного, где открыт уже новый набор
+        return back("/u2/perevod")
     exam, pairs = perevod.exam(), perevod.items(sid, today)
     items = _perevod_items(exam, pairs)
-    form = await request.form()
     before = kn.forecast(exam, kn.load_states(conn, sid, perevod.EXAM_ID), today)
     _budget(conn, sid, today, len(items))
     # Даже все верные ответы пробника двигают ожидаемый первичный балл не сильнее чем на MOCK_PRIMARY_CAP.
@@ -1778,7 +1783,10 @@ async def u2_perevod_mock_submit(request: Request, conn=Depends(get_db), user=De
         it["answer"], it["explain"] = it["v"]["answer"], it["v"]["explain"]
     enr = perevod.enrollment(conn, sid) or {"exam_id": perevod.EXAM_ID, "goal": perevod.DEFAULT_GOAL, "exam_date": None}
     after = _card(enr, kn.load_states(conn, sid, perevod.EXAM_ID), today)
-    delta = {"from": before["grade"], "to": after["fc"]["grade"], "primary": round(after["fc"]["primary"] - before["primary"], 1)}
+    # first — прогноза «до» не было вовсе (первые данные по экзамену): в результате говорим «прогноз появился»
+    delta = {"from": before["grade"], "to": after["fc"]["grade"], "primary": round(after["fc"]["primary"] - before["primary"], 1),
+             "from_low": before["grade_low"], "from_high": before["grade_high"],
+             "first": not before["attempts"] and not before["self_based"]["count"]}
     return _page(request, conn, user, "subjects", "u2/jr_mock.html", items=items, c=after, result=done, delta=delta,
                  minutes=perevod.MOCK_MINUTES, next=perevod.next_when(today))
 

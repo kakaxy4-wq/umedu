@@ -7,7 +7,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from . import account, auth, certificates, config, family, forecast, game, learn_aid, parent_bot, primary, russian, students, subjects, theme
+from . import account, auth, certificates, config, family, forecast, game, learn_aid, parent_bot, perevod, primary, russian, students, subjects, theme
 from .db import get_db
 from .content.checks import CHECK_BY_ID
 from .main import FamilyLogin, after_login, back, cert_signer, oge_progress, render
@@ -48,15 +48,19 @@ def parent_page(token: str, request: Request, conn=Depends(get_db)):
                   linked=linked, **_parent_ctx(conn, st))
 
 
-def _u2_cards(conn, sid):
+def _u2_cards(conn, sid, st=None):
     """umedu 2.0 для родителя: прогноз, цель, дни до экзамена, слабые номера и активность за неделю — только
-    при включённом флаге."""
+    при включённом флаге. Переводной в 9 класс у восьмиклассника на младшем пути (связка, 1.6.11) считает отдельная
+    карточка perevod.parent_view — здесь этот экзамен пропускаем, чтобы карточка не дублировалась."""
     if not config.UMEDU2:
         return []
     from . import u2_web                      # импорт здесь: u2_web сам импортирует main
     today = config.today()
+    skip = {perevod.EXAM_ID} if perevod.linked(st) else ()
     out = []
     for enr in u2_web.kn.exams_of(conn, sid):
+        if enr["exam_id"] in skip:
+            continue
         row = u2_web._class_row(conn, {"id": sid, "display_name": ""}, enr, today)
         out.append({**row["c"], "weak": row["weak"], "week": row["week"]})
     return out
@@ -105,7 +109,10 @@ def _parent_ctx(conn, st):
         jr = junior_mod.summary(conn, sid, st["grade"])
         school_title = "Младший путь"
         school_lead = "Математика и русский, без ОГЭ и ЕГЭ. Каждый день — короткие задания и шаг «Разобраться»."
-    return dict(st=st, aid=learn_aid.parent_block(conn, sid), me=game.stats(conn, sid), lessons=lessons, states=states, u2=_u2_cards(conn, sid),
+    return dict(st=st, aid=learn_aid.parent_block(conn, sid), me=game.stats(conn, sid), lessons=lessons, states=states,
+                u2=_u2_cards(conn, sid, st),
+                # переводной в 9 класс (связка 1.6.11): карточка у восьмиклассника на младшем пути, остальным None
+                perevod=perevod.parent_view(conn, sid, st, config.today()),
                 primary=primary, jr=jr, school=school, school_title=school_title, school_lead=school_lead,
                 fc=forecast.forecast(oge_progress(conn, sid)) if "python" in subj else None,
                 ru_ov=russian.overview(conn, sid) if "russian" in subj else None, activity=activity, plans=plans,
@@ -234,7 +241,9 @@ def family_home(request: Request, conn=Depends(get_db)):
         subjects_line = primary.subjects_line(st["grade"]) if is_primary else ""
         kids.append({"st": st, "me": game.stats(conn, sid), "days": sum(1 for d in days if d >= week),
                      "subjects_line": subjects_line,
-                     "fc": forecast.forecast(oge_progress(conn, sid)) if "python" in subjects.of(st) else None})
+                     "fc": forecast.forecast(oge_progress(conn, sid)) if "python" in subjects.of(st) else None,
+                     # переводной в 9 класс — одна строка в карточке ребёнка; только у восьмиклассника на младшем пути
+                     "perevod": perevod.parent_line(conn, sid, st, today)})
         # занятия за 2 недели — карточка «Активность» боковой панели десктопа
         activity.append({"name": st["display_name"], "count": len(days),
                          "days": [{"day": d, "on": d.isoformat() in days}

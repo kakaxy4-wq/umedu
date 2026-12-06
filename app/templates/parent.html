@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import self_note %}
-{% from "_macros.html" import oge_forecast %}
+{% from "_macros.html" import oge_forecast, perevod_forecast %}
 {% block title %}Успехи: {{ st.display_name }}{% endblock %}
 {% block body_class %}{% if umedu2 %}umedu-auth{% endif %}{% endblock %}
 {% block main_class %}{% if in_family or (school and fam) %} two-col-page{% endif %}{% endblock %}
@@ -37,6 +37,10 @@
   </ul>
 </section>
 {% endif %}
+{# переводной в 9 класс (связка 1.6.11): только у восьмиклассника на младшем пути; на телефоне и десктопе — сразу
+   после сводки класса. Ученикам 3–7 классов, девятикласснику с ОГЭ и восьмикласснику на экзаменационном пути perevod
+   пусто: у того прогноз экзаменов — в карточках ниже (u2), как раньше. #}
+{% if perevod %}{{ perevod_forecast(perevod) }}{% endif %}
 {% if primary %}
 <section class="card desk-only" aria-labelledby="child-activity">
   <h2 id="child-activity">Занимался на сайте за 2 недели · {{ activity|selectattr('on')|list|length }} дн. из 14</h2>

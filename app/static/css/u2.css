@@ -831,6 +831,7 @@ html.u2.junior .jr-perevod.is-open { border-color: color-mix(in srgb, var(--ultr
 html.u2.junior .jr-perevod-slim .u2-card-head { margin-bottom: 0; }
 
 /* страница переводного: темы с номерами, панель — прогноз с целью и мини-пробник */
+.u2-chip-muted { background: var(--soft); color: var(--muted); }   /* «пока без данных»: лимовый чип звал внимание к пустоте */
 .jr-theme-nums { list-style: none; margin: 12px 0 0; padding: 0; }
 .jr-theme-nums li { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); column-gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .jr-theme-nums li:first-child { padding-top: 0; border-top: 0; }

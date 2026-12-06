@@ -392,7 +392,7 @@ def hint_for(task):
         answers = (str(a).strip().casefold() for a in task["accept"])
         if own and not any(a and a in own.casefold() for a in answers):
             return own
-        return "Сверь условие с примером по этой теме в «Разобраться»."
+        return "Найди правило по этой теме в «Разобраться» и сравни свой случай с примером."
     if own and own.lower() not in {str(a).strip().lower() for a in task.get("accept", [])}:
         return own
     if task.get("subject") in ("chem", "phys"):

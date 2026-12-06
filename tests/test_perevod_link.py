@@ -197,7 +197,9 @@ def test_mock_writes_attempts_to_forecast_and_links_exam(client, monkeypatch):  
     sid = sid_of()
     form, page = _mock_form(client, csrf, right=4)
     assert "Мини-пробник · 15 минут" in page.text and "Все задания" not in page.text
-    assert page.text.count('<p class="th-kicker">') == 5 and page.text.count('<h2 id="jr-mock-') == 5
+    assert page.text.count('<h2 id="jr-mock-') == 5
+    task_themes = re.findall(r'<p class="th-kicker">([^<]+)</p>\s*<h2 id="jr-mock-', page.text)
+    assert sorted(task_themes) == sorted(THEMES)
     assert "Сдать и посмотреть результат" in page.text and "Подсказка" not in page.text
 
     r = client.post("/u2/perevod/mock", data=form)

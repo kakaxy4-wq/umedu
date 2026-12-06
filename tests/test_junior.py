@@ -88,7 +88,7 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 58
+    assert len(items) == 64
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]

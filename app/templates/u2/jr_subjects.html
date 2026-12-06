@@ -10,6 +10,6 @@
 </a>
 {% endfor %}{% if perevod %}<a class="u2-card u2-link jr-card" href="/u2/perevod">
   <div class="u2-card-head"><h2><span aria-hidden="true">🎯</span> Переводной в 9 класс</h2><span class="u2-chip">{{ 'мини-пробник' if perevod.mock.open else 'сдан' }}</span></div>
-  <p class="jr-score">Верно {{ perevod.right }} из {{ p.c.exam.max_points }}</p>
+  <p class="jr-score">Верно {{ perevod.right }} из {{ perevod.max }}</p>
 </a>{% endif %}
 {% endblock %}

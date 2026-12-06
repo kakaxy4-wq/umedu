@@ -388,6 +388,11 @@ def first_open_for_theory(conn, sid, grade, subject, key):
 def hint_for(task):
     # конкретная подсказка задания (если она не выдаёт ответ) важнее общей фразы
     own = str(task.get("hint") or "").strip()
+    if task.get("subject") == "russian":
+        answers = (str(a).strip().casefold() for a in task["accept"])
+        if own and not any(a and a in own.casefold() for a in answers):
+            return own
+        return "Найди правило по этой теме в «Разобраться» и сравни свой случай с примером."
     if own and own.lower() not in {str(a).strip().lower() for a in task.get("accept", [])}:
         return own
     if task.get("subject") in ("chem", "phys"):
@@ -395,8 +400,6 @@ def hint_for(task):
     answer = str(task["accept"][0])
     explain = task["explain"]
     if answer and answer in explain:
-        if task.get("subject") == "russian":
-            return "Перечитай правило в «Разобраться» и проверь, где нужен знак или буква."
         return "Посмотри на числа в условии и проверь действие."
     return explain
 

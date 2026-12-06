@@ -25,3 +25,35 @@ def test_no_second_attempt_phrase_in_hints():
             assert "после второй попытки" not in hint.lower(), ("gen_hint", kind, n, hint)
             hf = junior.hint_for(task)
             assert "после второй попытки" not in hf.lower(), ("gen_hint_for", kind, n, hf)
+
+
+def test_russian_tasks_show_their_own_hint_without_any_accepted_answer():
+    from app import learn_aid
+
+    for grade in range(5, 9):
+        tasks = junior.tasks_for(grade, "russian")
+        assert tasks
+        for task in tasks:
+            hint = junior.hint_for(task)
+            assert hint and hint == task.get("hint"), task["id"]
+            assert all(a.casefold() not in hint.casefold() for a in task["accept"]), task["id"]
+            assert learn_aid.school_hint_texts(junior, task)[1] == hint, task["id"]
+
+
+def test_subject_fallback_when_hint_is_missing_or_spoils_the_answer():
+    task = {"subject": "russian", "accept": ["тетрадь"], "explain": "Это тетрадь."}
+    fallback = junior.hint_for(task)
+    assert fallback and "числа" not in fallback and "тетрадь" not in fallback.casefold()
+    for hint in ("ТЕТРАДЬ", "Впиши ТЕТРАДЬ сюда."):
+        assert junior.hint_for({**task, "hint": hint}) == fallback
+    for subject in ("math", "geom", "phys", "chem"):
+        assert junior.hint_for({**task, "subject": subject}) != fallback
+
+
+def test_non_russian_hints_stay_on_subject():
+    tasks = [t for t in TASKS if t["subject"] != "russian"]
+    tasks.extend(make(17) for make in KINDS.values())
+    for task in tasks:
+        hint = junior.hint_for(task).casefold()
+        for fragment in ("перечитай правило в «разобраться»", "знак или букв", "орфограмм"):
+            assert fragment not in hint, task["id"]

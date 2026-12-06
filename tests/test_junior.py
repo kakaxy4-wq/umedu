@@ -1244,3 +1244,22 @@ def test_task_retry_page_has_theory_link(client, junior8):  # noqa: F811
     assert task["hint"] in client.post(hint_url, data={"csrf": token}).text
     link = re.search(r'class="u2-btn ghost jr-try-theory" href="([^"]+)"', r.text)
     assert link and client.get(link.group(1)).status_code == 200
+
+
+@pytest.mark.parametrize("subject,task_id", [("russian", "jru8-02"), ("math", "gen-j-jpow-17")])
+def test_retry_notice_once_until_second_answer(client, junior8, subject, task_id):
+    url = f"/u2/p/{subject}/{task_id}"
+    notice = "Правильный ответ покажем после второй попытки"
+    page = client.get(url)
+    assert page.status_code == 200 and notice not in page.text
+    token = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)
+    wrong = {"csrf": token, "answer": "ошибка"}
+    retry = client.post(url, data=wrong)
+    assert retry.status_code == 200 and retry.text.count(notice) == 1
+    for level in (1, 2):
+        shown = client.post(url + "/hint", data={"csrf": token})
+        assert shown.status_code == 200 and f"Подсказка {level}" in shown.text
+        assert shown.text.count(notice) == 1
+    reveal = client.post(url, data=wrong)
+    assert reveal.status_code == 200 and "Правильный ответ:" in reveal.text
+    assert notice not in reveal.text

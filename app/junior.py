@@ -36,12 +36,13 @@ SUBJECTS = (
     {"id": "phys", "title": "Физика", "emoji": "⚡"},
     {"id": "chem", "title": "Химия", "emoji": "🧪"},
     {"id": "russian", "title": "Русский язык", "emoji": "📖"},
+    {"id": "inf", "title": "Информатика", "emoji": "💻"},
 )
 SUBJECT_BY_ID = {s["id"]: s for s in SUBJECTS}
 BY_ID = {t["id"]: t for t in TASKS}
 # id предмета → слово в id теории и в ссылке (jr-math-8, jr-geom-8, jr-phys-8, jr-chem-8, jr-rus-8);
 # _SUBJECT_BY_SLUG — обратный
-_EXAM_SLUG = {"math": "math", "russian": "rus", "geom": "geom", "phys": "phys", "chem": "chem"}
+_EXAM_SLUG = {"math": "math", "russian": "rus", "geom": "geom", "phys": "phys", "chem": "chem", "inf": "inf"}
 _SUBJECT_BY_SLUG = {v: k for k, v in _EXAM_SLUG.items()}
 
 # Как у начальной школы: ОГЭ, Python, игры и модели скрыты.
@@ -114,6 +115,8 @@ def public(task):
            "prompt": card_prompt(task), "choices": task["choices"], "numeric": numeric,
            "hint": task.get("hint", ""),
            "letter": not task["choices"] and not numeric and all(len(a) == 1 for a in task["accept"])}
+    if task.get("truth_rows"):
+        out["truth_rows"] = task["truth_rows"]
     if task.get("figure") and figure_ok(task["figure"]):
         out["figure"] = task["figure"]   # в шаблон идёт через |safe — поэтому только после figure_ok
     return out
@@ -388,7 +391,7 @@ def first_open_for_theory(conn, sid, grade, subject, key):
 def hint_for(task):
     # конкретная подсказка задания (если она не выдаёт ответ) важнее общей фразы
     own = str(task.get("hint") or "").strip()
-    if task.get("subject") == "russian":
+    if task.get("subject") in ("russian", "inf"):
         answers = (str(a).strip().casefold() for a in task["accept"])
         if own and not any(a and a in own.casefold() for a in answers):
             return own
@@ -553,13 +556,13 @@ def _validate():
                 raise RuntimeError("пример не сходится: %s (%s → %s, ждут %s)" % (t["id"], t["expr"], got, t["accept"]))
     cnt = counts()
     # Новые предметы младшего пути: целые темы по N заданий. Пока заданий нет — пусто это норма.
-    per_topic = {"geom": 24, "chem": 20, "phys": 20}
+    per_topic = {"geom": 24, "chem": 20, "phys": 20, "inf": 20}
     for grade in (5, 6, 7, 8):
         for subj in SUBJECT_BY_ID:
             n = cnt.get((grade, subj), 0)
             topics = {x["topic"] for x in tasks_for(grade, subj)}
             if subj in per_topic:
-                if subj in ("chem", "phys") and grade != 8:
+                if subj in ("chem", "phys", "inf") and grade != 8:
                     if n:
                         raise RuntimeError("%s есть только в 8 классе: %s заданий в %s классе" % (subj, n, grade))
                     continue

@@ -781,6 +781,10 @@ html.u2.junior { --r-side: 22px; --side-pad: 20px; }    /* как .u2-card мл�
   --dock-gap: 12px;                              /* зазор между прилипшей строкой и панелью */
   --dock-b: calc(var(--tabs-h) + var(--dock-gap) + var(--safe-b));   /* линия над панелью: 84 px + safe-area */
 }
+.jr-truth { width: 100%; max-width: 24rem; background: var(--card); font-variant-numeric: tabular-nums; }
+.jr-truth caption { text-align: left; color: var(--muted); margin-bottom: 0.5rem; }
+.jr-truth th { background: var(--bg); }
+.jr-truth td:last-child { color: var(--link); }
 .jr-answer { display: contents; }
 @media (max-width: 1023.98px) {
   /* контейнер прилипания — вся страница (.u2-main): обёртки задания и тренировки без рамок, иначе строка

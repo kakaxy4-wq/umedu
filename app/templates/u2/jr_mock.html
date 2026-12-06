@@ -1,0 +1,77 @@
+{% extends "u2/base.html" %}
+{% from "_macros.html" import self_note %}
+{% from "u2/_task.html" import task_body %}
+{# Мини-пробник недели переводного в 9 класс — восьмиклассник на младшем пути (app/perevod.py, 1.6.11).
+   Форма: по одному заданию из каждой темы, без подсказок, кнопка сдачи на телефоне прилипает над нижней панелью
+   (.jr-dock, как «Проверить» в 1.6.10). Результат — после всех заданий; тот же прогноз, что на экзаменационном пути. #}
+{% block title %}Мини-пробник · Переводной в 9 класс{% endblock %}
+{% block content %}
+<p class="u2-back"><a href="/u2/perevod">← Переводной в 9 класс</a></p>
+<p class="th-kicker">Переводной в 9 класс · математика</p>
+<h1 class="u2-h1 jr-mock-title">{{ 'Результат мини-пробника' if result else 'Мини-пробник · ' ~ minutes ~ ' минут' }}</h1>
+{% if not result %}<p class="u2-timer" id="u2-timer" data-minutes="{{ minutes }}">Осталось {{ minutes }}:00</p>{% endif %}
+{% if result %}
+<section class="u2-card u2-res {{ 'ok' if result.right == result.total else 'bad' }}">
+  <h2>{{ result.right }} из {{ result.total }} верно</h2>
+  {# Прогноз до и после — теми же словами, что на странице переводного (fc_line): пока данных мало показываем вилку,
+     а не «отметку». Первого прогноза «до» не было — тогда говорим, что прогноз появился, а не «было «2»». #}
+  {% if c.fc.show_point %}<p class="u2-delta">Прогноз: «{{ delta.from }}» → «{{ delta.to }}»</p>
+  {% elif delta.first %}<p class="u2-delta">Прогноз появился: вилка «{{ c.fc.grade_low }}»–«{{ c.fc.grade_high }}»</p>
+  {% else %}<p class="u2-delta">Прогноз: вилка «{{ delta.from_low }}»–«{{ delta.from_high }}» → «{{ c.fc.grade_low }}»–«{{ c.fc.grade_high }}»</p>{% endif %}
+  {{ self_note(c.fc, "u2-hint") }}
+  <p class="u2-hint">Прогноз считается на весь экзамен — 15 заданий, а в пробнике было {{ result.total }}. Каждый недельный
+    пробник добавляет данных, и вилка сужается.</p>
+  {% if result.right < result.total %}<p class="u2-hint">Ниже — разбор заданий, где ответ не совпал. Прогноз уже их учёл.</p>{% endif %}
+</section>
+{% for it in items %}
+<section class="u2-card jr-mock-task">
+  <p class="th-kicker">{{ it.t.theme }}</p>
+  <div class="u2-card-head"><h2>{{ it.t.label }} · {{ it.t.title }}</h2><span class="u2-chip {{ 'u2-chip-bad' if not it.ok }}">{{ 'верно' if it.ok else 'неверно' }}</span></div>
+  {{ task_body(it.text, it.variant) }}
+  <p>Твой ответ: <b>{{ it.given or '—' }}</b>{% if not it.ok %} · верный: <b>{{ it.answer }}</b>{% endif %}</p>
+  {% if not it.ok %}{% if it.steps %}<ol class="u2-steps">{% for step in it.steps %}<li>{% for para in step %}{{ para }}{% endfor %}</li>{% endfor %}</ol>{% else %}<p class="u2-hint">{{ it.explain }}</p>{% endif %}{% endif %}
+</section>
+{% endfor %}
+<div class="u2-actions">
+  <a class="u2-btn" href="/u2/today">К плану на сегодня</a>
+  <a class="u2-btn ghost" href="/u2/perevod">Темы и прогноз</a>
+</div>
+<p class="u2-hint">Следующий мини-пробник — {{ next }}.</p>
+{% else %}
+<p>{{ items|length }} заданий — по одному из каждой темы, как на настоящем экзамене: без подсказок, результат — после всех
+  заданий. Пропущенное задание считается ошибкой. Прогноз переводного посчитается по ответам сразу.</p>
+{% if user.role != 'student' %}<p class="u2-hint">Режим просмотра: ответы преподавателя не записываются.</p>{% endif %}
+<form method="post" action="/u2/perevod/mock">
+  <input type="hidden" name="csrf" value="{{ user.csrf }}">
+  {# неделя набора (понедельник): форма, открытая в прошлой неделе, после полуночи с воскресенья не запишет ответы
+     в новый набор — сервер вернёт на страницу переводного #}
+  <input type="hidden" name="week" value="{{ week }}">
+  {% for it in items %}
+  <section class="u2-card jr-mock-task" role="group" aria-labelledby="jr-mock-{{ loop.index }}">
+    <p class="th-kicker">{{ it.t.theme }}</p>
+    <h2 id="jr-mock-{{ loop.index }}">{{ it.t.label }} · {{ it.t.title }}</h2>
+    {{ task_body(it.text, it.variant) }}
+    <label class="jr-mock-answer">Ответ<input class="jr-mock-input" name="a{{ it.t.key }}" inputmode="{{ 'numeric' if it.numeric else 'text' }}"
+      autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" required></label>
+  </section>
+  {% endfor %}
+  {# .jr-dock: на телефоне кнопка сдачи прилипает над нижней панелью (u2.css 1.6.10), как «Проверить» #}
+  {% if user.role == 'student' %}<div class="u2-actions jr-dock jr-mock-dock"><button class="u2-btn">Сдать и посмотреть результат</button></div>{% endif %}
+</form>
+<script>
+(function () {
+  var node = document.getElementById("u2-timer");
+  if (!node) return;
+  var left = (+node.dataset.minutes || 15) * 60;
+  function tick() {
+    var m = Math.floor(left / 60), s = left % 60;
+    node.textContent = "Осталось " + m + ":" + (s < 10 ? "0" : "") + s + (left <= 300 ? " · осталось меньше 5 минут" : "");
+    if (left <= 0) { node.textContent = "Время вышло. Можно сдавать."; return; }
+    left -= 1;
+    setTimeout(tick, 1000);
+  }
+  tick();
+})();
+</script>
+{% endif %}
+{% endblock %}

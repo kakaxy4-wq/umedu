@@ -66,6 +66,12 @@
   {{ progress(view.pct, 'Прогресс по предмету «' ~ view.subject.title ~ '»') }}
   {% if view.resume %}<a class="u2-btn" href="{{ view.resume.href }}">{{ view.resume.label }}</a>{% endif %}
 </header>
+{# восьмикласснику на младшем пути — переводной в 9 класс (1.6.11); остальным perevod пусто #}
+{% if perevod %}<section class="u2-card jr-perevod jr-perevod-slim{% if perevod.mock.open %} is-open{% endif %}" aria-labelledby="jr-perevod-math-h">
+  <div class="u2-card-head"><h2 id="jr-perevod-math-h"><span aria-hidden="true">🎯</span> Переводной в 9 класс</h2>
+    {% if perevod.mock.open and user.role == 'student' %}<a class="u2-btn" href="/u2/perevod/mock">Мини-пробник · {{ perevod.mock.minutes }} минут</a>{% endif %}</div>
+  <p class="jr-perevod-fc">{{ perevod.fc_line }} <a class="jr-perevod-more" href="/u2/perevod">Темы и прогноз →</a></p>
+</section>{% endif %}
 {% set side_on = side and (side.total or side.weak or (side.entry and side.entry.all)) %}<div class="two-col{{ ' no-side' if not side_on }}">
 <div class="col-main">
 <div class="jr-subject-grid">

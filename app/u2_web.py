@@ -5,6 +5,7 @@
 """
 import json
 import random
+import re
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from fastapi.responses import HTMLResponse
 
 from . import teacher_lesson
 from . import theory
-from . import account, auth, config, family, junior, labs, learn_aid, oge_drill, primary, russian
+from . import account, auth, config, family, junior, labs, learn_aid, oge_drill, perevod, primary, russian
 from . import exam_model as em
 from . import knowledge as kn
 from .content import inf_gen, math_gen, oge_gen, oge_u2, oge16_gen, onsite_extra, phys_gen
@@ -62,6 +63,23 @@ def _goal_range(exam):
     return (3, 5) if _kind(exam) == "grade" else (0, 100)
 
 
+def _themed(exam):
+    """Группы экзамена — темы, которые показывают рядом с номером (переводные: «№1 · Проценты» в теме
+    «Текстовые задачи и проценты»). У ОГЭ и ЕГЭ группы — разделы самооценки и страницы предмета, номеру хватает
+    своего заголовка: план, тренажёр и пробник ОГЭ показываются как раньше."""
+    return bool(exam.get("themes"))
+
+
+def _thresholds(exam):
+    """Пороги отметок одной строкой: «3» — от 5, «4» — от 10, «5» — от 13 баллов (только шкала отметок)."""
+    sc = exam["scale"]
+    if sc["kind"] != "grade" or not sc["from"]:
+        return ""
+    top = int(list(sc["from"].values())[-1])
+    return "%s %s" % (", ".join("«%s» — от %s" % (g, v) for g, v in sc["from"].items()),
+                      u2_side.plural(top, "балл", "балла", "баллов"))
+
+
 def _card(enr, states, today):
     """Всё, что вкладкам нужно знать об одном экзамене ученика."""
     exam = em.load(enr["exam_id"])
@@ -76,7 +94,9 @@ def _card(enr, states, today):
         groups.append({"name": g["name"], "p": sum(ps) / len(ps), "tasks": g["tasks"]})
     return {"id": exam["id"], "title": f'{exam["exam"]} · {exam["subject"]}', "exam": exam, "kind": key,
             "goal": enr["goal"], "exam_date": enr["exam_date"], "days": days, "fc": fc, "gap": gap, "groups": groups,
-            "attempts": sum(s["n"] for s in states.values()), "states": states, "mock": bool(GENERATED.get(exam["id"]))}
+            "attempts": sum(s["n"] for s in states.values()), "states": states, "mock": bool(GENERATED.get(exam["id"])),
+            "themed": _themed(exam), "scale_official": bool(exam.get("verified", {}).get("scale", True)),
+            "thresholds": "" if exam.get("verified", {}).get("scale", True) else _thresholds(exam)}
 
 
 def _cards(conn, sid, today):
@@ -143,6 +163,11 @@ def _school_student(conn, user):
     if not st or not mod:
         return None
     return sid, st, mod
+
+
+def _linked(st, mod):
+    """Школьный план связан с переводным в 9 класс (app/perevod.py) — только у восьмиклассника на младшем пути."""
+    return mod is junior and perevod.linked(st)
 
 
 def _day_extra(conn, sid, st, mod):
@@ -228,7 +253,8 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
         return _page(request, conn, user, "today", "u2/jr_today.html",
                      plan=day["items"], day=day, grade=st["grade"], can_more=True,
                      mins_line=mins_line, goal_phrase=_tasks_phrase(day["goal"]), school=school,
-                     side=u2_side.today_side(conn, sid, st, mod, day))
+                     side=u2_side.today_side(conn, sid, st, mod, day),
+                     perevod=perevod.overview(conn, sid, config.today()) if _linked(st, mod) else None)
     sid, today = need_sid(conn, user), config.today()
     cards = _cards(conn, sid, today)
     if not cards:
@@ -244,7 +270,8 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
                                  learn_aid.status_map(conn, sid, c["id"]))
             items = theory.fit_plan(c["id"], planned, budget, theory.seen_keys(conn, sid, c["id"]))
             for it in items:
-                it["title"] = _task_info(c["exam"], it["n"])["title"]
+                info = _task_info(c["exam"], it["n"])
+                it["title"], it["theme"] = info["title"], info["theme"]
             plans.append({"card": c, "minutes": sum(i["minutes"] for i in items), "steps": items})
     teacher_tasks = teacher_lesson.open_for_student(conn, sid, today)
     for t in teacher_tasks:
@@ -304,7 +331,8 @@ def u2_subjects(request: Request, conn=Depends(get_db), user=Depends(auth.curren
     if found:
         sid, st, mod = found
         return _page(request, conn, user, "subjects", "u2/jr_subjects.html",
-                     items=mod.summary(conn, sid, st["grade"])["subjects"], grade=st["grade"])
+                     items=mod.summary(conn, sid, st["grade"])["subjects"], grade=st["grade"],
+                     perevod=perevod.overview(conn, sid, config.today()) if _linked(st, mod) else None)
     sid = need_sid(conn, user)
     return _page(request, conn, user, "subjects", "u2/subjects.html", cards=_cards(conn, sid, config.today()))
 
@@ -480,8 +508,11 @@ def _how_line(st):
         return ""
     line = titles[0].capitalize() if len(titles) < 2 else ", ".join(titles[:-1]) + " и " + titles[-1]
     line = line[:1].upper() + line[1:]
-    return ("Каждый день — по одному заданию на предмет: %s. На предмет уходит 5–15 минут: если тема новая, "
+    line = ("Каждый день — по одному заданию на предмет: %s. На предмет уходит 5–15 минут: если тема новая, "
             "перед заданием появится «Разобраться». Если хочется ещё — кнопка «Ещё» в плане дня." % line)
+    if perevod.linked(st):
+        line += " Раз в неделю на «Сегодня» — мини-пробник переводного в 9 класс: 15 минут, по нему считается прогноз."
+    return line
 
 
 @router.get("/me", response_class=HTMLResponse)
@@ -703,16 +734,21 @@ def _task_key(exam, raw):
 
 
 def _task_info(exam, key):
-    """Название, баллы и раздел номера (или критерия ГК/ФК)."""
+    """Название, баллы и раздел номера (или критерия ГК/ФК).
+
+    title — своё название номера (title в JSON экзамена или TITLES банка); где его нет — имя группы, дальше — части.
+    theme — имя группы-темы: только у экзаменов с themes (переводные), у остальных None, чтобы ОГЭ и ЕГЭ
+    показывались как раньше.
+    """
     crit = {c["id"]: c for c in exam.get("criteria", [])}
     group = next((g["name"] for g in exam.get("groups", []) if key in g["tasks"]), None)
     if key in crit:
         return {"key": key, "label": key, "title": crit[key].get("name", "Критерий"), "points": crit[key]["points"],
-                "group": group}
+                "group": group, "theme": None}
     task = next(t for t in em.tasks(exam) if t["n"] == key)
     part = next(p["name"] for p in exam["parts"] if task in p["tasks"])
     return {"key": key, "label": f"№{key}", "title": task.get("title") or TITLES.get(exam["id"], {}).get(key) or group or part,
-            "points": task["points"], "group": group or part}
+            "points": task["points"], "group": group or part, "theme": group if _themed(exam) and group else None}
 
 
 def _plan(exam, states, minutes, today, due=()):
@@ -1290,8 +1326,11 @@ def u2_primary_subject(subject_id: str, request: Request, conn=Depends(get_db), 
         entry_info = {topic: {"n": n, "status": status.get(topic)}
                       for n, topic in enumerate(learn_aid.topics_of(mod, grade, subject_id), 1)
                       if learn_aid.entry_ready(mod, grade, subject_id, topic)}
+    # восьмикласснику на младшем пути страница математики напоминает о переводном (связка, 1.6.11)
     return _page(request, conn, user, "subjects", "u2/jr_subject.html", view=view, grade=st["grade"],
-                 entry_info=entry_info, side=u2_side.subject(view, entry_info))
+                 entry_info=entry_info, side=u2_side.subject(view, entry_info),
+                 perevod=(perevod.overview(conn, sid, config.today())
+                          if subject_id == "math" and _linked(st, mod) else None))
 
 
 @router.get("/p/{subject_id}/practice", response_class=HTMLResponse)
@@ -1638,6 +1677,120 @@ async def u2_mock_submit(exam_id: str, request: Request, conn=Depends(get_db), u
                  result=result, delta=delta)
 
 
+# ================================================================== переводной в 9 класс на младшем пути (связка, 1.6.11)
+def _linked_student(conn, user):
+    """Восьмиклассник на младшем пути: для него школьный план связан с переводным (app/perevod.py). Иначе None."""
+    found = _school_student(conn, user)
+    if not found or not _linked(found[1], found[2]):
+        return None
+    return found
+
+
+def _perevod_items(exam, pairs):
+    """Условия пробника — в том же виде, что мини-пробник экзаменационного пути (формат условия и проверка общие)."""
+    out = []
+    for n, s in pairs:
+        v = _variant(perevod.EXAM_ID, n, s)
+        out.append({"t": _task_info(exam, n), "seed": s, "v": v, "variant": oge_gen.public(v), "text": oge_drill.rich(v["text"]),
+                    "numeric": bool(re.fullmatch(r"-?\d+", str(v["answer"])))})
+    return out
+
+
+@router.get("/perevod", response_class=HTMLResponse)
+def u2_perevod(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
+    """Темы переводного, прогноз и мини-пробник недели — восьмикласснику на младшем пути. Экзаменационный путь
+    восьмиклассника ведёт на его страницу экзамена; остальным (3–7, 9–11 классы) раздел закрыт."""
+    found = _linked_student(conn, user)
+    if not found:
+        st = students.get_student(conn, need_sid(conn, user))
+        if st and st.get("grade") == perevod.LINK_GRADE and not students.is_school_path(st):
+            return back("/u2/subject/%s" % perevod.EXAM_ID if perevod.enrollment(conn, st["id"]) else "/u2/start?step=Переводной")
+        raise HTTPException(404)
+    return _page(request, conn, user, "subjects", "u2/perevod.html", p=perevod.overview(conn, found[0], config.today()))
+
+
+@router.post("/perevod/goal")
+def u2_perevod_goal(goal: int = Form(...), conn=Depends(get_db), user=Depends(auth.check_csrf)):
+    """Цель по отметке на странице переводного: 3, 4 или 5."""
+    only_student(user)
+    found = _linked_student(conn, user)
+    if not found:
+        raise HTTPException(404)
+    with conn:
+        if not perevod.set_goal(conn, found[0], goal):
+            raise HTTPException(400, "Цель — «3», «4» или «5»")
+    return back("/u2/perevod")
+
+
+@router.get("/perevod/mock", response_class=HTMLResponse)
+def u2_perevod_mock(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
+    """Мини-пробник недели: 5 заданий — по одному из каждой темы, без подсказок. Сданный на этой неделе не
+    открывается второй раз. Преподаватель видит условия в режиме просмотра (кнопки сдачи нет)."""
+    found = _linked_student(conn, user)
+    if not found:
+        raise HTTPException(404)
+    sid, today = found[0], config.today()
+    if perevod.week_result(conn, sid, today):
+        return back("/u2/perevod")
+    items = _perevod_items(perevod.exam(), perevod.items(sid, today))
+    return _page(request, conn, user, "subjects", "u2/jr_mock.html", items=items, result=None,
+                 minutes=perevod.MOCK_MINUTES, next=perevod.next_when(today), week=perevod.monday(today).isoformat())
+
+
+@router.post("/perevod/mock", response_class=HTMLResponse)
+async def u2_perevod_mock_submit(request: Request, conn=Depends(get_db), user=Depends(auth.check_csrf)):
+    """Сдача пробника недели: каждая задача — попытка в журнале и шаг прогноза (с тем же потолком влияния, что у
+    мини-пробника экзаменационного пути). Первый сданный пробник связывает ученика с экзаменом (exam_enroll):
+    на экзаменационном пути прогресс и прогноз уже будут на месте. Повторная отправка (обновление страницы)
+    ничего не пишет второй раз — показывает уже записанный итог. Форма несёт неделю набора (скрытое поле week):
+    форма, открытая на прошлой неделе, в новый набор ничего не записывает."""
+    sid = only_student(user)
+    found = _linked_student(conn, user)
+    if not found:
+        raise HTTPException(404)
+    today = config.today()
+    form = await request.form()
+    if str(form.get("week", "")).strip() != perevod.monday(today).isoformat():
+        # вкладка пережила воскресенье (или форма подделана): ответы не относятся к набору этой недели — ничего
+        # не пишем, ученик попадает на страницу переводного, где открыт уже новый набор
+        return back("/u2/perevod")
+    exam, pairs = perevod.exam(), perevod.items(sid, today)
+    items = _perevod_items(exam, pairs)
+    before = kn.forecast(exam, kn.load_states(conn, sid, perevod.EXAM_ID), today)
+    _budget(conn, sid, today, len(items))
+    # Даже все верные ответы пробника двигают ожидаемый первичный балл не сильнее чем на MOCK_PRIMARY_CAP.
+    raw = sum(0.5 * it["t"]["points"] * onsite_extra.weight(perevod.EXAM_ID, it["t"]["key"]) for it in items)
+    influence = 1.0 if raw <= kn.MOCK_PRIMARY_CAP else kn.MOCK_PRIMARY_CAP / raw
+    with conn:
+        # «сдан ли на этой неделе» проверяем и пишем в одной транзакции, сразу заняв блокировку на запись
+        conn.execute("BEGIN IMMEDIATE")
+        done = perevod.week_result(conn, sid, today)
+        if done is None:
+            perevod.link(conn, sid)
+            for it in items:
+                it["given"] = str(form.get("a%s" % it["t"]["key"], "")).strip()[:100]
+                it["ok"] = bool(it["given"]) and _check(perevod.EXAM_ID, it["v"], it["given"])
+                kn.record(conn, sid, perevod.EXAM_ID, it["t"]["key"], 1.0 if it["ok"] else 0.0, today,
+                          seed=it["seed"], given=it["given"], influence=influence)
+            kn.log_forecast(conn, sid, perevod.EXAM_ID, today)
+            done = perevod.week_result(conn, sid, today)
+    if done is None:                             # набор не записался целиком (такого быть не должно) — пустой итог не показываем
+        return back("/u2/perevod")
+    u2_badges.sync(conn, sid, today, mock=True)
+    for it in items:
+        row = next(r for r in done["items"] if r["n"] == it["t"]["key"])
+        it.update(given=row["given"], ok=row["ok"], steps=_steps_view(it["v"]))
+        it["answer"], it["explain"] = it["v"]["answer"], it["v"]["explain"]
+    enr = perevod.enrollment(conn, sid) or {"exam_id": perevod.EXAM_ID, "goal": perevod.DEFAULT_GOAL, "exam_date": None}
+    after = _card(enr, kn.load_states(conn, sid, perevod.EXAM_ID), today)
+    # first — прогноза «до» не было вовсе (первые данные по экзамену): в результате говорим «прогноз появился»
+    delta = {"from": before["grade"], "to": after["fc"]["grade"], "primary": round(after["fc"]["primary"] - before["primary"], 1),
+             "from_low": before["grade_low"], "from_high": before["grade_high"],
+             "first": not before["attempts"] and not before["self_based"]["count"]}
+    return _page(request, conn, user, "subjects", "u2/jr_mock.html", items=items, c=after, result=done, delta=delta,
+                 minutes=perevod.MOCK_MINUTES, next=perevod.next_when(today))
+
+
 # ================================================================== учитель: класс по экзаменам
 WEAK_SHOWN = 3
 
@@ -1646,8 +1799,11 @@ def _class_row(conn, st, enr, today):
     states = kn.load_states(conn, st["id"], enr["exam_id"])
     c = _card(enr, states, today)
     tried = [(kn.decay(s, today)["p"], k) for k, s in states.items() if s["n"]]
-    weak = [{"key": k, "label": _task_info(c["exam"], k)["label"], "p": p} for p, k in sorted(tried)[:WEAK_SHOWN]
-            if p < REVIEW_MIN_P]
+    weak = []
+    for p, k in sorted(tried)[:WEAK_SHOWN]:
+        if p < REVIEW_MIN_P:
+            info = _task_info(c["exam"], k)
+            weak.append({"key": k, "label": info["label"], "title": info["title"], "p": p})
     since = (today - timedelta(days=7)).isoformat()
     week = conn.execute("SELECT COUNT(*) FROM skill_attempt WHERE student_id = ? AND exam_id = ? AND day >= ?",
                         (st["id"], enr["exam_id"], since)).fetchone()[0]

@@ -9,6 +9,7 @@
 {% endif %}{% endblock %}
 {% block content %}
 <a class="u2-back" href="/u2/subject/{{ c.id }}">← {{ c.title }}</a>
+{% if t.theme %}<p class="th-kicker">{{ t.theme }}</p>{% endif %}   {# тема номера — только у экзаменов с темами (переводные) #}
 <h1 class="u2-h1">{{ t.label }} · {{ t.title }}</h1>
 {% if entry %}
 <div class="u2-card entry-banner">

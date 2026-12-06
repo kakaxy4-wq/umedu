@@ -9,6 +9,7 @@
     "structure": true,
     "scale": false
   },
+  "themes": true,
   "max_points": 15,
   "groups": [
     {
@@ -54,83 +55,98 @@
   ],
   "parts": [
     {
-      "name": "Все задания",
+      "name": "Часть 1 · краткий ответ",
       "answer": "short",
       "tasks": [
         {
           "n": 1,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "Проценты"
         },
         {
           "n": 2,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "Путь и скорость"
         },
         {
           "n": 3,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "Совместная работа"
         },
         {
           "n": 4,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "Деление с остатком"
         },
         {
           "n": 5,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "Сколько чисел делится"
         },
         {
           "n": 6,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "НОК двух чисел"
         },
         {
           "n": 7,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "Наибольший квадрат"
         },
         {
           "n": 8,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "Квадратное неравенство"
         },
         {
           "n": 9,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "Углы треугольника"
         },
         {
           "n": 10,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "Теорема Пифагора"
         },
         {
           "n": 11,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "Площадь треугольника"
         },
         {
           "n": 12,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "Верные утверждения"
         },
         {
           "n": 13,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "Целые числа в промежутке"
         },
         {
           "n": 14,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "Сумма по таблице"
         },
         {
           "n": 15,
           "points": 1,
-          "answer": "number"
+          "answer": "number",
+          "title": "Выбор по таблице"
         }
       ]
     }

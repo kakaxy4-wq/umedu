@@ -66,6 +66,17 @@
   <button class="u2-btn ghost">Ещё</button>
 </form>
 {% endif %}
+{# связка с переводным в 9 класс (1.6.11): только у восьмиклассника на младшем пути; остальным perevod пусто #}
+{% if perevod %}<section class="u2-card jr-perevod{% if perevod.mock.open %} is-open{% endif %}" aria-labelledby="jr-perevod-h">
+  <div class="u2-card-head"><h2 id="jr-perevod-h"><span aria-hidden="true">🎯</span> Переводной в 9 класс</h2><span class="u2-chip">{{ 'доступен' if perevod.mock.open else 'сдан' }}</span></div>
+  <p class="jr-perevod-note">Математика, весной. Школьный план — как шёл, а раз в неделю — короткая проверка: {{ perevod.mock.count }} заданий по темам, {{ perevod.mock.minutes }} минут, без подсказок.</p>
+  <p class="jr-perevod-fc">{{ perevod.fc_line }}</p>
+  <div class="jr-subject-actions">
+    {% if perevod.mock.open and user.role == 'student' %}<a class="u2-btn" href="/u2/perevod/mock">Мини-пробник · {{ perevod.mock.minutes }} минут</a>
+    {% elif perevod.mock.last %}<span class="jr-perevod-done">На этой неделе: {{ perevod.mock.last.right }} из {{ perevod.mock.last.total }} · следующий {{ perevod.next }}</span>{% endif %}
+    <a class="u2-btn ghost" href="/u2/perevod">Темы и прогноз</a>
+  </div>
+</section>{% endif %}
 {% if school %}
 <section class="u2-card jr-school">
   <h2>Что сейчас проходим в школе?</h2>

@@ -163,3 +163,18 @@ body.umedu-auth .wordmark i { color: #B8470A; }
   .parent-page .family-kid { transition: none; }
   .parent-page .family-kid:hover { transform: none; }
 }
+
+/* ---------- 1.6.11: прогноз переводного в 9 класс у родителя (макрос perevod_forecast) ----------
+   Карточка в стиле прогноза ОГЭ (.fc-card в app.css: оценка, баллы, полоса) — только у восьмиклассника на
+   младшем пути (app/perevod.py). Плашка оценки цветная, когда прогноз точечный; пока данных мало — нейтральная
+   «вилка», чтобы цвет не обещал отметку раньше времени. Текст плашки в обеих темах не ниже 4.5:1 (WCAG AA). */
+body.umedu-auth .perevod-card .fc-row { flex-wrap: wrap; row-gap: 8px; }
+body.umedu-auth .perevod-line { font-weight: 700; font-size: 1.05rem; margin: 6px 0 10px; }
+body.umedu-auth .perevod-grade { font-weight: 800; padding: 4px 12px; border-radius: 10px; background: var(--bg2); color: var(--text); white-space: nowrap; }
+body.umedu-auth .perevod-grade.g5 { background: var(--ok-bg); color: var(--ok-fg); }
+body.umedu-auth .perevod-grade.g4 { background: var(--soft); color: var(--link); }
+body.umedu-auth .perevod-grade.g3 { background: var(--wait-bg); color: #8a5a00; }
+body.umedu-auth .perevod-grade.g2 { background: var(--bad-bg); color: var(--bad-fg); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body.umedu-auth .perevod-grade.g3 { color: #f0c36d; }
+}

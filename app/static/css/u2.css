@@ -151,7 +151,7 @@ html.u2 .cb-bar .btn.btn-ghost { background: transparent; color: var(--link); bo
 .jr-ok { color: var(--good-fg); }
 html.u2 .cb-bar { flex-wrap: nowrap; overflow-x: auto; }
 html.u2 .cb-input .btn { background: #fff; color: var(--ultra); border: 1px solid var(--line); border-radius: 12px; }
-.u2-timer { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--line); padding: 8px 0; font-weight: 700; }
+.u2-timer { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); padding: 8px 0; font-weight: 700; }   /* 1.6.11: фон карточки — в тёмной теме полоса была белой */
 .u2-start-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .u2-start-grid-8 { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; }
 .u2-start-choice { display: flex; flex-direction: column; }
@@ -802,4 +802,65 @@ html.u2.junior { --r-side: 22px; --side-pad: 20px; }    /* как .u2-card мл�
   .u2-actions.jr-dock::before { left: 0; right: 0; top: 0; background: linear-gradient(transparent, var(--bg)); }
   /* фокус с клавиатуры и проверка обязательных полей: поле останавливается над строкой ответа, а не под ней */
   .jr-form .aid-why textarea, .entry-input, .entry-choice, .jr-choice { scroll-margin-bottom: calc(var(--dock-b) + 80px); }
+}
+
+/* ===== 1.6.11: темы переводных экзаменов =====
+   У экзаменов с темами (JSON экзамена: themes = true) номер называется сам («№1 · Проценты»), а тема — подпись
+   под названием в списках (план дня, путь к цели, «Прогресс») и надзаголовок .th-kicker в карточках (тренажёр,
+   пробник, «Мои ошибки»). ОГЭ и ЕГЭ правила не затрагивают: у их номеров поле theme пусто, шаблоны выдают прежний HTML.
+   Страница предмета: в клетках переводного — название номера вместо «1 б.» (все номера по одному баллу),
+   поэтому клетки шире. */
+.u2-cells-titled { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.u2-cells-titled .u2-cell { min-height: 68px; justify-content: center; gap: 2px; padding: 10px 6px 8px; text-align: center; }
+.u2-cells-titled .u2-cell small { font: 600 12px/1.25 var(--body); }
+.u2-cells-titled .u2-cell .th-mark { top: 5px; right: 5px; }
+
+/* ===== 1.6.11: связка школьного плана 8 класса с переводным в 9 класс (app/perevod.py) =====
+   Младший путь (html.u2.junior): карточка переводного на «Сегодня», в «Уроках» и на странице математики, страница
+   экзамена /u2/perevod (темы, прогноз, мини-пробник недели) и сам пробник /u2/perevod/mock. Цвета — только
+   переменные, обе темы читаются; на телефоне кнопка сдачи прилипает над нижней панелью, как «Проверить» (1.6.10). */
+.jr-perevod-note { margin: 0; color: var(--muted); font-size: 17px; line-height: 1.4; }
+.jr-perevod-fc { margin: 10px 0 0; font-weight: 700; font-size: 18px; line-height: 1.35; }
+.jr-perevod-more { margin-left: 8px; font-weight: 600; white-space: nowrap; }
+.jr-perevod-done { display: inline-block; align-self: center; margin: 0; padding: 8px 12px; border-radius: 12px;
+  background: color-mix(in srgb, var(--good) 16%, var(--card)); font-size: 16px; line-height: 1.35; }
+html.u2.junior .jr-perevod .u2-card-head { flex-wrap: wrap; }
+html.u2.junior .jr-perevod .u2-card-head h2 { min-width: 0; margin: 0; }
+html.u2.junior .jr-perevod.is-open { border-color: color-mix(in srgb, var(--ultra) 40%, var(--line));
+  background: linear-gradient(115deg, color-mix(in srgb, var(--ultra) 7%, var(--card)), var(--card) 65%); }
+html.u2.junior .jr-perevod-slim .u2-card-head { margin-bottom: 0; }
+
+/* страница переводного: темы с номерами, панель — прогноз с целью и мини-пробник */
+.u2-chip-muted { background: var(--soft); color: var(--muted); }   /* «пока без данных»: лимовый чип звал внимание к пустоте */
+.jr-theme-nums { list-style: none; margin: 12px 0 0; padding: 0; }
+.jr-theme-nums li { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); column-gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.jr-theme-nums li:first-child { padding-top: 0; border-top: 0; }
+.jr-theme-t { font-weight: 700; font-size: 18px; line-height: 1.3; }
+.jr-theme-t small { display: block; margin-top: 2px; font-weight: 500; font-size: 15px; color: var(--muted); }
+.jr-perevod-fc .u2-h2 { margin: 0; }
+html.u2.junior .jr-perevod-fc .u2-fc-band { font-size: 15px; }
+.jr-perevod-goal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.jr-perevod-goal .u2-seg { margin: 0; }
+html.u2.junior .jr-perevod-goal .u2-seg button { min-height: 44px; font-size: 17px; }
+.jr-perevod-mock.is-open { border-color: color-mix(in srgb, var(--ultra) 40%, var(--line)); }
+.jr-mock-history { list-style: none; margin: 12px 0 0; padding: 0; }
+.jr-mock-history li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line);
+  font-size: 15px; color: var(--muted); }
+.jr-mock-history b { color: var(--text); }
+
+/* мини-пробник недели: условие как в экзамене, поле ответа крупнее (младший путь) */
+.jr-mock-task h2 { margin: 4px 0 12px; }
+.jr-mock-answer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; color: var(--muted); font-size: 17px; }
+.jr-mock-input { width: min(100%, 240px); min-height: 52px; padding: 10px 16px; border: 2px solid var(--line); border-radius: 14px;
+  background: var(--card); color: var(--text); font: 600 22px var(--body); }
+.jr-mock-input:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.jr-mock-dock .u2-btn { display: flex; justify-content: center; width: 100%; margin-top: 0; }
+@media (max-width: 1023.98px) {
+  .jr-mock-input { scroll-margin-bottom: calc(var(--dock-b) + 80px); }   /* фокус и проверка поля — над прилипшей кнопкой */
+}
+@media (min-width: 1024px) {
+  html.u2.junior .col-main > .jr-perevod { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; row-gap: 6px; align-items: center; }
+  html.u2.junior .col-main > .jr-perevod > .u2-card-head { grid-column: 1 / -1; }
+  html.u2.junior .col-main > .jr-perevod > .jr-subject-actions { grid-column: 2; grid-row: 2 / span 2; justify-self: end; }
+  .jr-mock-dock .u2-btn { display: inline-flex; width: auto; }
 }

@@ -78,3 +78,27 @@
   {% endif %}
 </section>
 {%- endmacro %}
+
+{% macro perevod_forecast(p) %}{#- прогноз переводного в 9 класс для родителя (1.6.11, связка школьного плана 8 класса:
+  app/perevod.py). Та же карточка, что прогноз ОГЭ (.fc-card: оценка, баллы, полоса), но без прикрас: до первого
+  мини-пробника прогноза нет, пока данных мало — вилка вместо отметки. p — perevod.parent_view; только у
+  восьмиклассника на младшем пути, поэтому родителю ученика 4 класса и девятиклассника с ОГЭ эта карточка не видна. -#}
+{% set fc = p.c.fc %}
+<section class="card fc-card perevod-card" aria-labelledby="perevod-h">
+  <div class="eyebrow">🎯 Переводной в 9 класс · математика</div>
+  {% if fc.attempts %}
+  <div class="fc-row">
+    <div class="fc-big">{{ fc.primary|round|int }}<small> из {{ p.max }}</small></div>
+    <div class="perevod-grade{{ ' g' ~ fc.grade if fc.show_point }}">{{ 'оценка «' ~ fc.grade ~ '»' if fc.show_point else 'вилка «' ~ fc.grade_low ~ '»–«' ~ fc.grade_high ~ '»' }}</div>
+  </div>
+  <div class="progress" role="img" aria-label="Ожидаемый балл: около {{ fc.primary|round|int }} из {{ p.max }}"><i style="width: {{ (100 * fc.primary / p.max)|round }}%"></i></div>
+  {% endif %}
+  <p class="perevod-line" id="perevod-h">{{ p.fc_line }}</p>
+  {% if fc.attempts and p.c.goal is not none %}<p class="small">Цель — «{{ p.c.goal }}».{% if fc.show_point %}{% if p.c.gap > 0 %} По прогнозу до неё пока не хватает.{% else %} <b>Прогноз — не ниже цели.</b>{% endif %}{% else %} Данных пока мало, чтобы судить, достигнет ли.{% endif %}</p>{% endif %}
+  <p class="small">Раз в неделю на «Сегодня» у ребёнка — мини-пробник переводного: {{ p.mock.count }} заданий, по одному из каждой темы, {{ p.mock.minutes }} минут, без подсказок. По его результатам считается прогноз отметки.</p>
+  <p class="small">{% if p.mock.open %}<b>Мини-пробник этой недели ещё не сдан</b> — можно сдать до воскресенья.{% else %}<b>На этой неделе:</b> {{ p.last.right }} из {{ p.last.total }} верно · {{ p.last.when }}.{% endif %}
+    Следующий — {{ p.next }}.</p>
+  {% if p.weak %}<p class="small">Что подтянуть: {% for w in p.weak %}{{ w|lcfirst }}{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+  {% if p.past %}<p class="small muted">Прошлые мини-пробники: {% for h in p.past %}{{ h.when }} — {{ h.right }} из {{ h.total }}{{ ' · ' if not loop.last }}{% endfor %}.</p>{% endif %}
+</section>
+{%- endmacro %}

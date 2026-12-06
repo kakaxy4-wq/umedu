@@ -1,0 +1,64 @@
+{% extends "u2/base.html" %}
+{% from "u2/_fc.html" import forecast %}
+{# Переводной в 9 класс для восьмиклассника на младшем пути (app/perevod.py, 1.6.11): темы экзамена с номерами,
+   прогноз и мини-пробник недели. Школьный план остаётся на «Сегодня» — здесь только экзамен.
+   Десктоп (>=1024 px): темы слева, справа прилипающая панель — прогноз с целью и мини-пробник (каркас layout.css).
+   В DOM основной контент раньше панели; на телефоне панель была над темами, поэтому .side-first сохраняет порядок. #}
+{% block title %}Переводной в 9 класс{% endblock %}
+{% block main_class %} jr-perevod two-col-page{% endblock %}
+{% macro times(n) -%}
+{{ n }} {{ 'раз' if n % 10 == 1 and n % 100 != 11 else ('раза' if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14) else 'раз') }}
+{%- endmacro %}
+{% block content %}
+<p class="u2-back"><a href="/u2/subjects">← Уроки</a></p>
+<h1 class="u2-h1">Переводной в 9 класс</h1>
+<p class="jr-mins">Математика · 15 заданий с кратким ответом · час · весной</p>
+<div class="two-col side-first">
+<div class="col-main">
+{% for th in p.themes %}
+<section class="u2-card jr-theme">
+  <div class="u2-card-head"><h2>{{ th.name }}</h2><span class="u2-chip{{ '' if th.tried else ' u2-chip-muted' }}">{{ th.pct ~ '%' if th.tried else 'пока без данных' }}</span></div>
+  {% if th.tried %}<div class="jr-subject-bar" role="progressbar" aria-label="Шанс решить задания темы «{{ th.name }}»" aria-valuenow="{{ th.pct }}" aria-valuemin="0" aria-valuemax="100" style="--pct: {{ th.pct }}%"></div>{% endif %}
+  <ul class="jr-theme-nums">
+    {% for t in th.tasks %}
+    <li><span class="u2-num jr-theme-n">{{ t.label }}</span><span class="jr-theme-t">{{ t.title }}<small>{{ 'решал ' ~ times(t.n_try) ~ ' · шанс ' ~ ((t.p * 100)|round|int) ~ '%' if t.n_try else 'в пробнике ещё не было' }}</small></span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+<p class="u2-hint">Задания мини-пробника идут по кругу: за 4 недели в нём побывают все 15 номеров. Школьный план 8 класса
+  остаётся на «Сегодня» — переводной здесь, чтобы весной не было сюрпризов.</p>
+</div>
+<aside class="col-side" aria-label="Прогноз и мини-пробник">
+<section class="u2-card jr-perevod-fc">
+  <h2>Прогноз</h2>
+  {{ forecast(p.c, how=False, junior=True) }}
+  <form method="post" action="/u2/perevod/goal" class="jr-perevod-goal">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}">
+    <div class="u2-seg" role="group" aria-label="Цель по отметке">
+    {%- for g in (3, 4, 5) %}
+      <button name="goal" value="{{ g }}" aria-pressed="{{ 'true' if p.c.goal == g else 'false' }}"{% if user.role != 'student' %} disabled{% endif %}>«{{ g }}»</button>
+    {%- endfor %}
+    </div>
+  </form>
+</section>
+<section class="u2-card jr-perevod-mock{% if p.mock.open %} is-open{% endif %}">
+  <h2>Мини-пробник недели</h2>
+  {% if p.mock.open %}
+  <p>{{ p.mock.count }} заданий — по одному из каждой темы, {{ p.mock.minutes }} минут, без подсказок. Результат — после
+    всех заданий, и он сразу входит в прогноз.</p>
+  {% if user.role == 'student' %}<a class="u2-btn" href="/u2/perevod/mock">Начать · {{ p.mock.minutes }} минут</a>{% endif %}
+  {% else %}
+  <p class="jr-perevod-done">На этой неделе: <b>{{ p.mock.last.right }} из {{ p.mock.last.total }}</b> · {{ p.mock.last.when }}</p>
+  <p>Следующий — {{ p.next }}. Раз в неделю — чтобы школьный план оставался главным.</p>
+  <a class="u2-btn ghost" href="/u2/today">К плану на сегодня</a>
+  {% endif %}
+  {% if p.past %}
+  <ul class="jr-mock-history" aria-label="Прошлые мини-пробники">
+    {% for h in p.past %}<li><span>{{ h.when }}</span><b>{{ h.right }} из {{ h.total }}</b></li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+</aside>
+</div>
+{% endblock %}

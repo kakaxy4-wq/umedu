@@ -31,7 +31,7 @@ WRONG_IN_A_ROW = 2
 WORDS_PER_MINUTE = 130            # спокойное чтение с формулами; «Углубиться» в оценку не входит
 
 _SLUG = re.compile(r"^((?:oge|ege)-[a-z]+(?:-[a-z]+)?)-(\d{2})$")
-_JR_SLUG = re.compile(r"^jr-(math|rus|geom|chem|phys)([5-8])-(\d{2})$")
+_JR_SLUG = re.compile(r"^jr-(math|rus|geom|chem|phys|inf)([5-8])-(\d{2})$")
 
 
 # ---------------------------------------------------------------- markdown → безопасный HTML

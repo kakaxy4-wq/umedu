@@ -24,6 +24,13 @@
 {# строки цитат в условии разделены « / » (как в учебнике) — показываем каждую строку с новой строки #}
 <h1 class="u2-h1 jr-prompt{% if task.prompt|length > 80 %} long{% endif %}">{% for line in task.prompt.split(' / ') %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</h1>
 {% endif %}
+{% if task.truth_rows %}
+<table class="u2-table jr-truth">
+  <caption>Таблица истинности</caption>
+  <thead><tr><th scope="col">A</th><th scope="col">B</th><th scope="col">Результат</th></tr></thead>
+  <tbody>{% for a, b in task.truth_rows %}<tr><td>{{ a }}</td><td>{{ b }}</td><td>?</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
 </div>
 <div class="col-side">
 {% if res and res.ok %}
@@ -74,7 +81,7 @@
   {# Поле и «Проверить» — одна строка ответа (.jr-answer): на телефоне она всплывает над нижней панелью целиком
      (.jr-dock, u2.css 1.6.10); на десктопе обёртка без рамки (display: contents) — раскладка панели прежняя. #}
   <div class="jr-answer jr-dock">
-    <input class="jr-input" name="answer" {% if task.numeric %}inputmode="numeric"{% endif %} autocomplete="off" required maxlength="40" aria-label="Ответ" placeholder="{{ 'Число' if task.numeric else ('Буква' if task.letter else 'Ответ') }}">
+    <input class="jr-input" name="answer" {% if task.numeric %}inputmode="numeric"{% endif %} autocomplete="off" required maxlength="40" aria-label="Ответ" placeholder="{{ 'Четыре бита' if task.truth_rows else 'Число' if task.numeric else ('Буква' if task.letter else 'Ответ') }}">
     <button class="u2-btn">Проверить</button>
   </div>
   {% endif %}

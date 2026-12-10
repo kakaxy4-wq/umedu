@@ -5,6 +5,7 @@
 Десятичные дроби принимаем и с запятой, и с точкой.
 """
 from .bank_figures import FIGURES
+from .junior_inf8 import make_tasks as informatics_tasks
 
 
 def _t(tid, grade, subject, topic, prompt, accept, explain, choices=(), expr=None, hint="", figure=""):
@@ -4098,3 +4099,4 @@ TASKS = [
        expr="10/2", hint="Раздели размер изображения на размер предмета."),
 ]
 
+TASKS.extend(informatics_tasks(_t))

@@ -38,6 +38,7 @@ def test_tasks_and_punctuation():
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
     expected[(8, "math")] = 144  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in) + 24 «Степень с целым показателем» (jm8pw)
     expected[(8, "geom")] = 72  # «Четырёхугольники» (jg8qd) + «Подобие треугольников» (jg8sm) + «Окружность» (jg8cr)
+    expected[(8, "inf")] = 120
     expected[(8, "chem")] = 120  # «Строение атома и периодическая система» (jc8at) + «Формулы, валентность, Mr и массовая доля» (jc8fm) + «Уравнения реакций и типы реакций» (jc8eq) + «Количество вещества и моль» (jc8mo) + «Кислород, водород, вода, растворы» (jc8ow) + «Классы неорганических соединений» (jc8cl)
     expected[(8, "phys")] = 120  # «Нагревание и теплоёмкость» (jp8hc) + «Плавление, парообразование, топливо» (jp8ph) + «Электрический ток: заряд, сила тока, напряжение» (jp8cu) + «Закон Ома и соединение проводников» (jp8om) + «Работа и мощность тока, закон Джоуля–Ленца» (jp8pw) + «Световые явления» (jp8op)
     expected[(8, "russian")] = 144  # 24 старых + 20×6 новых тем синтаксиса
@@ -87,7 +88,7 @@ def test_ru_minutes():
 def test_theory_files_parse_and_fit():
     from app import theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
-    assert len(items) == 58
+    assert len(items) == 64
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]
@@ -524,9 +525,9 @@ def test_grouped_plan_progress_and_minutes(client, junior8):  # noqa: F811
     page = client.get("/u2/today")
     day = page.context["day"]
     groups = day["groups"]
-    assert day["done"] == 0 and day["goal"] == len(groups) == 5
+    assert day["done"] == 0 and day["goal"] == len(groups) == 6
     assert day["extra_groups"] == []
-    assert page.text.count('<article class="u2-card jr-card') == 5
+    assert page.text.count('<article class="u2-card jr-card') == 6
     assert page.text.count('<i class="">') == day["goal"]
     for group in groups:
         task, = group["tasks"]
@@ -544,30 +545,30 @@ def test_grouped_plan_progress_and_minutes(client, junior8):  # noqa: F811
     page = client.get("/u2/today")
     assert page.context["day"]["groups"][0]["theory"] is None
     assert lesson["href"] not in page.text
-    # та же строка «Цель дня: 0 из 5.»; с 1.6.9 она в панели (.side-box.jr-goal, на телефоне по-прежнему над планом)
+    # та же строка «Цель дня: 0 из 6.»; с 1.6.9 она в панели (.side-box.jr-goal, на телефоне по-прежнему над планом)
     # и разбита на span ради крупного числа на десктопе
     goal = re.search(r'side-box jr-goal.*?<p class="jr-lead">(.*?)</p>', page.text, re.S)
-    assert goal and re.sub(r"<[^>]+>", "", goal.group(1)) == "Цель дня: 0 из 5."
+    assert goal and re.sub(r"<[^>]+>", "", goal.group(1)) == "Цель дня: 0 из 6."
     assert page.text.index("side-box jr-goal") > page.text.index('class="col-main"')    # в DOM план раньше панели
     assert "На сегодня около " + junior.ru_minutes(total - lesson["minutes"]) in page.text
 
     with connect() as conn:
-        rows = junior._day_rows(conn, sid, 8, config.today(), extra=6)
-        for task in (rows[0], rows[5]):
+        rows = junior._day_rows(conn, sid, 8, config.today(), extra=7)
+        for task in (rows[0], rows[6]):
             junior.answer(conn, sid, task, task["accept"][0])
     page = client.get("/u2/today")
     day = page.context["day"]
-    assert day["done"] == 1 and day["goal"] == 5
+    assert day["done"] == 1 and day["goal"] == 6
     assert day["groups"][0]["done"]
     assert day["minutes_total"] == total - lesson["minutes"]
     assert '<h2 class="u2-h2">Ещё</h2>' in page.text
-    assert page.text.count('<article class="u2-card jr-card jr-over">') == 5
+    assert page.text.count('<article class="u2-card jr-card jr-over">') == 6
     extras = day["extra_groups"]
     assert [g["subject"] for g in extras] == [g["subject"] for g in groups]
     assert all(g["over"] for g in extras)
     assert [t["done"] for t in extras[0]["tasks"]] == [True, False]
     assert not extras[0]["done"]
-    assert [t["id"] for t in day["extra_items"] if t["kind"] == "task"] == [t["id"] for t in rows[5:]]
+    assert [t["id"] for t in day["extra_items"] if t["kind"] == "task"] == [t["id"] for t in rows[6:]]
 
 
 def test_plan_minutes_theory_and_two_errors(client, monkeypatch):  # noqa: F811
@@ -620,7 +621,7 @@ _SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" role="img"
 def test_grade8_geom_subject_scaffold(monkeypatch):
     """Каркас геометрии 8 класса без заданий: предмет, id теории, subjects_for, проверка рисунков SVG."""
     from app import junior
-    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian"]
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf"]
     assert junior.SUBJECT_BY_ID["geom"]["title"] == "Геометрия"
     assert junior.exam_id_of(8, "geom") == "jr-geom-8"
     assert junior.exam_id_of(8, "russian") == "jr-rus-8" and junior.exam_id_of(5, "math") == "jr-math-5"
@@ -631,7 +632,7 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
     # в 5–7 геометрии нет; в 8 она появляется, когда есть задания
     for grade in (5, 6, 7):
         assert [s["id"] for s in junior.subjects_for(grade)] == ["math", "russian"], grade
-    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian"]
+    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
 
     # figure_ok: только статический SVG — белый список тегов, без скриптов, обработчиков и ссылок
     assert junior.figure_ok(_SVG)
@@ -674,7 +675,7 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
 def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
     """Каркас химии и физики 8 класса без заданий: предметы, id теории, subjects_for, теория и проверка."""
     from app import junior, theory
-    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian"]
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf"]
     assert (junior.SUBJECT_BY_ID["phys"]["title"], junior.SUBJECT_BY_ID["phys"]["emoji"]) == ("Физика", "⚡")
     assert (junior.SUBJECT_BY_ID["chem"]["title"], junior.SUBJECT_BY_ID["chem"]["emoji"]) == ("Химия", "🧪")
     assert junior.exam_id_of(8, "chem") == "jr-chem-8"
@@ -683,7 +684,7 @@ def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
     # в 5–7 новых предметов нет; в 8 они в плане, когда есть задания
     for grade in (5, 6, 7):
         assert [s["id"] for s in junior.subjects_for(grade)] == ["math", "russian"], grade
-    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian"]
+    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
 
     # подсказка-заглушка для chem/phys, у math и russian прежние
     hint = "Перечитай «Разобраться»: проверь формулу, единицы и коэффициенты."
@@ -743,7 +744,7 @@ def test_grade8_quadrilaterals_block():
     assert junior.topic_keys(8, "geom")["Четырёхугольники"] == 1
     assert junior.theory_key_exists("jr-geom-8", 1) and theory.get("jr-geom-8", 1)["topic"] == "Четырёхугольники"
     assert len({t["prompt"] for t in qd}) == 24 and len({t["accept"][0] for t in qd}) == 24
-    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian"]
+    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
     assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian"]
     for t in qd:
         first = t["accept"][0]
@@ -1082,7 +1083,7 @@ def test_grade8_phys_block(n):
 def test_grade8_phys_in_plan():
     """Физика есть в предметах 8 класса и только в нём; порядок SUBJECTS: math, geom, phys, chem, russian."""
     from app import junior
-    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian"]
+    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
     for g in (5, 6, 7):
         assert "phys" not in [s["id"] for s in junior.subjects_for(g)]
     assert junior.exam_id_of(8, "phys") == "jr-phys-8"

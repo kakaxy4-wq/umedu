@@ -1,5 +1,7 @@
 """Генераторы заданий младшего пути 5–8: арифметика, проценты, простые уравнения,
 алгебра 8 класса — квадратные уравнения, неравенства, степень с целым показателем.
+Информатика 8 класса (перевод чисел, логика) — отдельный модуль junior_inf_gen; его виды подключены
+в KINDS и KINDS_BY_SUBJECT ниже.
 
 id вида gen-j-<kind>-<seed>. Ответы однозначные, подсказка — метод без готового числа.
 """
@@ -7,6 +9,7 @@ import hashlib
 import re
 from math import gcd
 
+from .junior_inf_gen import KINDS as _INF_KINDS
 from .junior_tasks import TASKS, _dec
 
 
@@ -512,6 +515,7 @@ KINDS = {
     "jinq": _inq,
     "jpow": _pow,
 }
+KINDS.update(_INF_KINDS)      # jbase, jlog, jtab — информатика 8 класса
 
 KINDS_BY_SUBJECT = {
     (5, "math"): ("jord",),
@@ -519,6 +523,7 @@ KINDS_BY_SUBJECT = {
     (7, "math"): ("jeq",),
     # линейные уравнения в 8 классе закрыты темами алгебры — дальше квадратные уравнения, неравенства и степени
     (8, "math"): ("jqeq", "jinq", "jpow"),
+    (8, "inf"): tuple(_INF_KINDS),
 }
 
 

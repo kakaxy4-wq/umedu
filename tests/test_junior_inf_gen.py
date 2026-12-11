@@ -9,7 +9,7 @@ import pytest
 
 from app import junior, learn_aid
 from app.content.junior_gen import KINDS, KINDS_BY_SUBJECT, count_solved, has_kinds, make_random, task_by_id
-from app.content.junior_inf8 import NUDGES
+from app.content.junior_inf8 import ADD_NUDGE, NUDGES
 from test_app import client  # noqa: F401
 from test_junior import junior8  # noqa: F401
 
@@ -39,7 +39,7 @@ _RULES = (
     (r"^Переведи %s в восьмеричную систему\.$" % _B2, lambda m: format(int(m[0], 2), "o")),
     (r"^Переведи %s в шестнадцатеричную систему\.$" % _B2, lambda m: format(int(m[0], 2), "X")),
     (r"^Запиши число %s в двоичной системе без начальных нулей\.$" % _O8, lambda m: format(int(m[0], 8), "b")),
-    (r"^Запиши %s в двоичной системе без начальных нулей\.$" % _H16, lambda m: format(int(m[0], 16), "b")),
+    (r"^Запиши число %s в двоичной системе без начальных нулей\.$" % _H16, lambda m: format(int(m[0], 16), "b")),
     (r"^Переведи %s в шестнадцатеричную систему\.$" % _O8, lambda m: format(int(m[0], 8), "X")),
     (r"^Переведи %s в восьмеричную систему\.$" % _H16, lambda m: format(int(m[0], 16), "o")),
     (r"^Сложи ([01]+)₂ и ([01]+)₂\. Ответ запиши в двоичной системе\.$",
@@ -103,10 +103,10 @@ def _logic(text):
     if m:
         cond, effect = _logic(m[1]), _logic(m[2])
         return lambda env: (not cond(env)) or effect(env)
-    m = re.fullmatch(r"(.+?) и (.+?) имеют (одинаковое|разное) значение", text)
+    m = re.fullmatch(r"(.+?) и (.+?) (различны|совпадают)", text)
     if m:
         left, right = _logic(m[1]), _logic(m[2])
-        return (lambda env: left(env) == right(env)) if m[3] == "одинаковое" else (lambda env: left(env) != right(env))
+        return (lambda env: left(env) == right(env)) if m[3] == "совпадают" else (lambda env: left(env) != right(env))
     for sep, combine in ((" ИЛИ ", any), (" И ", all)):
         parts = _split_top(text, sep)
         if len(parts) > 1:
@@ -130,6 +130,11 @@ def _given(prompt):
 def _expression(prompt):
     """Выражение в кавычках-ёлочках — из вопроса о значении или о столбце таблицы."""
     return re.search(r"«(.+?)»(?=\. Ответь| для всех четырёх|\. Запиши четыре бита)", prompt).group(1)
+
+
+def _nudge(task):
+    """Первая подсказка: у задания на сложение своя (про разряды), у остальных — общая по теме."""
+    return task.get("nudge") or NUDGES[task["topic"]]
 
 
 # ---------------------------------------------------------------------- виды и форма строки
@@ -170,7 +175,7 @@ def test_rows_are_well_formed_and_checked(kind):
         assert not any(ch.isdigit() for ch in t["hint"]), (t["id"], t["hint"])
         # своя подсказка доходит до ученика полной подсказкой, намёк — по теме, теория — по теме задания
         assert junior.hint_for(t) == t["hint"], t["id"]
-        assert learn_aid.school_hint_texts(junior, t) == [NUDGES[t["topic"]], t["hint"]], t["id"]
+        assert learn_aid.school_hint_texts(junior, t) == [_nudge(t), t["hint"]], t["id"]
         assert junior.theory_key_of(t) == THEORY_KEY[kind], t["id"]
         assert junior.theory_key_exists(junior.exam_id_of(8, "inf"), THEORY_KEY[kind])
 
@@ -311,7 +316,7 @@ def test_inf_generator_pages(client, junior8, kind):  # noqa: F811
     assert "Почти! Попробуй ещё раз" in retry.text and "Правильный ответ:" not in retry.text
     assert task["hint"] not in retry.text and task["explain"] not in retry.text
     nudge = client.post(url + "/hint", data={"csrf": token}).text
-    assert "Подсказка 1 · намёк" in nudge and NUDGES[task["topic"]] in nudge and task["hint"] not in nudge
+    assert "Подсказка 1 · намёк" in nudge and _nudge(task) in nudge and task["hint"] not in nudge
     full = client.post(url + "/hint", data={"csrf": token}).text
     assert "Подсказка 2 · полная" in full and task["hint"] in full and "Ещё подсказка" not in full
     reveal = client.post(url, data={"csrf": token, "answer": "неверный-ответ"})
@@ -334,3 +339,72 @@ def test_no_inf_task_gets_math_stub():
         assert hint and all(a.casefold() not in hint.casefold() for a in task["accept"]), task["id"]
         if task["id"].startswith("gen-j-"):
             assert hint == task["hint"], task["id"]
+
+
+# ---------------------------------------------------------------------- формулировки и намёк по виду задания
+
+def test_first_hint_matches_kind_of_task():
+    """Намёк (подсказка 1) подходит виду задания: у двоичного сложения — про разряды, у перевода — про основания.
+    В 1.6.13 один намёк уходил всем заданиям темы, и заданиям на перевод попадала фраза про сложение."""
+    topic = TOPICS["jbase"]
+    assert NUDGES[topic] == "Отметь исходное основание и основание ответа."
+    assert "основан" not in ADD_NUDGE and "разряд" in ADD_NUDGE and not any(ch.isdigit() for ch in ADD_NUDGE)
+    kinds = set()
+    for n in range(36):
+        t = KINDS["jbase"](n)
+        addition = n % 12 == 11                                   # двенадцатый подтип — двоичное сложение
+        assert t["prompt"].startswith("Сложи") == addition, t["id"]
+        assert t.get("nudge") == (ADD_NUDGE if addition else None), t["id"]
+        assert learn_aid.school_hint_texts(junior, t)[0] == (ADD_NUDGE if addition else NUDGES[topic]), t["id"]
+        kinds.add(addition)
+    assert kinds == {True, False}
+    manual = [t for t in junior.tasks_for(8, "inf") if t["topic"] == topic]
+    assert len(manual) == 20
+    addition = ["ji8base-13", "ji8base-14", "ji8base-15", "ji8base-16"]      # четыре задания на сложение
+    for t in manual:
+        own = ADD_NUDGE if t["id"] in addition else None
+        assert t.get("nudge") == own, t["id"]
+        assert learn_aid.school_hint_texts(junior, t)[0] == (own or NUDGES[topic]), t["id"]
+
+
+def test_addition_page_gets_addition_nudge(client, junior8):  # noqa: F811
+    """На странице задания на сложение первый намёк — про сложение, а не общий по теме перевода."""
+    task = KINDS["jbase"](11)
+    assert task["prompt"].startswith("Сложи")
+    url = "/u2/p/inf/" + task["id"]
+    token = re.search(r'name="csrf" value="([^"]+)"', client.get(url).text).group(1)
+    nudge = client.post(url + "/hint", data={"csrf": token}).text
+    assert "Подсказка 1 · намёк" in nudge and ADD_NUDGE in nudge
+    assert NUDGES[task["topic"]] not in nudge and task["hint"] not in nudge
+
+
+def test_comparison_is_worded_the_same_way():
+    """Сравнение значений во всех трёх вопросах (значение выражения, столбец таблицы, сколько единиц или нулей)
+    записано одинаково: «A и B совпадают / различны»; отрицание — в скобках у второй части."""
+    seen = {"jlog": set(), "column": set(), "count": set()}
+    for n in MANY:
+        for kind in ("jlog", "jtab"):
+            t = KINDS[kind](n)
+            text = _expression(t["prompt"])
+            if text.endswith((" совпадают", " различны")):
+                assert re.fullmatch(r"A и (?:B|\(НЕ B\)) (?:совпадают|различны)", text), text
+                context = "jlog" if kind == "jlog" else ("column" if t["prompt"].startswith("Заполни") else "count")
+                seen[context].add(text)
+    forms = {"A и B совпадают", "A и B различны", "A и (НЕ B) совпадают", "A и (НЕ B) различны"}
+    assert all(forms == v for v in seen.values())
+    assert junior.BY_ID["ji8table-07"]["prompt"].startswith("Заполни столбец «A и B совпадают».")
+
+
+def test_inf_wording_has_no_retired_phrases():
+    """Устаревшие обороты 1.6.13 не возвращаются в условия и подсказки; перед записью числа с индексом
+    основания стоит слово «число» («Запиши число C2₁₆ в двоичной системе»)."""
+    retired = ("имеют одинаковое значение", "имеют разное значение", "Как отрицается", "Ответ дай в",
+               "Каково новое", "Каково конечное", "Каково последнее", "Найди итог", "При сложении совмести")
+    tasks = junior.tasks_for(8, "inf") + [KINDS[k](n) for k in INF for n in SEEDS]
+    assert len(tasks) == 120 + 3 * len(SEEDS)
+    for t in tasks:
+        text = " ".join((t["prompt"], t["hint"], str(t.get("nudge")), NUDGES[t["topic"]]))
+        assert " / " not in t["prompt"] and "  " not in t["prompt"], t["id"]
+        assert not re.search(r"^Запиши [0-9A-F]+[₀-₉]", t["prompt"]), t["prompt"]        # без слова «число»
+        for phrase in retired:
+            assert phrase not in text, (t["id"], phrase)

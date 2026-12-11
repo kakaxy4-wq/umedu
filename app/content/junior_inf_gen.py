@@ -14,7 +14,7 @@ import ast
 import hashlib
 import itertools
 
-from .junior_inf8 import BINARY_ROWS, CONVERSION, STATEMENTS, TABLES
+from .junior_inf8 import ADD_NUDGE, BINARY_ROWS, CONVERSION, STATEMENTS, TABLES
 
 
 def _seed(kind, n, salt=0):
@@ -25,11 +25,13 @@ def _int(s, lo, hi):
     return lo + (s % (hi - lo + 1))
 
 
-def _row(kind, topic, n, prompt, accept, hint, explain, expr, base=10, truth_rows=None):
+def _row(kind, topic, n, prompt, accept, hint, explain, expr, base=10, truth_rows=None, nudge=None):
     row = {"id": "gen-j-%s-%d" % (kind, n), "grade": 8, "subject": "inf", "topic": topic, "prompt": prompt,
            "accept": list(accept), "hint": hint, "explain": explain, "choices": [], "expr": expr, "base": base}
     if truth_rows:
         row["truth_rows"] = truth_rows
+    if nudge:                                   # своя первая подсказка, если общая по теме заданию не подходит
+        row["nudge"] = nudge
     return row
 
 
@@ -273,7 +275,7 @@ def _o2b(n):
 
 def _h2b(n):
     v = _value("h2b", n, 17, 254, 16)
-    return ("Запиши %s в двоичной системе без начальных нулей." % _marked(v, 16), [_num(v, 2)],
+    return ("Запиши число %s в двоичной системе без начальных нулей." % _marked(v, 16), [_num(v, 2)],
             _join_digits(v, 16, 2), str(v), 2)
 
 
@@ -336,12 +338,14 @@ def _base(n):
     """Перевод чисел. Подтип чередуется по seed (n % 12): двенадцать направлений и двоичное сложение."""
     key, make = _CONVERTS[n % len(_CONVERTS)]
     prompt, accept, explain, expr, base = make(n)
-    return _row("jbase", CONVERSION, n, prompt, accept, _HINTS[key], explain, expr, base)
+    # общая подсказка темы — про перевод; сложение получает свою, про разряды
+    return _row("jbase", CONVERSION, n, prompt, accept, _HINTS[key], explain, expr, base,
+                nudge=ADD_NUDGE if key == "badd" else None)
 
 
 # --------------------------------------------------------------- логика
 # Выражение — кортеж (операция, аргументы…); лист — имя переменной («A») или свойство числа («prop», текст,
-# значение). Операции: not, and, or, imp («Если A, то B»), eq / xor («A и B имеют одинаковое / разное значение»).
+# значение). Операции: not, and, or, imp («Если A, то B»), eq / xor («A и B совпадают / различны»).
 
 _SHAPES = (
     lambda x, y, z, w: ("and", x, y),
@@ -359,7 +363,7 @@ _SHAPES = (
     lambda x, y, z, w: ("xor", x, y),
 )
 _SHAPES2 = (0, 1, 2, 3, 4, 5, 8, 11, 12)     # две переменные: без форм, которым нужно три-четыре литерала
-_SHAPES3 = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)   # три переменные: «одинаковое значение» оставляем двум
+_SHAPES3 = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)   # три переменные: «совпадают / различны» оставляем двум
 
 _OPS = {
     "and": (lambda a, b: a and b, lambda a, b: "(%s*%s)" % (a, b)),
@@ -401,7 +405,7 @@ def _side(x):
 
 
 def _txt(e):
-    """Учебная запись: «НЕ A ИЛИ B», «(A И B) ИЛИ C», «Если A, то B», «A и B имеют одинаковое значение»."""
+    """Учебная запись: «НЕ A ИЛИ B», «(A И B) ИЛИ C», «Если A, то B», «A и B совпадают», «A и (НЕ B) различны»."""
     if isinstance(e, str):
         return e
     op = e[0]
@@ -411,15 +415,15 @@ def _txt(e):
         return "НЕ " + (e[1] if isinstance(e[1], str) else "(%s)" % _txt(e[1]))
     if op == "imp":
         return "Если %s, то %s" % (_side(e[1]), _side(e[2]))
-    # операнды И и ИЛИ: переменная или её отрицание — без скобок, действие — в скобках; у «одинакового
-    # значения» отрицание тоже в скобках, чтобы «(НЕ A) и B» не читалось как «НЕ (A и B)»
+    # операнды И и ИЛИ: переменная или её отрицание — без скобок, действие — в скобках; у «совпадают / различны»
+    # отрицание тоже в скобках, чтобы «(НЕ A) и B» не читалось как «НЕ (A и B)»
     loose = op in ("and", "or")
     left, right = (_txt(x) if _atom(x) or (loose and x[0] == "not") else "(%s)" % _txt(x) for x in e[1:])
     if op == "and":
         return "%s И %s" % (left, right)
     if op == "or":
         return "%s ИЛИ %s" % (left, right)
-    return "%s и %s имеют %s значение" % (left, right, "одинаковое" if op == "eq" else "разное")
+    return "%s и %s %s" % (left, right, "совпадают" if op == "eq" else "различны")
 
 
 def _nodes(e):
@@ -442,9 +446,9 @@ def _column(e, names):
 
 def _canon(e):
     """Канонический вид, чтобы одно и то же выражение не приходило в разных записях: у коммутативных И и ИЛИ
-    операнды идут по порядку записи («A И B», а не «B И A»); у «одинакового / разного значения» отрицание
-    стоит только у второй части — у первой его снимаем, меняя операцию («(НЕ A) и B имеют одинаковое значение»
-    равносильно «A и B имеют разное значение»)."""
+    операнды идут по порядку записи («A И B», а не «B И A»); у «совпадают / различны» отрицание
+    стоит только у второй части — у первой его снимаем, меняя операцию («(НЕ A) и B совпадают»
+    равносильно «A и B различны»)."""
     if _atom(e):
         return e
     if e[0] == "not":
@@ -505,8 +509,8 @@ _LOGIC_HINTS = {
     "not": "Сначала вычисли выражение в скобках по его операции, затем поменяй значение на противоположное.",
     "imp": "Проверь условие слева и следствие справа. Импликация ложна только в одном случае: условие истинно, "
            "а следствие ложно.",
-    "eq": "Вычисли значение каждой части отдельно. Выражение истинно, когда значения частей совпадают.",
-    "xor": "Вычисли значение каждой части отдельно. Выражение истинно, когда значения частей различны.",
+    "eq": "Вычисли значение каждой части отдельно. Выражение истинно, когда части совпадают.",
+    "xor": "Вычисли значение каждой части отдельно. Выражение истинно, когда части различны.",
 }
 
 _TABLE_HINTS = {
@@ -532,7 +536,7 @@ def _leaves(e):
 def _explain_value(e, env):
     """Разбор: значения свойств числа и всех действий снизу вверх, затем итог; в конце — ответ."""
     v, op, seen, steps = int(_val(e, env)), e[0], set(), []
-    if op in ("and", "or", "not"):                 # у импликации и «одинакового значения» части названы в итоге
+    if op in ("and", "or", "not"):                 # у импликации и «совпадают / различны» части названы в итоге
         for x in _leaves(e):
             if not isinstance(x, str) and _txt(x) not in seen:
                 seen.add(_txt(x))

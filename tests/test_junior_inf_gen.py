@@ -39,7 +39,7 @@ _RULES = (
     (r"^Переведи %s в восьмеричную систему\.$" % _B2, lambda m: format(int(m[0], 2), "o")),
     (r"^Переведи %s в шестнадцатеричную систему\.$" % _B2, lambda m: format(int(m[0], 2), "X")),
     (r"^Запиши число %s в двоичной системе без начальных нулей\.$" % _O8, lambda m: format(int(m[0], 8), "b")),
-    (r"^Запиши %s в двоичной системе без начальных нулей\.$" % _H16, lambda m: format(int(m[0], 16), "b")),
+    (r"^Запиши число %s в двоичной системе без начальных нулей\.$" % _H16, lambda m: format(int(m[0], 16), "b")),
     (r"^Переведи %s в шестнадцатеричную систему\.$" % _O8, lambda m: format(int(m[0], 8), "X")),
     (r"^Переведи %s в восьмеричную систему\.$" % _H16, lambda m: format(int(m[0], 16), "o")),
     (r"^Сложи ([01]+)₂ и ([01]+)₂\. Ответ запиши в двоичной системе\.$",
@@ -103,10 +103,10 @@ def _logic(text):
     if m:
         cond, effect = _logic(m[1]), _logic(m[2])
         return lambda env: (not cond(env)) or effect(env)
-    m = re.fullmatch(r"(.+?) и (.+?) имеют (одинаковое|разное) значение", text)
+    m = re.fullmatch(r"(.+?) и (.+?) (различны|совпадают)", text)
     if m:
         left, right = _logic(m[1]), _logic(m[2])
-        return (lambda env: left(env) == right(env)) if m[3] == "одинаковое" else (lambda env: left(env) != right(env))
+        return (lambda env: left(env) == right(env)) if m[3] == "совпадают" else (lambda env: left(env) != right(env))
     for sep, combine in ((" ИЛИ ", any), (" И ", all)):
         parts = _split_top(text, sep)
         if len(parts) > 1:
@@ -130,6 +130,11 @@ def _given(prompt):
 def _expression(prompt):
     """Выражение в кавычках-ёлочках — из вопроса о значении или о столбце таблицы."""
     return re.search(r"«(.+?)»(?=\. Ответь| для всех четырёх|\. Запиши четыре бита)", prompt).group(1)
+
+
+def _nudge(task):
+    """Первая подсказка: у задания на сложение своя (про разряды), у остальных — общая по теме."""
+    return task.get("nudge") or NUDGES[task["topic"]]
 
 
 # ---------------------------------------------------------------------- виды и форма строки
@@ -170,7 +175,7 @@ def test_rows_are_well_formed_and_checked(kind):
         assert not any(ch.isdigit() for ch in t["hint"]), (t["id"], t["hint"])
         # своя подсказка доходит до ученика полной подсказкой, намёк — по теме, теория — по теме задания
         assert junior.hint_for(t) == t["hint"], t["id"]
-        assert learn_aid.school_hint_texts(junior, t) == [NUDGES[t["topic"]], t["hint"]], t["id"]
+        assert learn_aid.school_hint_texts(junior, t) == [_nudge(t), t["hint"]], t["id"]
         assert junior.theory_key_of(t) == THEORY_KEY[kind], t["id"]
         assert junior.theory_key_exists(junior.exam_id_of(8, "inf"), THEORY_KEY[kind])
 
@@ -311,7 +316,7 @@ def test_inf_generator_pages(client, junior8, kind):  # noqa: F811
     assert "Почти! Попробуй ещё раз" in retry.text and "Правильный ответ:" not in retry.text
     assert task["hint"] not in retry.text and task["explain"] not in retry.text
     nudge = client.post(url + "/hint", data={"csrf": token}).text
-    assert "Подсказка 1 · намёк" in nudge and NUDGES[task["topic"]] in nudge and task["hint"] not in nudge
+    assert "Подсказка 1 · намёк" in nudge and _nudge(task) in nudge and task["hint"] not in nudge
     full = client.post(url + "/hint", data={"csrf": token}).text
     assert "Подсказка 2 · полная" in full and task["hint"] in full and "Ещё подсказка" not in full
     reveal = client.post(url, data={"csrf": token, "answer": "неверный-ответ"})

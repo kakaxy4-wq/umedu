@@ -6,6 +6,7 @@
 """
 from .bank_figures import FIGURES
 from .junior_inf8 import make_tasks as informatics_tasks
+from .junior_math5 import make_tasks as math5_tasks
 
 
 def _t(tid, grade, subject, topic, prompt, accept, explain, choices=(), expr=None, hint="", figure=""):
@@ -4100,3 +4101,6 @@ TASKS = [
 ]
 
 TASKS.extend(informatics_tasks(_t))
+
+# Математика 5 класса, темы 5–8 (jm5dv, jm5fr, jm5dc, jm5tx) — после jm5-24: номера теории первых четырёх тем не меняются
+TASKS.extend(math5_tasks(_t))

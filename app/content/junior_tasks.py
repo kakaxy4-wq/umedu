@@ -8,6 +8,7 @@ from .bank_figures import FIGURES
 from .junior_inf8 import make_tasks as informatics_tasks
 from .junior_math5 import make_tasks as math5_tasks
 from .junior_math6 import make_tasks as math6_tasks
+from .junior_math7 import make_tasks as math7_tasks
 
 
 def _t(tid, grade, subject, topic, prompt, accept, explain, choices=(), expr=None, hint="", figure=""):
@@ -4108,3 +4109,6 @@ TASKS.extend(math5_tasks(_t))
 
 # Математика 6 класса, темы 5–8 (jm6nd и следующие) — после jm6-24: номера теории первых четырёх тем не меняются
 TASKS.extend(math6_tasks(_t))
+
+# Математика 7 класса, темы 5–8 (jm7st и следующие) — после jm7-24: номера теории первых четырёх тем не меняются
+TASKS.extend(math7_tasks(_t))

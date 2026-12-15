@@ -106,13 +106,14 @@ def test_grade6_old_topics_untouched():
     assert [junior.BY_ID[tid]["topic"] for tid in OLD6] == [OLD_TOPICS[(n - 1) // 6 + 1] for n in range(1, 25)]
     assert [junior.theory_key_of(junior.BY_ID[tid]) for tid in OLD6] == [1] * 6 + [2] * 6 + [3] * 6 + [4] * 6
     counts = junior.counts()
-    assert (counts[(5, "math")], counts[(6, "math")], counts[(7, "math")], counts[(8, "math")]) == (88, 88, 24, 144)
+    # В 7 классе с 1.6.17 — 24 старых + 4×16 новых заданий.
+    assert (counts[(5, "math")], counts[(6, "math")], counts[(7, "math")], counts[(8, "math")]) == (88, 88, 88, 144)
     assert counts[(6, "russian")] == 24 and [s["id"] for s in junior.subjects_for(6)] == ["math", "russian"]
     ids = [t["id"] for t in junior.TASKS]
     assert len(set(ids)) == len(ids) and ids.index("jm6-24") < ids.index("jm6nd-01") < ids.index("jm6eq-16")
     for n, _prefix, _topic in MATH6_TOPICS:
         assert junior.theory_key_exists("jr-math-6", n) and not junior.theory_key_exists("jr-math-6", 9)
-        assert not junior.theory_key_exists("jr-math-7", n)             # в 7 классе тем 5–8 нет
+        assert junior.theory_key_exists("jr-math-7", n)  # в 7 классе свои темы 5–8
 
 
 @pytest.mark.parametrize("n,prefix,topic", MATH6_TOPICS)
@@ -268,7 +269,7 @@ def test_grade6_theory_page_and_first_task(client, junior6, n, prefix, topic):  
         assert part in page.text, part
     assert f'class="u2-btn th-go" href="/u2/p/math/{prefix}-01"' in page.text
     assert client.get("/u2/learn/jr-math-6/9").status_code == 404          # девятой темы нет
-    assert client.get("/u2/learn/jr-math-7/%d" % n).status_code == 404     # и в других классах этих тем нет
+    assert client.get("/u2/learn/jr-math-7/%d" % n).status_code == 404     # карточка другого класса недоступна
     assert client.get("/u2/learn/jr-math-5/%d" % n).status_code == 404     # карточка 5 класса с тем же номером — чужая
     assert theory.seen_keys(connect(), junior6, "jr-math-6") == {str(n)}    # прочитанной считается только своя
 

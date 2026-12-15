@@ -117,14 +117,15 @@ def test_grade5_old_topics_untouched():
     assert [junior.theory_key_of(junior.BY_ID[tid]) for tid in OLD5] == [1] * 6 + [2] * 6 + [3] * 6 + [4] * 6
     counts = junior.counts()
     # (6, "math") с 1.6.16 — 88: 24 старых + 4×16 новых тем математики 6 класса (jm6nd, jm6pp, jm6rn, jm6eq)
-    assert (counts[(5, "math")], counts[(6, "math")], counts[(7, "math")], counts[(8, "math")]) == (88, 88, 24, 144)
+    # В 7 классе с 1.6.17 — 24 старых + 4×16 новых заданий.
+    assert (counts[(5, "math")], counts[(6, "math")], counts[(7, "math")], counts[(8, "math")]) == (88, 88, 88, 144)
     assert counts[(5, "russian")] == 24 and [s["id"] for s in junior.subjects_for(5)] == ["math", "russian"]
     ids = [t["id"] for t in junior.TASKS]
     assert len(set(ids)) == len(ids) and ids.index("jm5-24") < ids.index("jm5dv-01") < ids.index("jm5tx-16")
     for n, _prefix, _topic in MATH5_TOPICS:
         assert junior.theory_key_exists("jr-math-5", n) and not junior.theory_key_exists("jr-math-5", 9)
-        # с 1.6.16 у 6 класса свои темы 5–8 (карточки jr-math6-05…08, другие темы), а в 7 классе тем 5–8 нет
-        assert junior.theory_key_exists("jr-math-6", n) and not junior.theory_key_exists("jr-math-7", n)
+        # с 1.6.16 у 6 класса свои темы 5–8 (карточки jr-math6-05…08, другие темы), с 1.6.17 у 7 класса тоже есть свои темы 5–8
+        assert junior.theory_key_exists("jr-math-6", n) and junior.theory_key_exists("jr-math-7", n)
 
 
 @pytest.mark.parametrize("n,prefix,topic", MATH5_TOPICS)
@@ -259,7 +260,7 @@ def test_grade5_theory_page_and_first_task(client, junior5, n, prefix, topic):  
     assert f'class="u2-btn th-go" href="/u2/p/math/{prefix}-01"' in page.text
     assert str(n) in theory.seen_keys(connect(), junior5, "jr-math-5")
     assert client.get("/u2/learn/jr-math-5/9").status_code == 404          # девятой темы нет
-    assert client.get("/u2/learn/jr-math-6/%d" % n).status_code == 404     # и в других классах этих тем нет
+    assert client.get("/u2/learn/jr-math-6/%d" % n).status_code == 404     # карточка другого класса недоступна
 
 
 @pytest.mark.parametrize("tid", ["jm5dv-08", "jm5fr-05", "jm5dc-13", "jm5tx-16"])

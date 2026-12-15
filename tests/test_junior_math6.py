@@ -108,7 +108,7 @@ def test_grade6_old_topics_untouched():
     counts = junior.counts()
     # В 7 классе с 1.6.17 — 24 старых + 4×16 новых заданий.
     assert (counts[(5, "math")], counts[(6, "math")], counts[(7, "math")], counts[(8, "math")]) == (88, 88, 88, 144)
-    assert counts[(6, "russian")] == 24 and [s["id"] for s in junior.subjects_for(6)] == ["math", "russian"]
+    assert counts[(6, "russian")] == 40 and [s["id"] for s in junior.subjects_for(6)] == ["math", "russian"]
     ids = [t["id"] for t in junior.TASKS]
     assert len(set(ids)) == len(ids) and ids.index("jm6-24") < ids.index("jm6nd-01") < ids.index("jm6eq-16")
     for n, _prefix, _topic in MATH6_TOPICS:

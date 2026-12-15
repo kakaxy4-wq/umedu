@@ -119,7 +119,7 @@ def test_grade5_old_topics_untouched():
     # (6, "math") с 1.6.16 — 88: 24 старых + 4×16 новых тем математики 6 класса (jm6nd, jm6pp, jm6rn, jm6eq)
     # В 7 классе с 1.6.17 — 24 старых + 4×16 новых заданий.
     assert (counts[(5, "math")], counts[(6, "math")], counts[(7, "math")], counts[(8, "math")]) == (88, 88, 88, 144)
-    assert counts[(5, "russian")] == 24 and [s["id"] for s in junior.subjects_for(5)] == ["math", "russian"]
+    assert counts[(5, "russian")] == 34 and [s["id"] for s in junior.subjects_for(5)] == ["math", "russian"]
     ids = [t["id"] for t in junior.TASKS]
     assert len(set(ids)) == len(ids) and ids.index("jm5-24") < ids.index("jm5dv-01") < ids.index("jm5tx-16")
     for n, _prefix, _topic in MATH5_TOPICS:

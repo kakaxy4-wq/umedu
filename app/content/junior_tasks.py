@@ -9,6 +9,9 @@ from .junior_inf8 import make_tasks as informatics_tasks
 from .junior_math5 import make_tasks as math5_tasks
 from .junior_math6 import make_tasks as math6_tasks
 from .junior_math7 import make_tasks as math7_tasks
+from .junior_rus5 import make_tasks as rus5_tasks
+from .junior_rus6 import make_tasks as rus6_tasks
+from .junior_rus7 import make_tasks as rus7_tasks
 
 
 def _t(tid, grade, subject, topic, prompt, accept, explain, choices=(), expr=None, hint="", figure=""):
@@ -4112,3 +4115,8 @@ TASKS.extend(math6_tasks(_t))
 
 # Математика 7 класса, темы 5–8 (jm7st и следующие) — после jm7-24: номера теории первых четырёх тем не меняются
 TASKS.extend(math7_tasks(_t))
+
+# Русский язык 5–7 классов (1.6.18): новые темы после старых 24 заданий; ключи тем 1–4 не сдвигаются
+TASKS.extend(rus5_tasks(_t))
+TASKS.extend(rus6_tasks(_t))
+TASKS.extend(rus7_tasks(_t))

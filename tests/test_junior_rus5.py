@@ -27,6 +27,18 @@ def test_grade5_root_spelling_block():
     _check_block(block)
 
 
+def test_grade5_word_structure_block():
+    topic = "Состав слова и словообразование"
+    tasks = junior.tasks_for(5, "russian")
+    block = [t for t in tasks if t["topic"] == topic]
+    assert block == tasks[50:66]
+    assert [t["id"] for t in block] == [f"jru5sc-{n:02}" for n in range(1, 17)]
+    assert junior.topic_keys(5, "russian")[topic] == 6
+    card = theory.get("jr-rus-5", 6)
+    assert card["slug"] == "jr-rus5-06" and card["topic"] == topic and theory.valid_for_exam(card)
+    _check_block(block)
+
+
 def _check_block(block):
     assert len({t["prompt"] for t in block}) == len({t["hint"] for t in block}) == 16
     assert sum(not t["choices"] for t in block) >= 5

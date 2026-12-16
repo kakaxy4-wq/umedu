@@ -1,4 +1,4 @@
-"""Русский язык 7 класса. Причастие и деепричастие, проверка ответов и связь с теорией."""
+"""Русский язык 7 класса. Проверка тематических блоков, ответов, подсказок и связи с теорией."""
 from app import junior, theory
 
 
@@ -38,6 +38,28 @@ def test_grade7_gerunds_block():
     assert card and theory.valid_for_exam(card)
     assert (card["slug"], card["topic"], card["checked"]) == ("jr-rus7-06", topic, "2026-12-15")
     assert card["deep"] and "Ответ: Так и не сверив цитату с оригиналом" in card["example"]
+
+
+def test_grade7_ne_ni_block():
+    topic = "НЕ и НИ в разных частях речи"
+    assert junior.topic_keys(7, "russian")[topic] == 7
+    tasks = junior.tasks_for(7, "russian")
+    block = [t for t in tasks if t["topic"] == topic]
+    assert tasks[56:72] == block
+    assert [t["id"] for t in block] == [f"jru7ni-{n:02}" for n in range(1, 17)]
+    _check_block(block, 7)
+
+    comma_task = junior.get_task("jru7ni-13")
+    assert junior.needs_punct(comma_task)
+    assert len({junior.norm(v) for v in comma_task["choices"]}) == 1
+    assert not junior.check(junior.get_task("jru7ni-08"), "ниукого")
+    assert not junior.check(junior.get_task("jru7ni-09"), "ни с кем")
+    assert not junior.check(junior.get_task("jru7ni-15"), "никто иной")
+
+    card = theory.get("jr-rus-7", 7)
+    assert card and theory.valid_for_exam(card)
+    assert (card["slug"], card["topic"], card["checked"]) == ("jr-rus7-07", topic, "2026-12-15")
+    assert card["deep"] and "Ни у кого из нас не оказалось ни карты, ни компаса." in card["example"]
 
 
 def _check_block(block, key):

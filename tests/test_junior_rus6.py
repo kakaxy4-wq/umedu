@@ -93,3 +93,41 @@ def test_grade6_adjective_n_theory():
     assert card["topic"] == junior.BY_ID["jru6nn-01"]["topic"]
     assert card["slug"] == "jr-rus6-06" and card["checked"] == "2026-12-15"
     assert "Ответ: гусиный пух, старинный узор" in card["example"] and card["deep"]
+
+
+def test_grade6_numerals_pronouns_block():
+    topic = "Числительные и местоимения"
+    tasks = junior.tasks_for(6, "russian")
+    block = [t for t in tasks if t["topic"] == topic]
+    assert junior.topic_keys(6, "russian")[topic] == 7
+    assert tasks[56:72] == block
+    assert [t["id"] for t in block] == [f"jru6cm-{n:02}" for n in range(1, 17)]
+    _check_task_block(block)
+    punctuation = block[-1]
+    assert junior.needs_punct(punctuation)
+    assert len({junior.norm(c) for c in punctuation["choices"]}) == 1
+
+
+def test_grade6_numerals_pronouns_written_answers():
+    pairs = {
+        "05": ("пятидесяти", "пятьдесяти"),
+        "06": ("двое ножниц", "два ножниц"),
+        "08": ("двухсот", "двухста"),
+        "09": ("ни у кого", "ниукого"),
+        "11": ("восьмистах", "восьмисот"),
+        "13": ("кое с кем", "кое-с-кем"),
+        "14": ("ни с кем", "не с кем"),
+        "15": ("пятьдесят", "пятьдесять"),
+    }
+    for number, (answer, wrong) in pairs.items():
+        task = junior.BY_ID[f"jru6cm-{number}"]
+        assert not task["choices"] and junior.check(task, answer), number
+        assert not junior.check(task, wrong), number
+
+
+def test_grade6_numerals_pronouns_theory():
+    card = theory.get("jr-rus-6", 7)
+    assert card and theory.valid_for_exam(card)
+    assert card["topic"] == junior.BY_ID["jru6cm-01"]["topic"]
+    assert card["slug"] == "jr-rus6-07" and card["checked"] == "2026-12-15"
+    assert "Ответ: пятистах, кое с кем" in card["example"] and card["deep"]

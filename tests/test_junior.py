@@ -90,7 +90,8 @@ def test_ru_minutes():
 
 def test_theory_files_parse_and_fit():
     from app import theory
-    items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
+    items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")
+             and not str(it["exam_id"]).endswith("-4")]        # теория 4 класса — tests/test_grade4_theory.py
     assert len(items) == 76   # с 1.6.17 — ещё четыре карточки математики 7 класса (jr-math7-05…08)
     for it in items:
         assert it["status"] == "verified"

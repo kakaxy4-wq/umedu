@@ -15,7 +15,7 @@ import ast
 import re
 from datetime import timedelta
 
-from . import config, game, learn_aid
+from . import config, game, learn_aid, theory
 from .content import curriculum
 from .content.primary_gen import KINDS_BY_SUBJECT as _GEN_KINDS
 from .content.primary_gen import TOPICS as _GEN_TOPICS
@@ -85,7 +85,13 @@ def norm(text):
 
 def check(task, given):
     g = norm(given)
-    return bool(g) and any(g == norm(a) for a in task["accept"])
+    if not g:
+        return False
+    if any(g == norm(a) for a in task["accept"]):
+        return True
+    # число с пробелами между классами («68 683», как в условии) — то же число, что 68683
+    digits = re.sub(r"[\s\u202f\u2009]", "", g)
+    return digits.isdigit() and any(digits == str(a) for a in task["accept"] if str(a).isdigit())
 
 
 def tasks_for(grade, subject=None):
@@ -510,6 +516,22 @@ def _mentions(text, answer):
     return answer in str(text)
 
 
+def hint_leaks(text, task):
+    """Выдаёт ли текст ответ: число — с пробелами между разрядами или без, слово и фраза — целиком
+    (без учёта регистра и ё), однобуквенный ответ — отдельной буквой («пиши и», «буква «е»»)."""
+    low = str(text or "").lower().replace("ё", "е")
+    for a in task["accept"]:
+        a = str(a).strip()
+        if a.isdigit():
+            if _mentions(text, a):
+                return True
+            continue
+        a = a.lower().replace("ё", "е")
+        if a and re.search(r"(?<![\w-])" + re.escape(a) + r"(?![\w])", low):
+            return True
+    return False
+
+
 def hint_for(task):
     """Подсказка после первой ошибки — без правильного ответа (его покажем после второй).
 
@@ -518,7 +540,7 @@ def hint_for(task):
     с пробелами в разрядах), поэтому разбор до второй попытки не показываем."""
     answer = str(task["accept"][0])
     hint = task.get("hint") or ""
-    if hint and not _mentions(hint, answer):
+    if hint and not hint_leaks(hint, task):
         return hint
     if task["choices"]:
         return _HINT_CHOICE
@@ -529,7 +551,9 @@ def hint_for(task):
     return task["explain"]
 
 
-def groups(grade, subject, solved):
+def groups(grade, subject, solved, seen=()):
+    """Темы предмета: задания, счёт «решено из всего» (у 4 класса с заданиями генератора темы) и
+    «Разобраться» — если у темы есть теория (4 класс; seen — номера уже открытой теории)."""
     out = []
     for t in tasks_for(grade, subject):
         item = {**public(t), "done": t["id"] in solved}
@@ -537,7 +561,94 @@ def groups(grade, subject, solved):
             out.append({"topic": t["topic"], "tasks": [item]})
         else:
             out[-1]["tasks"].append(item)
+    counts = _topic_counts(grade, subject, solved)
+    eid, keys = exam_id_of(grade, subject), topic_keys(grade, subject)
+    for g in out:
+        g["done"], g["total"] = counts.get(g["topic"], (0, len(g["tasks"])))
+        g["pct"] = round(100 * g["done"] / g["total"]) if g["total"] else 0
+        key = keys.get(g["topic"])
+        lesson = theory.get(eid, key) if eid and key else None
+        g["theory"] = ({"href": "/u2/learn/%s/%s" % (eid, key), "seen": str(key) in seen,
+                        "minutes": lesson["minutes"]} if lesson else None)
     return out
+
+
+# ------------------------------------------------------------------ «Разобраться» 4 класса
+# Тот же механизм, что у младшего пути 5–8 (app/theory.py): файлы jr-math4-NN.md, jr-rus4-NN.md,
+# jr-world4-NN.md, номер — порядок темы в банке; две ошибки подряд по теме — предложить теорию.
+THEORY_GRADES = (4,)
+_THEORY_SLUG = {"math": "math", "russian": "rus", "world": "world"}
+THEORY_SUBJECT_BY_SLUG = {v: k for k, v in _THEORY_SLUG.items()}
+
+
+def exam_id_of(grade, subject):
+    """Ключ теории предмета (jr-math-4, jr-rus-4, jr-world-4); у класса или предмета без теории — None."""
+    if grade not in THEORY_GRADES or subject not in _THEORY_SLUG:
+        return None
+    return "jr-%s-%s" % (_THEORY_SLUG[subject], grade)
+
+
+def topic_keys(grade, subject):
+    """Тема → номер теории: темы статики в порядке банка, затем темы генератора, которых в статике нет
+    (у русского 4 класса: словарные слова, окончания прилагательных, спряжение, местоимения, синтаксис)."""
+    if not exam_id_of(grade, subject):
+        return {}
+    out = {}
+    for t in tasks_for(grade, subject):
+        out.setdefault(t["topic"], len(out) + 1)
+    for kind in _GEN_KINDS.get((grade, subject), ()):
+        if kind in _GEN_TOPICS and kind not in _LIT_BANKS:
+            out.setdefault(_GEN_TOPICS[kind], len(out) + 1)
+    return out
+
+
+def theory_key_of(task):
+    return topic_keys(task["grade"], task["subject"]).get(task["topic"])
+
+
+def theory_key_exists(exam_id, key):
+    parts = str(exam_id).split("-")
+    if len(parts) != 3 or parts[0] != "jr" or parts[1] not in THEORY_SUBJECT_BY_SLUG or not parts[2].isdigit():
+        return False
+    try:
+        key = int(key)
+    except (TypeError, ValueError):
+        return False
+    return key in topic_keys(int(parts[2]), THEORY_SUBJECT_BY_SLUG[parts[1]]).values()
+
+
+def topic_theory_url(grade, subject, topic):
+    """Ссылка «Разобраться» темы или пусто, если проверенной теории у темы нет."""
+    eid, key = exam_id_of(grade, subject), topic_keys(grade, subject).get(topic)
+    return "/u2/learn/%s/%s" % (eid, key) if eid and key and theory.has(eid, key) else ""
+
+
+def theory_url(task):
+    return topic_theory_url(task["grade"], task["subject"], task["topic"])
+
+
+def theory_offer(conn, sid, task, ok):
+    """Учитывает ответ по теме с теорией; True — две ошибки подряд, пора предложить «Разобраться»."""
+    eid, key = exam_id_of(task["grade"], task["subject"]), theory_key_of(task)
+    return bool(eid and key) and theory.note_answer(conn, sid, eid, key, ok)
+
+
+def first_open_for_theory(conn, sid, grade, subject, key):
+    """После «Разобраться» — нерешённое задание темы: статика, иначе задание генератора видов темы."""
+    topic = next((t for t, k in topic_keys(grade, subject).items() if k == int(key)), None)
+    if topic is None:
+        return None
+    done = _solved(conn, sid)
+    pool = [t for t in tasks_for(grade, subject) if t["topic"] == topic]
+    fresh = next((t for t in pool if t["id"] not in done), None)
+    if fresh:
+        return fresh
+    kinds = tuple(k for k in _GEN_KINDS.get((grade, subject), ()) if _GEN_TOPICS.get(k) == topic)
+    if kinds:
+        task = _gen_random(grade, subject, exclude=done, kinds=kinds)
+        if task:
+            return task
+    return pool[0] if pool else None
 
 
 def _bank_cards(grade, subject):
@@ -546,10 +657,39 @@ def _bank_cards(grade, subject):
     return sum(len(_LIT_BANKS[k]) for k in _GEN_KINDS.get((grade, subject), ()) if k in _LIT_BANKS)
 
 
+# У 4 класса задания генератора темы засчитываются в «Верно N из M» (не больше числа заданий темы):
+# план дня, «Тренировать» и «Дальше» дают в основном их, и без этого счёт стоял на месте.
+COUNT_GEN_GRADES = (4,)
+
+
+def _gen_by_topic(solved, grade, subject):
+    """Тема → число решённых заданий генератора (процедурные виды; карточки банков считаются отдельно)."""
+    titles = {k: _GEN_TOPICS[k] for k in _GEN_KINDS.get((grade, subject), ())
+              if k in _GEN_TOPICS and k not in _LIT_BANKS}
+    out = {}
+    for tid in solved:
+        parts = str(tid).split("-")
+        if len(parts) > 2 and parts[0] == "gen" and parts[1] in titles:
+            out[titles[parts[1]]] = out.get(titles[parts[1]], 0) + 1
+    return out
+
+
+def _topic_counts(grade, subject, solved):
+    """Тема статики → (решено, всего). Всего — число статических заданий темы; у 4 класса решённые
+    задания генератора той же темы добавляются к решённым, но не больше, чем «всего»."""
+    gen = _gen_by_topic(solved, grade, subject) if grade in COUNT_GEN_GRADES else {}
+    raw = {}
+    for t in tasks_for(grade, subject):
+        d, n = raw.get(t["topic"], (0, 0))
+        raw[t["topic"]] = (d + (t["id"] in solved), n + 1)
+    return {topic: (min(n, d + gen.get(topic, 0)), n) for topic, (d, n) in raw.items()}
+
+
 def _totals(grade, subject, solved):
-    """(решено, всего) предмета: статические задания плюс карточки генератора-банка, если он есть."""
+    """(решено, всего) предмета: статические задания (у 4 класса — с заданиями генератора их тем) плюс
+    карточки генератора-банка, если он есть."""
     pool = tasks_for(grade, subject)
-    done = sum(1 for t in pool if t["id"] in solved)
+    done = sum(d for d, _n in _topic_counts(grade, subject, solved).values())
     cards = _bank_cards(grade, subject)
     if cards:
         done += _gen_count(solved, grade, subject)
@@ -641,7 +781,8 @@ def subject_view(conn, sid, grade, subject_id, today=None):
     solved = _solved(conn, sid)
     focus = get_focus_topic(conn, sid, grade, subject_id, today)
     program = curriculum.PROGRAMS.get(get_program(conn, sid, grade)) if focus else None
-    grouped = groups(grade, subject_id, solved)
+    eid = exam_id_of(grade, subject_id)
+    grouped = groups(grade, subject_id, solved, theory.seen_keys(conn, sid, eid) if eid else ())
     titles = _topic_titles(focus) if focus else set()
     for g in grouped:
         g["current"] = g["topic"] in titles
@@ -772,6 +913,10 @@ def _validate():
             raise RuntimeError("проверка ответа сломана: " + t["id"])
         if "expr" in t and str(_arith(t["expr"])) != t["accept"][0]:
             raise RuntimeError("пример не сходится: %s (%s)" % (t["id"], t["expr"]))
+        # 4 класс: вторая подсказка — своя у каждого задания и без ответа (иначе ученик видит общую фразу)
+        if t["grade"] == 4 and t["subject"] in ("math", "russian", "world") and (
+                not t.get("hint") or hint_leaks(t["hint"], t)):
+            raise RuntimeError("нет подсказки без ответа: " + t["id"])
     for grade in (3, 4):
         has = {s["id"] for s in subjects_for(grade)}
         if set(EXTRA_ORDER.get(grade, ())) - has:

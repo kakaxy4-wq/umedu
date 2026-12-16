@@ -1142,26 +1142,28 @@ def u2_learn(exam_id: str, raw: str, request: Request, conn=Depends(get_db), use
     sid, today = need_sid(conn, user), config.today()
     if str(exam_id).startswith("jr-"):
         found = _school_student(conn, user)
-        if not found or found[2] is not junior:
+        if not found or found[2] not in (junior, primary):
             raise HTTPException(404)
-        sid, st, _mod = found
+        sid, st, mod = found
+        # теория младшего пути — 5–8 классы; у начальной школы — 4 класс (primary.THEORY_GRADES)
+        slugs = junior._SUBJECT_BY_SLUG if mod is junior else primary.THEORY_SUBJECT_BY_SLUG
         parts = str(exam_id).split("-")
         try:
             key = int(raw)
             grade = int(parts[2]) if len(parts) == 3 else 0
         except ValueError:
             raise HTTPException(404)
-        if grade != st["grade"] or parts[1] not in junior._SUBJECT_BY_SLUG:
+        if grade != st["grade"] or parts[1] not in slugs:
             raise HTTPException(404)
         item = theory.get(exam_id, key)
-        if not item or not junior.theory_key_exists(exam_id, key):
+        if not item or not mod.theory_key_exists(exam_id, key):
             raise HTTPException(404)
         again = theory.state(conn, sid, exam_id, key)["streak"] >= theory.WRONG_IN_A_ROW
         if user["role"] == "student":
             theory.mark_seen(conn, sid, exam_id, key, today)
-        subject = junior._SUBJECT_BY_SLUG[parts[1]]
-        title = junior.SUBJECT_BY_ID[subject]["title"]
-        nxt = junior.first_open_for_theory(conn, sid, st["grade"], subject, key)
+        subject = slugs[parts[1]]
+        title = mod.SUBJECT_BY_ID[subject]["title"]
+        nxt = mod.first_open_for_theory(conn, sid, st["grade"], subject, key)
         next_href = "/u2/p/%s/%s" % (subject, nxt["id"]) if nxt else "/u2/today"
         return _page(request, conn, user, "today", "u2/learn.html",
                      c={"id": exam_id, "title": title}, t={"key": key, "label": item["topic"]},
@@ -1351,7 +1353,9 @@ def u2_primary_practice(subject_id: str, request: Request, conn=Depends(get_db),
 
 
 def _jr_theory_url(mod, task):
-    """Ссылка «Открыть теорию» по теме задания (только младший путь 5-8 классов, если теория по теме есть)."""
+    """Ссылка «Открыть теорию» по теме задания: младший путь 5–8 классов и 4 класс, если теория по теме есть."""
+    if mod is primary:
+        return primary.theory_url(task)
     if mod is not junior:
         return ""
     tkey = junior.theory_key_of(task)
@@ -1407,6 +1411,9 @@ def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: s
         result = mod.answer(conn, sid, task, answer, why=why)
         ok, nxt, note = result[:3]
         offer = result[3] if len(result) > 3 else False
+        if mod is primary:
+            # 4 класс: две ошибки подряд по теме с теорией — «Разобраться», как у 5–8 классов
+            offer = primary.theory_offer(conn, sid, task, ok)
         reveal = ok or mod.trailing_misses(conn, sid, task["id"]) >= 2
     # первая ошибка — «Почти!»: ответ не раскрываем и расписание повторения не озвучиваем
     note = note if reveal else None
@@ -1455,6 +1462,8 @@ def _entry_form_tasks(mod, grade, subject_id, topic, raw):
 
 
 def _entry_theory(mod, st, subject_id, topic):
+    if mod is primary:
+        return primary.topic_theory_url(st["grade"], subject_id, topic)
     if mod is not junior:
         return ""
     key = junior.topic_keys(st["grade"], subject_id).get(topic)

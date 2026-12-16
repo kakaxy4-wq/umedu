@@ -148,7 +148,7 @@ def test_school_entry_and_plan(client, grade, mod, number):
         result = client.post(url, data=data)
         assert result.status_code == 200 and f"Верно {len(tasks) - wrong} из {len(tasks)}" in result.text
         assert result.text.count("Правильный ответ:") == wrong
-        assert 'Тренировать тему' in result.text and ("Разобраться</a>" in result.text) == (grade == 8)
+        assert 'Тренировать тему' in result.text and "Разобраться</a>" in result.text   # 4 класс — с 1.6.19
         rows = _entry_rows(conn, sid, scope, topic)
         assert len(rows) == before + 1                                    # ровно одна новая — и завершённая
         row = dict(rows[-1])

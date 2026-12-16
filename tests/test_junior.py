@@ -36,7 +36,7 @@ def test_grades_follow_umedu_flag(monkeypatch):
 def test_tasks_and_punctuation():
     from app import junior
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
-    expected[(5, "russian")] = 34  # первые шесть заданий и jru5rz-01…10 составляют одну тему
+    expected[(5, "russian")] = 98  # 24 старых + 10 «Ъ и Ь» (jru5rz) + 4×16 новых (jru5vk, jru5sc, jru5sk, jru5gl)
     expected[(5, "math")] = 88  # 24 старых + 16 «Делимость натуральных чисел» (jm5dv) + 16 «Действия с обыкновенными дробями» (jm5fr) + 16 «Десятичные дроби: умножение, деление, округление» (jm5dc) + 16 «Текстовые задачи 5 класса» (jm5tx)
     expected[(6, "math")] = 88  # 24 старых + 16 «НОД и НОК» (jm6nd) + 16 «Пропорции, проценты и масштаб» (jm6pp) + 16 «Положительные и отрицательные числа и модуль» (jm6rn) + 16 «Уравнения и координатная плоскость» (jm6eq)
     expected[(7, "math")] = 88  # 24 старых + 4×16 новых заданий (jm7st, jm7mn, jm7fs, jm7lf)

@@ -36,15 +36,18 @@ def test_grades_follow_umedu_flag(monkeypatch):
 def test_tasks_and_punctuation():
     from app import junior
     expected = {(g, s): 24 for g in (5, 6, 7, 8) for s in ("math", "russian")}
+    expected[(5, "russian")] = 98  # 24 старых + 10 «Ъ и Ь» (jru5rz) + 4×16 новых (jru5vk, jru5sc, jru5sk, jru5gl)
     expected[(5, "math")] = 88  # 24 старых + 16 «Делимость натуральных чисел» (jm5dv) + 16 «Действия с обыкновенными дробями» (jm5fr) + 16 «Десятичные дроби: умножение, деление, округление» (jm5dc) + 16 «Текстовые задачи 5 класса» (jm5tx)
     expected[(6, "math")] = 88  # 24 старых + 16 «НОД и НОК» (jm6nd) + 16 «Пропорции, проценты и масштаб» (jm6pp) + 16 «Положительные и отрицательные числа и модуль» (jm6rn) + 16 «Уравнения и координатная плоскость» (jm6eq)
     expected[(7, "math")] = 88  # 24 старых + 4×16 новых заданий (jm7st, jm7mn, jm7fs, jm7lf)
+    expected[(7, "russian")] = 88  # 24 старых задания + 4 новые темы по 16 заданий
     expected[(8, "math")] = 144  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in) + 24 «Степень с целым показателем» (jm8pw)
     expected[(8, "geom")] = 72  # «Четырёхугольники» (jg8qd) + «Подобие треугольников» (jg8sm) + «Окружность» (jg8cr)
     expected[(8, "inf")] = 120
     expected[(8, "chem")] = 120  # «Строение атома и периодическая система» (jc8at) + «Формулы, валентность, Mr и массовая доля» (jc8fm) + «Уравнения реакций и типы реакций» (jc8eq) + «Количество вещества и моль» (jc8mo) + «Кислород, водород, вода, растворы» (jc8ow) + «Классы неорганических соединений» (jc8cl)
     expected[(8, "phys")] = 120  # «Нагревание и теплоёмкость» (jp8hc) + «Плавление, парообразование, топливо» (jp8ph) + «Электрический ток: заряд, сила тока, напряжение» (jp8cu) + «Закон Ома и соединение проводников» (jp8om) + «Работа и мощность тока, закон Джоуля–Ленца» (jp8pw) + «Световые явления» (jp8op)
     expected[(8, "russian")] = 144  # 24 старых + 20×6 новых тем синтаксиса
+    expected[(6, "russian")] = 88  # 24 старых задания + 4 новые темы по 16 заданий
     assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:
@@ -67,7 +70,7 @@ def test_tasks_and_punctuation():
 def test_card_prompt_shows_word_or_sentence():
     from app import junior
     spell = junior.public(junior.BY_ID["jru5-01"])
-    assert "жилет" in spell["prompt"] and "жылет" in spell["prompt"]
+    assert all(word in spell["prompt"] for word in ("подьезд", "подъезд", "подезд"))
     assert spell["prompt"] != "Выбери верное написание."
     # исходный банк не меняем — меняется только превью
     assert junior.BY_ID["jru5-01"]["prompt"] == "Выбери верное написание."
@@ -89,10 +92,12 @@ def test_ru_minutes():
 
 
 def test_theory_files_parse_and_fit():
-    from app import theory
+    from app import junior, theory
     items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")
              and not str(it["exam_id"]).endswith("-4")]        # теория 4 класса — tests/test_grade4_theory.py
-    assert len(items) == 76   # с 1.6.17 — ещё четыре карточки математики 7 класса (jr-math7-05…08)
+    expected = {(junior.exam_id_of(grade, subject), key)
+                for grade, subject in junior.counts() for key in junior.topic_keys(grade, subject).values()}
+    assert {(it["exam_id"], it["key"]) for it in items} == expected
     for it in items:
         assert it["status"] == "verified"
         assert theory.valid_for_exam(it), it["slug"]

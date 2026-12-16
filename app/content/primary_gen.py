@@ -169,15 +169,22 @@ def _ord(*parts):
     return _checked(t, "%d-%d*%d" % (a, b, c))
 
 
+def _num(n):
+    """Число для условия и разбора: классы через неразрывный пробел, как в учебнике и в статике
+    («45 678», «100 000»); четырёхзначные — слитно («7000»)."""
+    return "{:,}".format(n).replace(",", "\u00a0") if n >= 10000 else str(n)
+
+
 def _add4(*parts):
     if len(parts) != 2:
         return None
     a, b = _int(parts[0]), _int(parts[1])
     if not (1000 <= a <= 9999 and 1000 <= b <= 9999) or a + b > 9999:
         return None
-    t = _row("add4", 4, "Сколько будет %d + %d? Напиши число." % (a, b), a + b,
+    t = _row("add4", 4, "Сколько будет %s + %s? Напиши число." % (_num(a), _num(b)), a + b,
              "Складывай по разрядам: единицы к единицам, десятки к десяткам. Не забудь перенос через десяток.",
-             "%d + %d = %d. Проверка: %d − %d = %d — сходится." % (a, b, a + b, a + b, b, a))
+             "%s + %s = %s. Проверка: %s − %s = %s — сходится." % (
+                 _num(a), _num(b), _num(a + b), _num(a + b), _num(b), _num(a)))
     t["id"] = "gen-add4-%d-%d" % (a, b)
     return _checked(t, "%d+%d" % (a, b))
 
@@ -188,9 +195,10 @@ def _sub4(*parts):
     a, b = _int(parts[0]), _int(parts[1])
     if not (2000 <= a <= 9999 and 1000 <= b < a):
         return None
-    t = _row("sub4", 4, "Сколько будет %d − %d? Напиши число." % (a, b), a - b,
+    t = _row("sub4", 4, "Сколько будет %s − %s? Напиши число." % (_num(a), _num(b)), a - b,
              "Вычитай по разрядам. Если в разряде не хватает — занимай десяток у старшего.",
-             "%d − %d = %d. Проверка: %d + %d = %d — сходится." % (a, b, a - b, a - b, b, a))
+             "%s − %s = %s. Проверка: %s + %s = %s — сходится." % (
+                 _num(a), _num(b), _num(a - b), _num(a - b), _num(b), _num(a)))
     t["id"] = "gen-sub4-%d-%d" % (a, b)
     return _checked(t, "%d-%d" % (a, b))
 
@@ -232,11 +240,11 @@ def _add6(*parts):
     a, b = _int(parts[0]), _int(parts[1])
     if not (10000 <= a <= 899999 and 10000 <= b <= 999999) or a + b > 1000000:
         return None
-    t = _row("add6", 4, "Сколько будет %d + %d? Напиши число." % (a, b), a + b,
+    t = _row("add6", 4, "Сколько будет %s + %s? Напиши число." % (_num(a), _num(b)), a + b,
              "Складывай по разрядам, начиная с единиц. Если в разряде получилось десять или больше — "
              "единицу переносим в следующий разряд.",
-             "%d + %d = %d. Проверка вычитанием: %d − %d = %d — получилось первое слагаемое, значит верно." % (
-                 a, b, a + b, a + b, b, a))
+             "%s + %s = %s. Проверка вычитанием: %s − %s = %s — получилось первое слагаемое, значит верно." % (
+                 _num(a), _num(b), _num(a + b), _num(a + b), _num(b), _num(a)))
     t["id"] = "gen-add6-%d-%d" % (a, b)
     return _checked(t, "%d+%d" % (a, b))
 
@@ -247,10 +255,10 @@ def _sub6(*parts):
     a, b = _int(parts[0]), _int(parts[1])
     if not (20000 <= a <= 1000000 and 10000 <= b < a):
         return None
-    t = _row("sub6", 4, "Сколько будет %d − %d? Напиши число." % (a, b), a - b,
+    t = _row("sub6", 4, "Сколько будет %s − %s? Напиши число." % (_num(a), _num(b)), a - b,
              "Вычитай по разрядам, начиная с единиц. Если в разряде не хватает — займём единицу у старшего разряда.",
-             "%d − %d = %d. Проверка сложением: %d + %d = %d — получилось уменьшаемое, значит верно." % (
-                 a, b, a - b, a - b, b, a))
+             "%s − %s = %s. Проверка сложением: %s + %s = %s — получилось уменьшаемое, значит верно." % (
+                 _num(a), _num(b), _num(a - b), _num(a - b), _num(b), _num(a)))
     t["id"] = "gen-sub6-%d-%d" % (a, b)
     return _checked(t, "%d-%d" % (a, b))
 
@@ -444,7 +452,7 @@ def _rud(*parts):
     t = _row("rud", grade, "Вставь пропущенную букву: %s?%s. Нажми на правильную букву." % (word[:idx], word[idx + 1:]),
              letter,
              "Словарное слово: букву нельзя проверить ударением. Сомневаешься — вспомни, как слово писали в учебнике, и запомни.",
-             "%s — словарное слово: пишем «%s» (%s). Его написание надо запомнить." % (word.capitalize(), letter, word.replace(letter, "«%s»" % letter, 1)),
+             "%s — словарное слово: пишем «%s» (%s). Его написание надо запомнить." % (word.capitalize(), letter, (word[:idx] + "«%s»" % letter + word[idx + 1:])),
              subject="russian")
     t["choices"] = [letter, bad]
     t["id"] = "gen-rud-%s" % word
@@ -819,6 +827,15 @@ def make_random(grade, subject="math", exclude=(), tries=12, kinds=None, rng=Non
         task = _RANDOM[rng.choice(pool)](rng, grade)
         if task and task["id"] not in exclude:
             return task
+    # Случайные попытки могли не попасть в оставшиеся карточки банка (литературное чтение):
+    # тогда ищем нерешённую карточку перебором, чтобы не уйти из выбранной темы раньше времени.
+    bank_kinds = [k for k in pool if k in LIT_BANKS]
+    if bank_kinds:
+        left = [_card(k, LIT_BANKS[k], (str(i),), subject="reading")
+                for k in bank_kinds for i in range(len(LIT_BANKS[k]))]
+        left = [t for t in left if t and t["id"] not in exclude]
+        if left:
+            return rng.choice(left)
     return None
 
 

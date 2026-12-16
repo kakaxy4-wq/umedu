@@ -93,7 +93,8 @@ def test_ru_minutes():
 
 def test_theory_files_parse_and_fit():
     from app import junior, theory
-    items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")]
+    items = [it for it in theory.all_items().values() if str(it["exam_id"]).startswith("jr-")
+             and not str(it["exam_id"]).endswith("-4")]        # теория 4 класса — tests/test_grade4_theory.py
     expected = {(junior.exam_id_of(grade, subject), key)
                 for grade, subject in junior.counts() for key in junior.topic_keys(grade, subject).values()}
     assert {(it["exam_id"], it["key"]) for it in items} == expected

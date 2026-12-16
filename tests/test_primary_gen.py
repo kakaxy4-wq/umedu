@@ -93,7 +93,7 @@ def _check_new_math_task(t):
     assert t["accept"] == [str(_recompute(kind, t["id"].split("-")[2:]))], t["id"]
     assert check(t, t["accept"][0]) and not check(t, "___нет___") and not check(t, ""), t["id"]
     assert primary.public(t)["numeric"] and public(t)["hint"] == t["hint"], t["id"]
-    assert t["hint"] and t["accept"][0] in t["explain"], t["id"]            # разбор — с ответом
+    assert t["hint"] and primary._mentions(t["explain"], t["accept"][0]), t["id"]   # разбор с ответом (разряды через пробел)
     assert primary.norm(t["hint"]) != primary.norm(t["explain"]), t["id"]
     assert not re.search(r"(?<!\d)%s(?!\d)" % re.escape(t["accept"][0]), t["hint"]), "подсказка раскрывает ответ: " + t["id"]
     assert t["accept"][0] not in primary.hint_for(t), "подсказка после первой ошибки раскрывает ответ: " + t["id"]

@@ -444,7 +444,7 @@ def _rud(*parts):
     t = _row("rud", grade, "Вставь пропущенную букву: %s?%s. Нажми на правильную букву." % (word[:idx], word[idx + 1:]),
              letter,
              "Словарное слово: букву нельзя проверить ударением. Сомневаешься — вспомни, как слово писали в учебнике, и запомни.",
-             "%s — словарное слово: пишем «%s» (%s). Его написание надо запомнить." % (word.capitalize(), letter, word.replace(letter, "«%s»" % letter, 1)),
+             "%s — словарное слово: пишем «%s» (%s). Его написание надо запомнить." % (word.capitalize(), letter, (word[:idx] + "«%s»" % letter + word[idx + 1:])),
              subject="russian")
     t["choices"] = [letter, bad]
     t["id"] = "gen-rud-%s" % word
@@ -819,6 +819,15 @@ def make_random(grade, subject="math", exclude=(), tries=12, kinds=None, rng=Non
         task = _RANDOM[rng.choice(pool)](rng, grade)
         if task and task["id"] not in exclude:
             return task
+    # Случайные попытки могли не попасть в оставшиеся карточки банка (литературное чтение):
+    # тогда ищем нерешённую карточку перебором, чтобы не уйти из выбранной темы раньше времени.
+    bank_kinds = [k for k in pool if k in LIT_BANKS]
+    if bank_kinds:
+        left = [_card(k, LIT_BANKS[k], (str(i),), subject="reading")
+                for k in bank_kinds for i in range(len(LIT_BANKS[k]))]
+        left = [t for t in left if t and t["id"] not in exclude]
+        if left:
+            return rng.choice(left)
     return None
 
 

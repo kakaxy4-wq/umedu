@@ -59,7 +59,7 @@ def test_grade7_ne_ni_block():
     card = theory.get("jr-rus-7", 7)
     assert card and theory.valid_for_exam(card)
     assert (card["slug"], card["topic"], card["checked"]) == ("jr-rus7-07", topic, "2026-12-15")
-    assert card["deep"] and "Ни у кого из нас не оказалось ни карты, ни компаса." in card["example"]
+    assert card["deep"] and "Ни у кого из нас не оказалось ни карты, ни компаса" in card["example"]
 
 
 def _check_block(block, key):

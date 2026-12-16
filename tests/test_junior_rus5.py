@@ -1,4 +1,4 @@
-"""Связь заданий первой темы с теорией и проверкой ответов по русскому языку."""
+"""Связь заданий русского языка за 5 класс с теорией и проверкой ответов."""
 from app import junior, theory
 
 
@@ -14,6 +14,20 @@ def test_grade5_signs_block():
     ]
     card = theory.get("jr-rus-5", 1)
     assert card["topic"] == topic and theory.valid_for_exam(card)
+    _check_block(block)
+
+
+def test_grade5_root_spelling_block():
+    topic = "Безударные гласные и парные согласные в корне"
+    block = [t for t in junior.tasks_for(5, "russian") if t["topic"] == topic]
+    assert [t["id"] for t in block] == [f"jru5vk-{n:02}" for n in range(1, 17)]
+    assert junior.topic_keys(5, "russian")[topic] == 5
+    card = theory.get("jr-rus-5", 5)
+    assert card["slug"] == "jr-rus5-05" and card["topic"] == topic and theory.valid_for_exam(card)
+    _check_block(block)
+
+
+def _check_block(block):
     assert len({t["prompt"] for t in block}) == len({t["hint"] for t in block}) == 16
     assert sum(not t["choices"] for t in block) >= 5
     for t in block:
@@ -21,6 +35,7 @@ def test_grade5_signs_block():
         hint = junior.hint_for(t)
         assert answer in t["explain"] and answer.casefold() not in hint.casefold(), t["id"]
         assert hint == t["hint"] and " / " not in t["prompt"], t["id"]
+        assert all(word not in hint.casefold() for word in ("числа", "число")), t["id"]
         assert answer.replace("ё", "е") in t["accept"], t["id"]
         assert all(junior.check(t, a) for a in t["accept"]), t["id"]
         if t["choices"]:

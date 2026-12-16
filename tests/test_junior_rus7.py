@@ -1,4 +1,4 @@
-"""Русский язык 7 класса. Тема 5, проверка ответов и связь с карточкой теории."""
+"""Русский язык 7 класса. Причастие и деепричастие, проверка ответов и связь с теорией."""
 from app import junior, theory
 
 
@@ -17,12 +17,36 @@ def test_grade7_participles_block():
     assert [t["id"] for t in tasks[:24]] == [f"jru7-{n:02}" for n in range(1, 25)]
     assert tasks[24:40] == block
     assert [t["id"] for t in block] == [f"jru7pr-{n:02}" for n in range(1, 17)]
+    _check_block(block, 5)
+
+    card = theory.get("jr-rus-7", 5)
+    assert card and theory.valid_for_exam(card)
+    assert (card["slug"], card["topic"], card["checked"]) == ("jr-rus7-05", topic, "2026-12-15")
+    assert card["deep"] and "Ответ: высушенные, высушены" in card["example"]
+
+
+def test_grade7_gerunds_block():
+    topic = "Деепричастие: образование, вид и НЕ с деепричастиями"
+    assert junior.topic_keys(7, "russian")[topic] == 6
+    tasks = junior.tasks_for(7, "russian")
+    block = [t for t in tasks if t["topic"] == topic]
+    assert tasks[40:56] == block
+    assert [t["id"] for t in block] == [f"jru7dp-{n:02}" for n in range(1, 17)]
+    _check_block(block, 6)
+
+    card = theory.get("jr-rus-7", 6)
+    assert card and theory.valid_for_exam(card)
+    assert (card["slug"], card["topic"], card["checked"]) == ("jr-rus7-06", topic, "2026-12-15")
+    assert card["deep"] and "Ответ: Так и не сверив цитату с оригиналом" in card["example"]
+
+
+def _check_block(block, key):
     assert len({t["prompt"] for t in block}) == len({t["hint"] for t in block}) == 16
     assert sum(not t["choices"] for t in block) >= 5
 
     for task in block:
         tid = task["id"]
-        assert junior.theory_key_of(task) == 5, tid
+        assert junior.theory_key_of(task) == key, tid
         answer = task["accept"][0]
         assert answer in task["explain"] and " / " not in task["prompt"], tid
         hint = junior.hint_for(task)
@@ -35,8 +59,3 @@ def test_grade7_participles_block():
             assert [v for v in task["choices"] if junior.check(task, v)] == [answer], tid
         else:
             assert answer.replace("ё", "е") in task["accept"], tid
-
-    card = theory.get("jr-rus-7", 5)
-    assert card and theory.valid_for_exam(card)
-    assert (card["slug"], card["topic"], card["checked"]) == ("jr-rus7-05", topic, "2026-12-15")
-    assert card["deep"] and "Ответ: высушенные, высушены" in card["example"]

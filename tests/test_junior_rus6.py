@@ -14,6 +14,10 @@ def test_grade6_alternating_roots_block():
     block = [t for t in tasks if t["topic"] == topic]
     assert tasks[24:40] == block
     assert [t["id"] for t in block] == [f"jru6ch-{n:02}" for n in range(1, 17)]
+    _check_task_block(block)
+
+
+def _check_task_block(block):
     assert sum(not t["choices"] for t in block) >= 5
     for field in ("prompt", "hint"):
         assert len({t[field] for t in block}) == 16
@@ -54,3 +58,38 @@ def test_grade6_alternating_roots_theory():
     assert card["topic"] == junior.BY_ID["jru6ch-01"]["topic"]
     assert card["slug"] == "jr-rus6-05" and card["checked"] == "2026-12-15"
     assert "Ответ: выросли, касаются" in card["example"] and card["deep"]
+
+
+def test_grade6_adjective_n_block():
+    topic = "Н и НН в прилагательных"
+    tasks = junior.tasks_for(6, "russian")
+    block = [t for t in tasks if t["topic"] == topic]
+    assert junior.topic_keys(6, "russian")[topic] == 6
+    assert tasks[40:56] == block
+    assert [t["id"] for t in block] == [f"jru6nn-{n:02}" for n in range(1, 17)]
+    _check_task_block(block)
+
+
+def test_grade6_adjective_n_written_answers():
+    pairs = {
+        "02": ("глиняный", "глинянный"),
+        "04": ("туманное", "туманое"),
+        "06": ("соломенную", "соломеную"),
+        "08": ("оловянный", "оловяный"),
+        "11": ("масленый", "масленный"),
+        "12": ("карман", "карма"),
+        "14": ("каменный", "поставленный"),
+        "16": ("кожаным", "кожанным"),
+    }
+    for number, (answer, wrong) in pairs.items():
+        task = junior.BY_ID[f"jru6nn-{number}"]
+        assert not task["choices"] and junior.check(task, answer), number
+        assert not junior.check(task, wrong), number
+
+
+def test_grade6_adjective_n_theory():
+    card = theory.get("jr-rus-6", 6)
+    assert card and theory.valid_for_exam(card)
+    assert card["topic"] == junior.BY_ID["jru6nn-01"]["topic"]
+    assert card["slug"] == "jr-rus6-06" and card["checked"] == "2026-12-15"
+    assert "Ответ: гусиный пух, старинный узор" in card["example"] and card["deep"]

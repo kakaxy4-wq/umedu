@@ -261,6 +261,7 @@ def _closed_page(message):
         "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
         "<link rel=\"stylesheet\" href=\"/static/css/u2.css\">"
+        "<link rel=\"stylesheet\" href=\"/static/css/focus.css\">"
         "<title>Этого раздела нет</title></head>"
         "<body><main class=\"u2-main\"><section class=\"u2-card\">"
         "<h1 class=\"u2-h1\">Этого раздела нет</h1><p>%s</p>"

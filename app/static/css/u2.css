@@ -194,7 +194,7 @@ html.u2 .cb-input .btn { background: #fff; color: var(--ultra); border: 1px soli
 .u2-opt input { position: absolute; opacity: 0; }
 .u2-opt span { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 14px; }
 .u2-opt input:checked + span { background: var(--lime); color: var(--ink); border-color: var(--lime); }
-.u2-opt input:focus-visible + span { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.u2-opt input:focus-visible + span { outline: 2px solid var(--link); outline-offset: 2px; }
 
 /* история прогноза */
 .u2-chart { margin: 8px 0 4px; }
@@ -857,7 +857,7 @@ html.u2.junior .jr-perevod-goal .u2-seg button { min-height: 44px; font-size: 17
 .jr-mock-answer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; color: var(--muted); font-size: 17px; }
 .jr-mock-input { width: min(100%, 240px); min-height: 52px; padding: 10px 16px; border: 2px solid var(--line); border-radius: 14px;
   background: var(--card); color: var(--text); font: 600 22px var(--body); }
-.jr-mock-input:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.jr-mock-input:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 .jr-mock-dock .u2-btn { display: flex; justify-content: center; width: 100%; margin-top: 0; }
 @media (max-width: 1023.98px) {
   .jr-mock-input { scroll-margin-bottom: calc(var(--dock-b) + 80px); }   /* фокус и проверка поля — над прилипшей кнопкой */

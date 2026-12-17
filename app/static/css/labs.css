@@ -36,7 +36,7 @@
 .lab-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .lab-ctl input:focus-visible, .lab-ctl select:focus-visible, .lab-ctl button:focus-visible,
 .lab-opt input:focus-visible, #lab-value:focus-visible, .lab-q input:focus-visible {
-  outline: 2px solid var(--ultra); outline-offset: 2px; }
+  outline: 2px solid var(--link); outline-offset: 2px; }
 @media (min-width: 800px) {
   .lab-scene { height: 320px; }
 }

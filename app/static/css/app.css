@@ -137,7 +137,7 @@ input, textarea, select {
 }
 input[type=checkbox], input[type=radio] { width: auto; }
 input[type=file] { padding: 6px; }
-input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+input:focus, textarea:focus { border-color: var(--accent); }
 input.num { width: 110px; }
 
 .btn {
@@ -451,6 +451,11 @@ button.brawler.got:hover { transform: translateY(-4px) rotate(-1deg); }
 
 /* ---------- портфолио ---------- */
 .project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.gallery-empty { max-width: 32rem; margin: 2rem auto; padding: 2rem 1.25rem; text-align: center; }
+.gallery-empty-icon { display: inline-grid; place-items: center; width: 3.5rem; height: 3.5rem;
+  border-radius: 50%; background: var(--bg2); font-size: 1.75rem; }
+.gallery-empty h2 { margin: 1rem 0 .5rem; }
+.gallery-empty p { margin: 0 0 1.25rem; }
 .project { color: var(--text); display: flex; flex-direction: column; gap: 6px; }
 a.project:hover { text-decoration: none; border-color: var(--accent); }
 .project-img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; background: var(--bg2); }
@@ -943,6 +948,7 @@ body.umedu-auth .jr-school .jr-lead { color: #5c5878; }
 body.umedu-auth .jr-school a { color: #3a2bff; }
 body.umedu-auth .jr-school .jr-details summary { color: #3a2bff; }
 .join-card { text-align: left; }
+.join-card :is(input[type=checkbox], input[type=radio]) { accent-color: var(--link, var(--accent)); }
 .join-card h1, .join-card .login-hero { text-align: center; }
 .parent-invite { text-decoration: none; color: inherit; }
 .for-parents .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }

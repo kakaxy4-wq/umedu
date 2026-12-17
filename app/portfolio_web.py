@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 
 from . import account, auth, config, game
 from .db import get_db
-from .main import FILE_EXT, IMAGE_EXT, back, is_teacher, need_sid, render, save_upload, upload_path
+from .main import FILE_EXT, IMAGE_EXT, after_login, back, is_teacher, need_sid, render, save_upload, upload_path
 
 router = APIRouter()
 
@@ -108,4 +108,6 @@ def public_project(slug: str, request: Request, conn=Depends(get_db)):
 @router.get("/gallery", response_class=HTMLResponse)
 def gallery(request: Request, conn=Depends(get_db)):
     projects = account.public_projects(conn)
-    return render(request, "gallery.html", conn, None, projects=projects, student_name="")
+    viewer = auth.load_user(request, conn) if not projects else None
+    return render(request, "gallery.html", conn, None, projects=projects, student_name="",
+                  cabinet_url=after_login(viewer) if viewer else None)

@@ -26,7 +26,8 @@
       {% endfor %}
     </fieldset>
     <label>Логин ребёнка — латиницей<input name="login" value="{{ form.login or '' }}" required pattern="[a-zA-Z0-9_.\-]{2,32}" autocomplete="off" autocapitalize="off"></label>
-    <label>Пароль ребёнка — не короче 6 символов<input name="password" value="{{ suggested }}" required minlength="6" autocomplete="off" autocapitalize="off"></label>
+    <label>Пароль ребёнка — не короче 6 символов<input id="join-password" name="password" type="password" value="{{ suggested }}" required minlength="6" autocomplete="new-password" autocapitalize="off"></label>
+    {% include "_password_actions.html" %}
     <p class="small muted">Запишите логин и пароль ребёнка — он будет входить с ними.</p>
     <label class="hp" aria-hidden="true">Сайт<input name="website" tabindex="-1" autocomplete="off"></label>
     <label class="check"><input type="checkbox" name="consent" value="1" required>
@@ -34,4 +35,7 @@
     <button class="btn btn-big">Завести аккаунт</button>
   </form>
 </div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/join.js?v={{ v }}"></script>
 {% endblock %}

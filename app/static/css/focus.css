@@ -1,0 +1,11 @@
+:where(a, button, summary, input, select, textarea, [tabindex], [contenteditable="true"]):focus-visible {
+  outline: 3px solid var(--focus-ring, var(--link, var(--accent)));
+  outline-offset: 3px;
+}
+
+/* На цветном фоне шапки светлая обводка сохраняет контраст и в дневной теме. */
+.u2-top, .topbar { --focus-ring: #fff; }
+.topbar .switch-menu { --focus-ring: var(--link, var(--accent)); }
+.topbar > :focus-visible, .topbar > details > summary:focus-visible, .topbar .hud :focus-visible {
+  box-shadow: 0 0 0 6px #35245a;
+}

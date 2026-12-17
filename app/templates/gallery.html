@@ -3,6 +3,7 @@
 {% block content %}
 <h1>🌍 Проекты учеников</h1>
 <p class="muted">{% if umedu2 %}Работы, которыми ученики поделились на этом сайте.{% else %}Программы, игры и рисунки, сделанные на курсе Python.{% endif %}</p>
+{% if projects %}
 <div class="project-grid">
   {% for p in projects %}
   <a class="card project" href="/p/{{ p.slug }}">
@@ -11,8 +12,15 @@
     {% if p.author %}<small class="muted">автор: {{ p.author }}</small>{% endif %}
     <p class="muted small">{{ p.description[:140] }}</p>
   </a>
-  {% else %}
-  <p class="muted">Скоро здесь появятся проекты!</p>
   {% endfor %}
 </div>
+{% else %}
+<section class="card gallery-empty">
+  <span class="gallery-empty-icon" aria-hidden="true">🎨</span>
+  <h2>Пока нет проектов</h2>
+  <p class="muted">Здесь появятся работы учеников, когда они опубликуют свои проекты.</p>
+  {% if cabinet_url %}<a class="btn" href="{{ cabinet_url }}">В кабинет</a>
+  {% else %}<a class="btn" href="/login">Ко входу</a>{% endif %}
+</section>
+{% endif %}
 {% endblock %}

@@ -10,8 +10,8 @@
   <p class="muted">Создайте аккаунт. Начните с простого — дальше всё откроется само.</p>
   {% if error %}<p class="pill bad">{{ error }}</p>{% endif %}
   <form method="post" action="/join" class="stack">
-    <label>Имя и фамилия
-      <input name="name" value="{{ form.name or '' }}" required maxlength="40" autocomplete="off" placeholder="Иван Петров"></label>
+    <label>Имя или ник
+      <input name="name" value="{{ form.name or '' }}" required maxlength="40" autocomplete="off" placeholder="Имя или ник"></label>
     <fieldset class="grade-pick">
       <legend>Класс</legend>
       {% for g, title in grades.items() %}
@@ -22,11 +22,8 @@
       <input name="login" value="{{ form.login or '' }}" required pattern="[a-zA-Z0-9_.\-]{2,32}" autocomplete="off" autocapitalize="off" placeholder="anya9"></label>
     <label>Пароль — не меньше 6 символов
       <input id="join-password" name="password" type="password" value="{{ suggested }}" required minlength="6" autocomplete="new-password" autocapitalize="off"></label>
-    <p class="small muted">Мы придумали пароль — сохрани его. Можно посмотреть и скопировать.</p>
-    <p class="row">
-      <button type="button" class="btn btn-small btn-ghost" id="join-show">Показать</button>
-      <button type="button" class="btn btn-small btn-ghost" id="join-copy">Скопировать</button>
-    </p>
+    <p class="small muted">Мы придумали пароль. Сохраните его для входа.</p>
+    {% include "_password_actions.html" %}
     <label>Код приглашения преподавателя (необязательно)
       <input name="invite_code" value="{{ form.invite_code or '' }}" maxlength="16" autocomplete="off" autocapitalize="characters" placeholder="ABCD1234"></label>
     <p class="small muted">Если у вас есть код от репетитора — введите его, и вы попадёте в его группу. Без кода вы работаете самостоятельно.</p>
@@ -35,7 +32,7 @@
     <label class="check"><input type="checkbox" name="age14" value="1" required {{ 'checked' if form.age14 }}>
       <span>Мне 14 лет или больше.</span></label>
     <label class="check"><input type="checkbox" name="consent" value="1" required {{ 'checked' if form.consent }}>
-      <span>Согласен с <a href="/consent" target="_blank" rel="noopener">политикой обработки персональных данных</a>.</span></label>
+      <span>Согласен на <a href="/consent" target="_blank" rel="noopener">обработку персональных данных</a>.</span></label>
     <p class="small muted">Репетитор? <a href="/signup-teacher">Регистрация преподавателя</a>.<br>Младше 14? Регистрация через родителя: <a href="/family/new-child">добавить ребёнка</a>.
       Подробнее — в <a href="/privacy" target="_blank" rel="noopener">политике</a>.</p>
     <button class="btn btn-big">Зарегистрироваться</button>

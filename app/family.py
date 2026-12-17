@@ -14,7 +14,7 @@ from . import auth, config, students
 
 COOKIE = "cq_family"
 SESSION_DAYS = 60
-CONSENT_VERSION = "2026-10-30"            # меняется вместе с текстом /privacy и /consent
+CONSENT_VERSION = "2026-12-17"            # меняется вместе с текстом /privacy и /consent
 # Согласие на ник в галерее — отдельное, редакция в app/account.py (GALLERY_CONSENT_VERSION).
 MAX_CHILDREN = 6
 

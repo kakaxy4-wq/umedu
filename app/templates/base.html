@@ -10,6 +10,7 @@
 {% if meta_description %}<meta name="description" content="{{ meta_description }}">{% endif %}
 {% block cm_head %}<link rel="stylesheet" href="/static/vendor/codemirror/codemirror.css?v={{ v }}">{% endblock %}
 <link rel="stylesheet" href="/static/css/app.css?v={{ v }}">
+<link rel="stylesheet" href="/static/css/focus.css?v={{ v }}">
 {% if umedu2 %}<link rel="stylesheet" href="/static/css/umedu-auth.css?v={{ v }}">{% endif %}
 {# общий каркас двухколоночной раскладки десктопа (кабинет родителя, 1.6.9); без umedu класса two-col-page нет #}
 {% if umedu2 %}<link rel="stylesheet" href="/static/css/layout.css?v={{ v }}">{% endif %}

@@ -1712,6 +1712,7 @@ def test_parent_telegram_report(client, monkeypatch):
     from datetime import timedelta
     from app import config, parent_bot
     from app.db import connect
+    import re
     sent = []
 
     def fake_call(method, **p):
@@ -1734,9 +1735,12 @@ def test_parent_telegram_report(client, monkeypatch):
     csrf = _fam_csrf(page)
     assert client.post("/family/telegram", data={"csrf": "bad"}).status_code == 403
     r = client.post("/family/telegram", data={"csrf": csrf, "action": "connect"}, follow_redirects=False)
-    link = r.headers["location"]
-    assert link.startswith("https://t.me/umedu_test_bot?start=")
-    code = link.split("start=")[1]
+    assert r.status_code == 303
+    assert r.headers["location"] == "/family?tg=connect#family-tg"
+    page = client.get("/family?tg=connect").text
+    m = re.search(r'https://t\.me/umedu_test_bot\?start=([A-Za-z0-9_-]+)', page)
+    assert m, page
+    code = m.group(1)
     conn = connect()
     chat = {"id": 555, "type": "private"}
     assert parent_bot.handle(conn, {"message": {"chat": dict(chat, type="group"), "text": "/start " + code}}) is None
@@ -1759,7 +1763,7 @@ def test_parent_telegram_report(client, monkeypatch):
     client.post("/family/telegram", data={"csrf": csrf, "action": "connect"})
     with conn:
         conn.execute("UPDATE parents SET tg_code_at = ?", ((config.now() - timedelta(hours=2)).isoformat(),))
-    code = conn.execute("SELECT tg_code FROM parents WHERE username = 'mama'").fetchone()[0]
+    code = connect().execute("SELECT tg_code FROM parents WHERE username = 'mama'").fetchone()[0]
     assert "устарела" in parent_bot.handle(conn, {"message": {"chat": chat, "text": "/start " + code}})[1]
     assert "Отчёт в Telegram" in client.get("/privacy").text
 

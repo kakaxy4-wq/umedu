@@ -67,6 +67,25 @@ def bot_username():
 
 
 # ------------------------------------------------------------------ подключение
+def _link(username, code):
+    return {"web": "https://t.me/%s?start=%s" % (username, code),
+            "app": "tg://resolve?domain=%s&start=%s" % (username, code),
+            "username": username}
+
+
+def active_link(fam):
+    """Ссылка, выданная родителю в кабинете, пока код свежий и чат ещё не подключён; иначе None.
+
+    Код проверяется раньше обращения к Telegram: без свежего кода страница кабинета не ждёт сеть.
+    """
+    if fam["tg_chat_id"] or not fam.get("tg_code") or not fam.get("tg_code_at"):
+        return None
+    if datetime.fromisoformat(fam["tg_code_at"]) < config.now() - CODE_TTL:
+        return None
+    username = bot_username()
+    return _link(username, fam["tg_code"]) if username else None
+
+
 def new_link(conn, pid):
     """Одноразовая ссылка на бота для родителя pid или None, если бот недоступен. Вызывать внутри `with conn:`."""
     username = bot_username()
@@ -74,7 +93,7 @@ def new_link(conn, pid):
         return None
     code = secrets.token_urlsafe(12)
     conn.execute("UPDATE parents SET tg_code = ?, tg_code_at = ? WHERE id = ?", (code, game.now_iso(), pid))
-    return "https://t.me/%s?start=%s" % (username, code)
+    return _link(username, code)
 
 
 def disconnect(conn, pid):

@@ -1,5 +1,6 @@
 {% extends "u2/base.html" %}
 {% from "u2/_fc.html" import forecast %}
+{% from "u2/_icons.html" import subject_icon, ui_icon %}
 {% block title %}Сегодня{% endblock %}
 {% block main_class %} two-col-page{% endblock %}
 {% block content %}
@@ -10,7 +11,7 @@
 {% set nxt = namespace(step=none, card=none) %}
 {% if teacher_tasks %}
 <section class="u2-card" aria-label="Задания от преподавателя">
-  <div class="u2-card-head"><h2>🧑‍🏫 От преподавателя</h2></div>
+  <div class="u2-card-head"><h2 class="u2-title">{{ ui_icon('teacher') }} <span>От преподавателя</span></h2></div>
   {% for t in teacher_tasks %}
   <a class="u2-link" href="/u2/train/{{ t.exam_id }}/{{ t.task_key }}">
     <b>№{{ t.task_key }} · {{ t.title }}</b>{% if t.note %} — {{ t.note }}{% endif %}
@@ -21,11 +22,20 @@
 
 {% for p in plans %}{% if nxt.step is none and p.steps %}{% set nxt.step = p.steps[0] %}{% set nxt.card = p.card %}{% endif %}{% endfor %}
 {% if nxt.step %}
-<section class="u2-card u2-next">
-  <p class="u2-eyebrow">Следующий шаг</p>
-  <h2>№{{ nxt.step.n }} · {{ nxt.step.title }}</h2>
-  <p>{% if nxt.step.theme %}Тема — <b>{{ nxt.step.theme }}</b>. {% endif %}Решается прямо здесь: ответ проверим сразу и покажем разбор.</p>
-  <a class="u2-btn" href="/u2/train/{{ nxt.card.id }}/{{ nxt.step.n }}">Начать задание →</a>
+<section class="u2-card u2-next u2-hero">
+  <p class="u2-eyebrow">Учёба сегодня · Следующий шаг</p>
+  <div class="u2-hero-main">
+    {{ subject_icon(nxt.card.id) }}
+    <div class="u2-hero-copy">
+      <p class="u2-hero-subject">{{ nxt.card.title }}</p>
+      <h2>№{{ nxt.step.n }} · {{ nxt.step.title }}</h2>
+      <p class="u2-hero-text">{% if nxt.step.theme %}Тема — <b>{{ nxt.step.theme }}</b>. {% endif %}Решается прямо здесь: ответ проверим сразу и покажем разбор.</p>
+    </div>
+  </div>
+  <div class="u2-hero-actions">
+    <a class="u2-btn u2-btn-primary" href="/u2/train/{{ nxt.card.id }}/{{ nxt.step.n }}">Начать задание →</a>
+    <span class="u2-chip">{{ nxt.step.minutes }} мин</span>
+  </div>
 </section>
 {% endif %}
 {% if intro %}
@@ -56,11 +66,11 @@
 {% endif %}
 {% for p in plans %}
 <section class="u2-card">
-  <div class="u2-card-head"><h2>{{ p.card.title }}</h2><span class="u2-chip">{{ p.minutes }} мин</span></div>
+  <div class="u2-card-head"><h2 class="u2-title">{{ subject_icon(p.card.id) }} <span>{{ p.card.title }}</span></h2><span class="u2-chip">{{ p.minutes }} мин</span></div>
   {% if p.steps %}
   <ol class="u2-plan">
     {% for it in p.steps %}
-    <li><a href="/u2/train/{{ p.card.id }}/{{ it.n }}"><span class="u2-num">№{{ it.n }}{% if it.times > 1 %} × {{ it.times }}{% endif %}</span><span class="u2-why">{{ it.title }}{% if it.theme %}<small class="u2-theme">{{ it.theme }}</small>{% endif %}{% if it.why == 'пробел' %}<small>пробел по входной проверке</small>{% elif it.why == 'повторение' %}<small>повторение: давно не было</small>{% elif it.why == 'тренировка' %}<small>тренировка, прогноз не меняет</small>{% elif it.times > 1 %}<small>слабое место: {{ it.times }} варианта подряд</small>{% endif %}{% if it.theory %}<small class="th-plan">сначала теория · {{ it.theory }} мин</small>{% endif %}</span><span class="u2-min">{{ it.minutes }} мин</span></a></li>
+    <li><a href="/u2/train/{{ p.card.id }}/{{ it.n }}"><span class="u2-num">№{{ it.n }}{% if it.times > 1 %} × {{ it.times }}{% endif %}</span><span class="u2-why">{{ it.title }}{% if it.theme %}<small class="u2-theme">{{ it.theme }}</small>{% endif %}{% if it.why == 'пробел' %}<small>пробел по входной проверке</small>{% elif it.why == 'повторение' %}<small>повторение: давно не было</small>{% elif it.why == 'тренировка' %}<small>тренировка, прогноз не меняет</small>{% elif it.times > 1 %}<small>слабое место: {{ it.times }} варианта подряд</small>{% endif %}{% if it.theory %}<small class="th-plan">сначала теория · {{ it.theory }} мин</small>{% endif %}</span><span class="u2-min">{{ it.minutes }} мин</span><span class="u2-go">Решать →</span></a></li>
     {% endfor %}
   </ol>
   {% else %}
@@ -75,7 +85,7 @@
 <h2 class="u2-h2">Прогноз</h2>
 {% for c in cards %}
 <a class="u2-card u2-link" href="/u2/subject/{{ c.id }}">
-  <div class="u2-card-head"><h2>{{ c.title }}</h2>{% if c.days is not none %}<span class="u2-chip">{{ c.days }} дн. до экзамена</span>{% endif %}</div>
+  <div class="u2-card-head"><h2 class="u2-title">{{ subject_icon(c.id) }} <span>{{ c.title }}</span></h2>{% if c.days is not none %}<span class="u2-chip">{{ c.days }} дн. до экзамена</span>{% endif %}</div>
   {{ forecast(c, how=False) }}
 </a>
 {% endfor %}

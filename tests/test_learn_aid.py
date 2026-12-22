@@ -104,7 +104,11 @@ def test_migrate_production_schema(tmp_path, monkeypatch):
     with connect() as conn:
         after = _tables(conn)
         assert after.keys() - before.keys() == {"entry_check", "hint_log", "thought_note"}
-        assert {k: after[k] for k in before} == before
+        assert {k: after[k] for k in before if k != "u2_prefs"} == {k: before[k] for k in before if k != "u2_prefs"}
+        assert after["u2_prefs"] == before["u2_prefs"] + [
+            (2, "bg_theme", "TEXT", 1, "''", 0),
+            (3, "reduce_motion", "INTEGER", 1, "0", 0),
+        ]
         assert [tuple(conn.execute(f"SELECT * FROM {t}").fetchone()) for t in ("users", "primary_attempt")] == legacy_rows
         snapshot = list(conn.iterdump())
     init_db()

@@ -1,6 +1,7 @@
 {% extends "u2/base.html" %}
 {% from "u2/_task.html" import task_body %}
 {% block title %}Входная проверка: {{ topic }}{% endblock %}
+{% block main_class %} u2-task-page{% endblock %}   {# декор новогодней темы приглушён (u2-themes.css) #}
 {% block content %}
 <p class="jr-topic">{{ course.title }}</p>
 <h1 class="u2-h1 entry-title">Входная проверка: {{ topic }}</h1>

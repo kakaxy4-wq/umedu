@@ -421,7 +421,9 @@ CREATE TABLE IF NOT EXISTS forecast_log (      -- прогноз на конец
 );
 CREATE TABLE IF NOT EXISTS u2_prefs (
     student_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    daily_minutes INTEGER NOT NULL DEFAULT 30   -- сколько минут в день ученик готов заниматься
+    daily_minutes INTEGER NOT NULL DEFAULT 30,  -- сколько минут в день ученик готов заниматься
+    bg_theme TEXT NOT NULL DEFAULT '',          -- тема оформления: ny / calm / dark / system; '' — не выбирал (app/u2_theme.py)
+    reduce_motion INTEGER NOT NULL DEFAULT 0    -- 1 — без анимации фона (ставит родитель в кабинете)
 );
 CREATE TABLE IF NOT EXISTS skill_state (
     student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -730,11 +732,33 @@ def _columns(conn, table):
     return [r[1] for r in conn.execute("PRAGMA table_info(%s)" % table)]
 
 
+# 1.6.24: тема оформления фона и «без анимации» в настройках ученика (app/u2_theme.py). CREATE TABLE IF NOT EXISTS
+# не добавит их в базу, где u2_prefs уже есть, — как колонки users (см. _ensure_user_columns).
+# Откат версии: колонки остаются, более ранний код их не читает.
+PREFS_COLUMNS = [
+    ("bg_theme", "TEXT NOT NULL DEFAULT ''"),
+    ("reduce_motion", "INTEGER NOT NULL DEFAULT 0"),
+]
+
+
+def _ensure_prefs_columns(conn):
+    """Идемпотентно: колонки u2_prefs появляются только там, где их ещё нет."""
+    if "u2_prefs" not in {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
+        return
+    have = _columns(conn, "u2_prefs")
+    for name, ddl in PREFS_COLUMNS:
+        if name not in have:
+            conn.execute("ALTER TABLE u2_prefs ADD COLUMN %s %s" % (name, ddl))
+
+
 def _migrate_v1_to_v2(conn):
     """База с одним учеником → несколько учеников. Все данные v1 отдаются первому ученику.
 
     Выполняется одной транзакцией: либо всё перенесено, либо база не тронута.
     """
+    # 1.6.24: новые колонки u2_prefs — до проверки версии: база v2 (на проде уже такая) до этого места
+    # доходит и выходит ниже с «уже v2», а колонки получить обязана. Повторный вызов ничего не меняет.
+    _ensure_prefs_columns(conn)
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     if "users" not in tables or "xp_events" not in tables or "student_id" in _columns(conn, "xp_events"):
         return False  # свежая база или уже v2
@@ -857,6 +881,7 @@ def init_db():
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_users_teacher ON users(teacher_id)")
         _ensure_parent_columns(conn)
+        _ensure_prefs_columns(conn)   # на новой базе u2_prefs уже с колонками из SCHEMA; на старой v2 — добавляем
         if conn.execute("SELECT COUNT(*) FROM rewards").fetchone()[0] == 0:
             conn.executemany("INSERT INTO rewards (emoji, title, cost) VALUES (?, ?, ?)", DEFAULT_REWARDS)
             conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('economy_v2', '1')")

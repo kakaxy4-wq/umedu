@@ -6,10 +6,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from . import auth, config
+from . import auth, config, u2_theme
 from .content import models as catalog
 from .db import get_db
-from .main import need_sid, render
+from .main import need_sid, render, subject_id
 from .u2_web import TABS
 
 
@@ -22,7 +22,8 @@ router = APIRouter(prefix="/u2/models", dependencies=[Depends(_enabled)])
 
 
 def _page(request, conn, user, name, **ctx):
-    return render(request, name, conn, user, tab="today", tabs=TABS, **ctx)
+    return render(request, name, conn, user, tab="today", tabs=TABS,
+                  **u2_theme.context(conn, subject_id(conn, user)), **ctx)
 
 
 @router.get("", response_class=HTMLResponse)

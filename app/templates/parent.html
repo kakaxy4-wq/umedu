@@ -115,6 +115,19 @@
   </form>
 </section>
 {% endif %}
+{# 1.6.24: оформление кабинета ученика — «без анимации фона» (новогодняя тема: снег). Класс и тему у младших меняет
+   родитель; сама тема — выбор ученика на «Я», здесь только спокойный режим для чувствительных к движению. #}
+{% if in_family and umedu2 and not chem_site %}
+<section class="card" id="child-design">
+  <h2>Оформление</h2>
+  <p class="muted small">Тему кабинета ребёнок выбирает сам на вкладке «Я». Если движение на фоне отвлекает, отключите его.</p>
+  <form method="post" action="/family/child/{{ st.id }}/motion" class="stack">
+    {{ fam_csrf(fam) }}
+    <label class="check"><input type="checkbox" name="reduce_motion" value="1"{% if reduce_motion %} checked{% endif %}> <span>Отключить анимацию фона</span></label>
+    <button class="btn btn-small">Сохранить</button>
+  </form>
+</section>
+{% endif %}
 </div>
 {% endif %}
 <div class="col-main">

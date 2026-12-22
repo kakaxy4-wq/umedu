@@ -21,10 +21,10 @@ from .content import inf_gen, math_gen, oge_gen, oge_u2, oge16_gen, onsite_extra
 from .content import robot as robot_content
 from .content.oge import OGE_NUMBERS
 from .content.ru import RULES as RU_RULES
-from . import pick, u2_badges, u2_onsite, u2_side
+from . import pick, u2_badges, u2_onsite, u2_side, u2_theme
 from .db import get_db
 from . import students
-from .main import back, need_sid, only_student, render
+from .main import back, need_sid, only_student, render, subject_id
 
 
 def _enabled():
@@ -138,7 +138,9 @@ def _minutes(conn, sid):
 
 
 def _page(request, conn, user, tab, name, **ctx):
-    return render(request, name, conn, user, tab=tab, tabs=TABS, **ctx)
+    """Страница ученика с темой оформления: <html> получает data-bg с сервера, без вспышки при загрузке."""
+    sid = ctx.get("sid") or subject_id(conn, user)
+    return render(request, name, conn, user, tab=tab, tabs=TABS, **u2_theme.context(conn, sid), **ctx)
 
 
 @router.get("")
@@ -584,6 +586,44 @@ def u2_me_minutes(minutes: int = Form(...), conn=Depends(get_db), user=Depends(a
         conn.execute("INSERT INTO u2_prefs (student_id, daily_minutes) VALUES (?, ?) "
                      "ON CONFLICT(student_id) DO UPDATE SET daily_minutes = excluded.daily_minutes", (user["id"], minutes))
     return back("/u2/me")
+
+
+def _local_next(raw):
+    """Адрес возврата из формы — только свой: путь начинается с «/», но не с «//чужой-сайт» (и без «\», который
+    браузер читает как «/»). Иначе пусто — возвращаемся на страницу «Я»."""
+    raw = str(raw or "").strip()
+    if not raw.startswith("/") or raw.startswith("//") or "\\" in raw or any(ord(ch) < 33 for ch in raw):
+        return ""
+    return raw
+
+
+def _wants_json(request):
+    """Тему выбрали из скрипта (u2.js): ответ — JSON, страница не перезагружается."""
+    return ("application/json" in request.headers.get("accept", "")
+            or request.headers.get("x-requested-with", "").lower() == "fetch")
+
+
+@router.post("/me/theme")
+async def u2_me_theme(request: Request, conn=Depends(get_db), user=Depends(auth.check_csrf)):
+    """Тема оформления (app/u2_theme.py): плитки на «Я» и меню в шапке. Плитка без JavaScript — обычная отправка
+    формы: сохранили и вернулись на ту же страницу (next — только свой адрес). Из скрипта — fetch с Accept:
+    application/json: тема уже применена в браузере, сервер только отвечает JSON. Тема — из формы или из JSON-тела."""
+    sid = only_student(user)
+    if "application/json" in request.headers.get("content-type", ""):
+        try:
+            data = await request.json()
+        except ValueError:
+            data = None
+        form = data if isinstance(data, dict) else {}
+    else:
+        form = await request.form()
+    theme = str(form.get("theme") or "").strip()
+    if theme not in u2_theme.IDS:
+        raise HTTPException(400, "Такой темы нет")
+    u2_theme.set_bg_theme(conn, sid, theme)
+    if _wants_json(request):
+        return {"ok": True, "theme": theme}
+    return back(_local_next(form.get("next")) or "/u2/me")
 
 
 # ------------------------------------------------------------------ выбор экзамена и стартовая самооценка
@@ -1832,4 +1872,5 @@ def u2_class(request: Request, conn=Depends(get_db), user=Depends(auth.teacher_r
             ex["rows"].append(row)
     for ex in exams.values():
         ex["rows"].sort(key=lambda r: (-r["c"]["gap"], r["name"]))
-    return render(request, "u2/class.html", conn, user, tab=None, tabs=[], exams=list(exams.values()))
+    return render(request, "u2/class.html", conn, user, tab=None, tabs=[], exams=list(exams.values()),
+                  **u2_theme.context(conn, None))

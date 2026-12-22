@@ -20,13 +20,10 @@
   <h2>Как заниматься</h2>
   <p class="jr-lead">{{ how_line }}</p>
 </section>
-<section class="u2-card">
+<section class="u2-card" id="design">
   <h2>Оформление</h2>
-  <div class="u2-seg" role="group" aria-label="Тема">
-    <button type="button" data-theme-set="light">Светлая</button>
-    <button type="button" data-theme-set="dark">Тёмная</button>
-    <button type="button" data-theme-set="">Как в системе</button>
-  </div>
+  <p class="{{ 'jr-lead' if junior else 'u2-hint' }}">Тема — для этого аккаунта на любом устройстве. Пока не выбрал: с 15 декабря по 14 января — новогодняя, в другое время — как в системе.</p>
+  {% include "u2/_themes.html" %}
 </section>
 {% if user.role == 'student' and subject.minor %}
 <section class="u2-card">

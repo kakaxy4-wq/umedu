@@ -2,6 +2,7 @@
 {% from "_macros.html" import self_note %}
 {% from "u2/_task.html" import task_body %}
 {% block title %}Мини-пробник · {{ c.title }}{% endblock %}
+{% block main_class %} u2-task-page{% endblock %}   {# декор новогодней темы приглушён (u2-themes.css) #}
 {% block content %}
 <a class="u2-back" href="/u2/subject/{{ c.id }}">← {{ c.title }}</a>
 <h1 class="u2-h1">Мини-пробник · {{ minutes }} минут</h1>

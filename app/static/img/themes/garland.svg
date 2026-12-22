@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="90" viewBox="0 0 1200 90" preserveAspectRatio="none">
+  <defs>
+    <filter id="g" x="-10%" y="-40%" width="120%" height="200%">
+      <feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g fill="none" stroke="#2a245a" stroke-width="2.4" stroke-linecap="round">
+    <path d="M-10 18C90 58 160 58 260 24S430-6 540 28 720 68 860 30 1040-4 1210 34"/>
+    <path d="M-10 44C110 82 190 78 320 48S500 10 640 52 820 86 980 54 1120 24 1210 56" opacity=".55"/>
+  </g>
+  <g filter="url(#g)" stroke="#2a245a" stroke-width="1.2">
+    <g transform="translate(70 42)"><line x1="0" y1="-14" x2="0" y2="-2"/><ellipse cx="0" cy="4" rx="7" ry="9" fill="#C6FF1A" stroke="none"/><ellipse cx="-2" cy="1" rx="2" ry="3" fill="#fff" fill-opacity=".55" stroke="none"/></g>
+    <g transform="translate(190 42)"><line x1="0" y1="-10" x2="0" y2="-2"/><ellipse cx="0" cy="4" rx="7" ry="9" fill="#3A2BFF" stroke="none"/><ellipse cx="-2" cy="1" rx="2" ry="3" fill="#fff" fill-opacity=".45" stroke="none"/></g>
+    <g transform="translate(310 26)"><line x1="0" y1="-12" x2="0" y2="-2"/><ellipse cx="0" cy="4" rx="7" ry="9" fill="#FFD166" stroke="none"/><ellipse cx="-2" cy="1" rx="2" ry="3" fill="#fff" fill-opacity=".6" stroke="none"/></g>
+    <g transform="translate(430 28)"><line x1="0" y1="-12" x2="0" y2="-2"/><ellipse cx="0" cy="4" rx="7" ry="9" fill="#24D6C8" stroke="none"/><ellipse cx="-2" cy="1" rx="2" ry="3" fill="#fff" fill-opacity=".5" stroke="none"/></g>
+    <g transform="translate(550 44)"><line x1="0" y1="-12" x2="0" y2="-2"/><ellipse cx="0" cy="4" rx="7" ry="9" fill="#C6FF1A" stroke="none"/><ellipse cx="-2" cy="1" rx="2" ry="3" fill="#fff" fill-opacity=".55" stroke="none"/></g>
+    <g transform="translate(670 48)"><line x1="0" y1="-10" x2="0" y2="-2"/><ellipse cx="0" cy="4" rx="7" ry="9" fill="#3A2BFF" stroke="none"/><ellipse cx="-2" cy="1" rx="2" ry="3" fill="#fff" fill-opacity=".45" stroke="none"/></g>
+    <g transform="translate(790 38)"><line x1="0" y1="-14" x2="0" y2="-2"/><ellipse cx="0" cy="4" rx="7" ry="9" fill="#FFD166" stroke="none"/><ellipse cx="-2" cy="1" rx="2" ry="3" fill="#fff" fill-opacity=".6" stroke="none"/></g>
+    <g transform="translate(910 26)"><line x1="0" y1="-10" x2="0" y2="-2"/><ellipse cx="0" cy="4" rx="7" ry="9" fill="#24D6C8" stroke="none"/><ellipse cx="-2" cy="1" rx="2" ry="3" fill="#fff" fill-opacity=".5" stroke="none"/></g>
+    <g transform="translate(1030 28)"><line x1="0" y1="-12" x2="0" y2="-2"/><ellipse cx="0" cy="4" rx="7" ry="9" fill="#C6FF1A" stroke="none"/><ellipse cx="-2" cy="1" rx="2" ry="3" fill="#fff" fill-opacity=".55" stroke="none"/></g>
+    <g transform="translate(1140 40)"><line x1="0" y1="-10" x2="0" y2="-2"/><ellipse cx="0" cy="4" rx="7" ry="9" fill="#3A2BFF" stroke="none"/><ellipse cx="-2" cy="1" rx="2" ry="3" fill="#fff" fill-opacity=".45" stroke="none"/></g>
+  </g>
+</svg>

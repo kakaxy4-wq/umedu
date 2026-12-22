@@ -1,5 +1,9 @@
 <!doctype html>
-<html lang="ru" class="u2{% if junior %} junior{% endif %}">
+{#- Тема оформления приходит с сервера (app/u2_theme.py): data-bg — какая тема показана, data-bg-choice — явный выбор
+   ученика (пусто — ещё не выбирал, действует сезонный дефолт). data-theme — прежняя светлая/тёмная палитра u2.css
+   (calm и ny — light, dark — dark, system — без атрибута: палитра следует системе). Скрипт ничего не переключает
+   до отрисовки — вспышки (FOUC) нет. data-reduce-motion — «без анимации фона», ставит родитель. -#}
+<html lang="ru" class="u2{% if junior %} junior{% endif %}" data-bg="{{ u2_effective_bg|default('system') }}" data-bg-choice="{{ u2_bg_theme|default('') }}"{% if u2_data_theme|default('') %} data-theme="{{ u2_data_theme }}"{% endif %}{% if u2_reduce_motion|default(false) %} data-reduce-motion="1"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,6 +12,7 @@
 <meta name="csrf" content="{{ user.csrf }}">
 <link rel="icon" href="/static/img/brand/umedu-mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/u2.css?v={{ v }}">
+<link rel="stylesheet" href="/static/css/u2-themes.css?v={{ v }}">
 <link rel="stylesheet" href="/static/css/focus.css?v={{ v }}">
 <link rel="stylesheet" href="/static/css/layout.css?v={{ v }}">
 {% block extra_head %}{% endblock %}
@@ -23,10 +28,32 @@
     {% endfor %}
   </nav>
   <span class="u2-who">{{ student_name }}</span>
+  {# Быстрый переключатель темы: кнопка палитры и меню из 4 тем (u2.js). Без JavaScript спрятан — тема выбирается
+     плитками на «Я». Пункты — кнопки одной формы: если fetch не удалось, форма уходит на сервер сама, и сервер
+     вернёт на эту же страницу (next — свой адрес, u2_web._local_next). #}
+  {% if user and user.role == 'student' %}
+  <div class="u2-tmenu" data-u2-theme>
+    <button type="button" class="u2-theme-btn" aria-label="Выбрать тему" title="Тема оформления" aria-haspopup="true" aria-expanded="false" aria-controls="u2-theme-menu">
+      <svg class="u2-theme-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17h1a1.6 1.6 0 0 0 1.2-2.7l-.2-.2a1.6 1.6 0 0 1 1.2-2.7h2.3A2.5 2.5 0 0 0 20.5 12 8.5 8.5 0 0 0 12 3.5z"/><circle cx="7.6" cy="11.2" r="1"/><circle cx="10.2" cy="7.8" r="1"/><circle cx="14.4" cy="7.6" r="1"/></svg>
+    </button>
+    <form method="post" action="/u2/me/theme" class="u2-theme-menu" id="u2-theme-menu" role="group" aria-labelledby="u2-theme-menu-title" hidden>
+      <input type="hidden" name="csrf" value="{{ user.csrf }}">
+      <input type="hidden" name="next" value="{{ nav }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+      <p class="u2-theme-menu-title" id="u2-theme-menu-title">Тема оформления</p>
+      {% for t in u2_themes %}
+      <button type="submit" class="u2-theme-opt" name="theme" value="{{ t.id }}" data-bg-set="{{ t.id }}" data-bg-theme="{{ t.legacy }}" aria-pressed="{{ 'true' if t.id == u2_effective_bg else 'false' }}"><span class="u2-swatch u2-bg-{{ t.id }}" aria-hidden="true"></span><span>{{ t.label }}</span><span class="u2-theme-check" aria-hidden="true">✓</span></button>
+      {% endfor %}
+    </form>
+  </div>
+  {% endif %}
 </header>
 <main class="u2-main{% block main_class %}{% endblock %}">
 {% block content %}{% endblock %}
 </main>
+{# Декор новогодней темы (u2-themes.css): гирлянда внизу окна и падающий снег — за содержимым, кликов не ловят.
+   В остальных темах спрятаны; на страницах заданий (.u2-task-page на main) приглушены. #}
+<div class="u2-garland" aria-hidden="true"></div>
+<div class="u2-snow" aria-hidden="true"></div>
 <nav class="u2-tabs" aria-label="Разделы">
   {% for key, label in tabs %}
   <a href="/u2/{{ key }}" class="u2-tab{% if key == tab %} on{% endif %}"{% if key == tab %} aria-current="page"{% endif %}>

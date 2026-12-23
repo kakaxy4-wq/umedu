@@ -1,4 +1,5 @@
 {% extends "u2/base.html" %}
+{% from "u2/_icons.html" import subject_icon, ui_icon %}
 {% block title %}Сегодня{% endblock %}
 {% block main_class %}{% if day.groups is defined %} jr-today{% endif %} two-col-page{% endblock %}
 {% macro subject_cards(groups) %}
@@ -7,11 +8,11 @@
   <article class="u2-card jr-card{% if group.over %} jr-over{% endif %}">
     <header class="u2-card-head">
       {% set heading = 'h3' if group.over else 'h2' %}
-      <{{ heading }}><span aria-hidden="true">{{ group.emoji }}</span> {{ group.subject_title }}</{{ heading }}>
+      <{{ heading }} class="u2-title" title="{{ group.emoji }} {{ group.subject_title }}">{{ subject_icon(group.subject) }} <span>{{ group.subject_title }}</span></{{ heading }}>
       <span class="u2-chip">{% if group.done %}<span aria-hidden="true">✓ </span>{% endif %}{{ 'готово' if group.done else (group.minutes ~ ' мин') }}</span>
     </header>
     {% if group.theory %}
-    <a class="jr-plan-theory" href="{{ group.theory.href }}"><span aria-hidden="true">📖</span> <b>{{ group.theory.prompt }}</b> <span>· {{ group.theory.minutes }} мин</span></a>
+    <a class="jr-plan-theory" href="{{ group.theory.href }}">{{ ui_icon('theory') }} <b>{{ group.theory.prompt }}</b> <span>· {{ group.theory.minutes }} мин</span></a>
     {% endif %}
     {% for task in group.tasks %}
     <a class="jr-plan-task" href="{{ task.href }}">
@@ -30,6 +31,47 @@
    порядок строк сетки, а блоки .desk-only на телефоне не показываются. #}
 <div class="two-col side-first">
 <div class="col-main">
+{% set hero = namespace(item=none, subject='', subject_title='') %}
+{% if not day.finished %}
+  {% if day.groups is defined %}
+    {% for group in day.groups %}
+      {% if not hero.item %}
+        {% for task in group.tasks %}
+          {% if not hero.item and not task.done %}
+            {% set hero.item = task %}
+            {% set hero.subject = group.subject %}
+            {% set hero.subject_title = group.subject_title %}
+          {% endif %}
+        {% endfor %}
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+  {% if not hero.item and plan is defined %}
+    {% for it in plan %}
+      {% if not hero.item and not it.done %}
+        {% set hero.item = it %}
+        {% set hero.subject = it.subject %}
+        {% set hero.subject_title = it.subject_title %}
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+{% endif %}
+{% if hero.item %}
+<section class="u2-card u2-next jr-hero">
+  <p class="u2-eyebrow">Учёба сегодня</p>
+  <div class="u2-hero-main">
+    {{ subject_icon(hero.subject) }}
+    <div class="u2-hero-copy">
+      <p class="u2-hero-subject">{{ hero.subject_title }}</p>
+      <h2>{{ hero.item.prompt }}</h2>
+    </div>
+  </div>
+  <div class="u2-hero-actions">
+    <a class="u2-btn u2-btn-primary" href="{{ hero.item.href or ('/u2/p/' ~ hero.item.subject ~ '/' ~ hero.item.id) }}">Начать занятие →</a>
+    {% if hero.item.minutes %}<span class="u2-chip">{{ hero.item.minutes }} мин</span>{% endif %}
+  </div>
+</section>
+{% endif %}
 {% if day.finished %}
 <section class="u2-card u2-res ok">
   {% if can_more %}
@@ -54,7 +96,7 @@
 {% else %}
 {% for it in plan %}
 <a class="u2-card u2-link jr-card{% if it.over %} jr-over{% endif %}" href="{{ it.href or ('/u2/p/' ~ it.subject ~ '/' ~ it.id) }}">
-  <div class="u2-card-head"><h2>{{ it.emoji }} {{ it.subject_title }}</h2>
+  <div class="u2-card-head"><h2 class="u2-title" title="{{ it.emoji }} {{ it.subject_title }}">{{ subject_icon(it.subject) }} <span>{{ it.subject_title }}</span></h2>
     <span class="u2-chip">{{ 'готово' if it.done else it.why }}{% if it.minutes %} · {{ it.minutes }} мин{% endif %}</span></div>
   <p class="jr-prompt">{% if it.done %}<span class="jr-ok" aria-hidden="true">✓</span> {% endif %}{{ it.prompt }}</p>
 </a>
@@ -68,7 +110,7 @@
 {% endif %}
 {# связка с переводным в 9 класс (1.6.11): только у восьмиклассника на младшем пути; остальным perevod пусто #}
 {% if perevod %}<section class="u2-card jr-perevod{% if perevod.mock.open %} is-open{% endif %}" aria-labelledby="jr-perevod-h">
-  <div class="u2-card-head"><h2 id="jr-perevod-h"><span aria-hidden="true">🎯</span> Переводной в 9 класс</h2><span class="u2-chip">{{ 'доступен' if perevod.mock.open else 'сдан' }}</span></div>
+  <div class="u2-card-head"><h2 id="jr-perevod-h" class="u2-title">{{ subject_icon('perevod') }} <span>Переводной в 9 класс</span></h2><span class="u2-chip">{{ 'доступен' if perevod.mock.open else 'сдан' }}</span></div>
   <p class="jr-perevod-note">Математика, весной. Школьный план — как шёл, а раз в неделю — короткая проверка: {{ perevod.mock.count }} заданий по темам, {{ perevod.mock.minutes }} минут, без подсказок.</p>
   <p class="jr-perevod-fc">{{ perevod.fc_line }}</p>
   <div class="jr-subject-actions">
@@ -85,7 +127,7 @@
   <form method="post" action="/u2/today/focus" class="jr-focus">
     <input type="hidden" name="csrf" value="{{ user.csrf }}">
     <input type="hidden" name="subject" value="{{ s.id }}">
-    <h3>{{ s.emoji }} {{ s.title }}</h3>
+    <h3 class="u2-title">{{ subject_icon(s.id) }} <span>{{ s.title }}</span></h3>
     {% if s.now %}
     <div class="jr-chips" role="group" aria-label="Темы предмета">
       {% for t in s.now %}

@@ -249,8 +249,10 @@ def family_home(request: Request, conn=Depends(get_db)):
         activity.append({"name": st["display_name"], "count": len(days),
                          "days": [{"day": d, "on": d.isoformat() in days}
                                   for d in (today - timedelta(days=i) for i in range(13, -1, -1))]})
+    tg_link = parent_bot.active_link(fam) if parent_bot.enabled() and not fam["tg_chat_id"] else None
     return render(request, "family/home.html", conn, None, fam=fam, kids=kids, tg=parent_bot.enabled(),
-                  has_minor=any(k["st"]["minor"] for k in kids), tg_sent=request.query_params.get("tg"), activity=activity)
+                  has_minor=any(k["st"]["minor"] for k in kids), tg_sent=request.query_params.get("tg"), activity=activity,
+                  tg_link=tg_link)
 
 
 @router.post("/family/telegram")
@@ -270,7 +272,8 @@ def family_telegram(request: Request, action: str = Form("connect"), csrf: str =
         return back("/family?tg=%s" % ("sent" if ok else "fail"))
     with conn:
         link = parent_bot.new_link(conn, fam["id"])
-    return back(link or "/family?tg=fail")
+    # Ссылку показываем на самой странице: переход формы на t.me блокирует CSP (form-action 'self')
+    return back("/family?tg=connect#family-tg" if link else "/family?tg=fail")
 
 
 @router.get("/family/child/{sid}", response_class=HTMLResponse)

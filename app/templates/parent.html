@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import self_note %}
 {% from "_macros.html" import oge_forecast, perevod_forecast %}
+{% from "u2/_icons.html" import subject_icon, ui_icon %}
 {% block title %}Успехи: {{ st.display_name }}{% endblock %}
 {% block body_class %}{% if umedu2 %}umedu-auth{% endif %}{% endblock %}
 {% block main_class %}{% if in_family or (school and fam) %} two-col-page{% endif %}{% endblock %}
@@ -13,15 +14,15 @@
 {% set has_side = in_family or (school and fam) %}
 <div class="{% if has_side %}two-col side-middle{% endif %}">
 <div class="col-main">
-<p class="eyebrow">👪 Для родителей · {{ site_name }}</p>
+<p class="eyebrow eyebrow-icon">{{ ui_icon('family') }} <span>Для родителей · {{ site_name }}</span></p>
 {% if token and not linked %}
 <section class="card family-offer">
   {% if fam %}
   <p>Вы вошли в кабинет родителя как <b>{{ fam.display_name }}</b>. Добавить {{ st.display_name }} в ваш кабинет?</p>
-  <form method="post" action="/parent/{{ token }}/link">{{ fam_csrf(fam) }}<button class="btn btn-small">➕ Добавить в мой кабинет</button></form>
+  <form method="post" action="/parent/{{ token }}/link">{{ fam_csrf(fam) }}<button class="btn btn-small">{{ ui_icon('plus') }} <span>Добавить в мой кабинет</span></button></form>
   {% else %}
   <p><b>Сохраните доступ:</b> заведите кабинет родителя — вход по логину и паролю, все дети в одном месте, ссылку больше не потеряете.</p>
-  <a class="btn btn-small" href="/parent/{{ token }}/account">👪 Завести кабинет</a> <a class="small" href="/family/login">У меня уже есть кабинет</a>
+  <a class="btn btn-small" href="/parent/{{ token }}/account">{{ ui_icon('family') }} <span>Завести кабинет</span></a> <a class="small" href="/family/login">У меня уже есть кабинет</a>
   {% endif %}
 </section>
 {% endif %}
@@ -32,8 +33,8 @@
 <section class="card">
   <h2>{{ school_title or "Начальная школа" }}</h2>
   <p>{{ school_lead or "Математика, русский язык и окружающий мир. ОГЭ, программирование и интерактивные модели этому классу не показываются." }}</p>
-  <ul>
-    {% for s in jr.subjects %}<li>{{ s.emoji }} {{ s.title }}{% if s.total %}: верно {{ s.done }} из {{ s.total }}{% endif %}</li>{% endfor %}
+  <ul class="parent-subjects">
+    {% for s in jr.subjects %}<li>{{ subject_icon(s.id) }} <span>{{ s.title }}{% if s.total %}: верно {{ s.done }} из {{ s.total }}{% endif %}</span></li>{% endfor %}
   </ul>
 </section>
 {% endif %}
@@ -59,7 +60,7 @@
   <form method="post" action="/family/child/{{ st.id }}/topic" class="jr-focus">
     {{ fam_csrf(fam) }}
     <input type="hidden" name="subject" value="{{ s.id }}">
-    <h3>{{ s.emoji }} {{ s.title }}</h3>
+    <h3 class="u2-title">{{ subject_icon(s.id) }} <span>{{ s.title }}</span></h3>
     {% if s.now %}
     <div class="jr-chips" role="group" aria-label="Темы предмета">
       {% for t in s.now %}

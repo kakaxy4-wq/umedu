@@ -35,6 +35,8 @@
   --wait: #b7791f;
   --wait-bg: #fff2d6;
   --gold: #ffc531;
+  --ico-blue: #3A2BFF; --ico-violet: #7329E6; --ico-red: #B82118; --ico-orange: #A54800; --ico-amber: #8A5A00; --ico-green: #0C7343;
+  --ico-teal: #006C78; --ico-pink: #B51570; --ico-slate: #47548A; --ico-brown: #804519; --ico-gold: #7F5200;
   --code-bg: #1e1b33;
   --code-text: #f1efff;
   --shadow: 0 4px 0 rgba(60, 30, 130, .12), 0 10px 30px rgba(60, 30, 130, .08);
@@ -46,6 +48,8 @@
   :root:not([data-theme="light"]) {
     --bg: #14112a; --bg2: #1c1838; --card: #221e40; --text: #f1efff; --muted: #a39fc7; --line: #34305a;
     --ok-bg: #123a2c; --bad-bg: #44192a; --wait-bg: #3d2f12; --code-bg: #0e0c1d;
+    --ico-blue: #A9A3FF; --ico-violet: #BE93FF; --ico-red: #FF9B93; --ico-orange: #FFB259; --ico-amber: #FFCF6B; --ico-green: #4CD98A;
+    --ico-teal: #4FD1E0; --ico-pink: #FF8AC2; --ico-slate: #B3BCE8; --ico-brown: #E0A878; --ico-gold: #FFD24D;
     --shadow: 0 4px 0 rgba(0, 0, 0, .35), 0 10px 30px rgba(0, 0, 0, .25);
     --link: #c4a8ff;
   }
@@ -118,6 +122,28 @@ main.plain { max-width: 1000px; margin: 0 auto; padding: 24px 16px 60px; }
 /* ---------- элементы ---------- */
 .card { background: var(--card); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); border: 1px solid var(--line); }
 .eyebrow { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+.eyebrow-icon { display: flex; align-items: center; gap: 8px; }
+.eyebrow-icon .ui-ico { width: 20px; height: 20px; color: var(--accent); }
+.ui-ico { display: inline-block; flex: none; width: 1.25em; height: 1.25em; vertical-align: -.25em; }
+.ui-ico .i-fill { fill: currentColor; stroke: none; opacity: .18; }
+.btn .ui-ico { width: 20px; height: 20px; }
+.btn-small .ui-ico { width: 18px; height: 18px; }
+.u2-title { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; }
+.u2-title > span { min-width: 0; overflow-wrap: anywhere; }
+.u2-title > .u2-sub-ico { flex: none; }
+.u2-sub-ico { display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px;
+  color: var(--sub, var(--ico-blue)); background: color-mix(in srgb, var(--sub, var(--ico-blue)) 14%, var(--card)); }
+.u2-sub-ico .ui-ico { width: 22px; height: 22px; }
+.u2-sub-ico.math, .u2-sub-ico.geom { --sub: var(--ico-blue); }
+.u2-sub-ico.inf, .u2-sub-ico.perevod { --sub: var(--ico-violet); }
+.u2-sub-ico.ru { --sub: var(--ico-red); }
+.u2-sub-ico.reading { --sub: var(--ico-orange); }
+.u2-sub-ico.world, .u2-sub-ico.bio { --sub: var(--ico-green); }
+.u2-sub-ico.chem, .u2-sub-ico.geo { --sub: var(--ico-teal); }
+.u2-sub-ico.eng { --sub: var(--ico-pink); }
+.u2-sub-ico.soc, .u2-sub-ico.default { --sub: var(--ico-slate); }
+.u2-sub-ico.hist { --sub: var(--ico-brown); }
+.u2-sub-ico.phys { --sub: var(--ico-amber); }
 .grid { display: grid; gap: 18px; }
 .grid-2 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-bottom: 18px; }
 .grid-home { grid-template-columns: repeat(3, 1fr); }
@@ -1255,7 +1281,19 @@ form > .card + .card, main > section + section { margin-top: 18px; }
 
 /* кабинет родителя */
 .family-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
-.family-bar .logo { font-weight: 700; text-decoration: none; color: inherit; margin-right: auto; }
+.family-bar .logo { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; text-decoration: none; color: inherit; margin-right: auto; }
+.family-mark { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
+.family-mark .ui-ico { width: 20px; height: 20px; color: var(--accent); }
+.parent-subjects { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.parent-subjects li { display: flex; align-items: center; gap: 12px; }
+.parent-subjects li > span { min-width: 0; }
+.parent-subjects .u2-sub-ico { width: 34px; height: 34px; border-radius: 10px; }
+.parent-subjects .u2-sub-ico .ui-ico { width: 20px; height: 20px; }
+.tg-connect { display: grid; gap: 10px; margin-top: 12px; }
+.tg-connect .tg-open { justify-content: center; }
+.tg-hint { margin: 0; }
+.tg-actions, .tg-refresh { margin: 0; }
 .family-offer { border: 2px dashed var(--accent); }
 .family-offer form { display: inline; }
 .family-kid { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; margin-bottom: 12px; }

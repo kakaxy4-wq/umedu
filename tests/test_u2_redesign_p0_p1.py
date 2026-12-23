@@ -200,3 +200,9 @@ def test_col_side_not_clipped():
         body = block.group(1)
         assert "max-height" not in body, f"{name} .col-side must not set max-height"
         assert "overflow-y" not in body, f"{name} .col-side must not set overflow-y"
+
+
+def test_th_answer_dark_text_on_lime():
+    themes = (APP / "static/css/u2-themes.css").read_text()
+    assert re.search(r'html\[data-bg\] \.u2-card:not\(\.u2-next\) p\.th-answer[^{]*\{ color: #14112A; \}', themes)
+    assert themes.rindex("p.th-answer") > themes.index('.u2-card:not(.u2-next) p,')

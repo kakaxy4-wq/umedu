@@ -336,7 +336,15 @@ def u2_subjects(request: Request, conn=Depends(get_db), user=Depends(auth.curren
                      items=mod.summary(conn, sid, st["grade"])["subjects"], grade=st["grade"],
                      perevod=perevod.overview(conn, sid, config.today()) if _linked(st, mod) else None)
     sid = need_sid(conn, user)
-    return _page(request, conn, user, "subjects", "u2/subjects.html", cards=_cards(conn, sid, config.today()))
+    cards = _cards(conn, sid, config.today())
+    solved = {}
+    for exam_id, key in conn.execute(
+            "SELECT DISTINCT exam_id, task_key FROM skill_attempt WHERE student_id = ? AND score >= 1", (sid,)):
+        solved.setdefault(exam_id, set()).add(key)
+    for card in cards:
+        numbers = {str(t["n"]) for t in em.tasks(card["exam"])}
+        card.update(done=len(numbers & solved.get(card["id"], set())), total=len(numbers))
+    return _page(request, conn, user, "subjects", "u2/subjects.html", cards=cards)
 
 
 @router.get("/subject/{exam_id}", response_class=HTMLResponse)
@@ -529,13 +537,14 @@ def u2_me(request: Request, conn=Depends(get_db), user=Depends(auth.current_user
     if st and students.is_school_path(st) and not show_path:
         locked = True if students.is_primary_grade(st.get("grade")) else (user["role"] == "student" and locked)
         return _page(request, conn, user, "me", "u2/jr_me.html", grades=grades, grade=st["grade"],
-                     grade_locked=locked, how_line=_how_line(st))
+                     grade_locked=locked, how_line=_how_line(st), badges=u2_badges.school_badges(conn, sid))
     if user["role"] == "student":
         u2_badges.sync(conn, sid, today)
     cards = [] if show_path and g8_path == "school" else _cards(conn, sid, today)
     return _page(request, conn, user, "me", "u2/me.html", cards=cards,
                  minutes=_minutes(conn, sid), choices=MINUTE_CHOICES, grades=grades,
-                 gallery_on=account.granted(st) if st else False, badges=u2_badges.list_for(conn, sid),
+                 gallery_on=account.granted(st) if st else False,
+                 badges=u2_badges.school_badges(conn, sid) if g8_path == "school" else u2_badges.list_for(conn, sid),
                  grade_locked=locked, g8_path=g8_path, show_path=show_path, how_line=_how_line(st))
 
 

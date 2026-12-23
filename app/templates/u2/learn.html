@@ -1,4 +1,5 @@
 {% extends "u2/base.html" %}
+{% from "u2/_icons.html" import ui_icon %}
 {% block title %}Разобраться · {{ t.label }} · {{ c.title }}{% endblock %}
 {% block content %}
 <a class="u2-back" href="{{ next_href or ('/u2/train/' ~ c.id ~ '/' ~ t.key) }}">← {{ t.label }} · {{ c.title }}</a>
@@ -6,8 +7,8 @@
   <p class="th-kicker">Разобраться · {{ t.label }}</p>
   <h1 class="th-title">{{ th.topic }}</h1>
   <div class="th-meta">
-    <span class="th-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>≈{{ th.minutes }} мин</span>
-    <span class="th-pill th-pill-ok" title="Пример сверен с ответом тренажёра, текст проверен{% if th.checked %} {{ th.checked }}{% endif %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12.5 4 4 8-9"/></svg>Проверено</span>
+    <span class="th-pill">{{ ui_icon('clock') }}≈{{ th.minutes }} мин</span>
+    <span class="th-pill th-pill-ok" title="Пример сверен с ответом тренажёра, текст проверен{% if th.checked %} {{ th.checked }}{% endif %}">{{ ui_icon('check') }}Проверено</span>
   </div>
   {% if again %}
   <p class="th-again" role="status">Две ошибки подряд — так бывает. Перечитай правило и пример: это пара минут, потом вернёмся к заданию.</p>

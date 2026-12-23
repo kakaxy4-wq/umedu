@@ -1,4 +1,5 @@
 {% extends "u2/base.html" %}
+{% from "u2/_icons.html" import subject_icon %}
 {% from "u2/_aid.html" import status_chip %}
 {# Ссылка входной проверки и её отметка держатся вместе: на десктопе переносятся строкой как одно целое.
    Пробел между ними такой же, как был: на телефоне (display: contents) строка не меняется ни на пиксель. #}
@@ -68,14 +69,14 @@
 <p class="u2-back"><a href="/u2/subjects">← Уроки</a></p>
 {% if view.program is undefined %}
 <header class="u2-card jr-subject-head">
-  <h1 class="u2-h1"><span aria-hidden="true">{{ view.subject.emoji }}</span> {{ view.subject.title }}</h1>
+  <h1 class="u2-h1">{{ subject_icon(view.subject.id) }} {{ view.subject.title }}</h1>
   <p>Верно {{ view.done }} из {{ view.total }}</p>
   {{ progress(view.pct, 'Прогресс по предмету «' ~ view.subject.title ~ '»') }}
   {% if view.resume %}<a class="u2-btn" href="{{ view.resume.href }}">{{ view.resume.label }}</a>{% endif %}
 </header>
 {# восьмикласснику на младшем пути — переводной в 9 класс (1.6.11); остальным perevod пусто #}
 {% if perevod %}<section class="u2-card jr-perevod jr-perevod-slim{% if perevod.mock.open %} is-open{% endif %}" aria-labelledby="jr-perevod-math-h">
-  <div class="u2-card-head"><h2 id="jr-perevod-math-h"><span aria-hidden="true">🎯</span> Переводной в 9 класс</h2>
+  <div class="u2-card-head"><h2 id="jr-perevod-math-h">{{ subject_icon('perevod') }} Переводной в 9 класс</h2>
     {% if perevod.mock.open and user.role == 'student' %}<a class="u2-btn" href="/u2/perevod/mock">Мини-пробник · {{ perevod.mock.minutes }} минут</a>{% endif %}</div>
   <p class="jr-perevod-fc">{{ perevod.fc_line }} <a class="jr-perevod-more" href="/u2/perevod">Темы и прогноз →</a></p>
 </section>{% endif %}
@@ -112,7 +113,7 @@
 {{ side_panel(side_on) }}
 </div>
 {% else %}
-<h1 class="u2-h1">{{ view.subject.emoji }} {{ view.subject.title }}</h1>
+<h1 class="u2-h1">{{ subject_icon(view.subject.id) }} {{ view.subject.title }}</h1>
 {% if view.total %}<p class="jr-lead">Верно {{ view.done }} из {{ view.total }}</p>{% endif %}
 {% set side_on = side and (side.total or side.weak or (side.entry and side.entry.all)) %}<div class="two-col{{ ' no-side' if not side_on }}">
 <div class="col-main">

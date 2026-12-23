@@ -10,7 +10,7 @@ def test_today_leads_with_an_onsite_step(client, monkeypatch):
     csrf = login(client, "student")
     client.post("/u2/start", data={"csrf": csrf, "exam_id": "ege-phys-2026", "goal": 70})
     page = client.get("/u2/today").text
-    assert "Следующий шаг" in page and "Начать задание" in page and "Решается прямо здесь" in page
+    assert "Следующий шаг" in page and "Начать занятие" in page and "Решается прямо здесь" in page
     assert "u2-nav" in page and "u2-tab" in page
 
 

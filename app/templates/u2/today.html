@@ -33,11 +33,26 @@
     </div>
   </div>
   <div class="u2-hero-actions">
-    <a class="u2-btn u2-btn-primary" href="/u2/train/{{ nxt.card.id }}/{{ nxt.step.n }}">Начать задание →</a>
+    <a class="u2-btn u2-btn-primary" href="/u2/train/{{ nxt.card.id }}/{{ nxt.step.n }}">Начать занятие →</a>
     <span class="u2-chip">{{ nxt.step.minutes }} мин</span>
   </div>
 </section>
 {% endif %}
+{% for p in plans %}
+<section class="u2-card">
+  <div class="u2-card-head"><h2 class="u2-title">{{ subject_icon(p.card.id) }} <span>{{ p.card.title }}</span></h2><span class="u2-chip">{{ p.minutes }} мин</span></div>
+  {% if p.steps %}
+  <ol class="u2-plan">
+    {% for it in p.steps %}
+    <li><a href="/u2/train/{{ p.card.id }}/{{ it.n }}"><span class="u2-num">№{{ it.n }}{% if it.times > 1 %} × {{ it.times }}{% endif %}</span><span class="u2-why">{{ it.title }}{% if it.theme %}<small class="u2-theme">{{ it.theme }}</small>{% endif %}{% if it.why == 'пробел' %}<small>пробел по входной проверке</small>{% elif it.why == 'повторение' %}<small>повторение: давно не было</small>{% elif it.why == 'тренировка' %}<small>тренировка, прогноз не меняет</small>{% elif it.times > 1 %}<small>слабое место: {{ it.times }} варианта подряд</small>{% endif %}{% if it.theory %}<small class="th-plan">сначала теория · {{ it.theory }} мин</small>{% endif %}</span><span class="u2-min">{{ it.minutes }} мин</span><span class="u2-go{% if loop.first %} u2-btn-primary{% endif %}">Решать →</span></a></li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="u2-hint">По этому экзамену заданий, которые меняют прогноз, на сайте пока нет. Никуда переходить не нужно.</p>
+  {% endif %}
+  {% if p.card.mock %}<p class="u2-hint">Проверить себя в условиях экзамена: <a href="/u2/mock/{{ p.card.id }}">мини-пробник на 25 минут</a>.</p>{% endif %}
+</section>
+{% endfor %}
 {% if intro %}
 <section class="u2-card u2-intro" aria-labelledby="intro-h">
   <h2 id="intro-h">Первые шаги</h2>
@@ -64,21 +79,6 @@
   <a class="u2-btn" href="/u2/lab/{{ lab_offer.id }}">Начать опыт</a>
 </section>
 {% endif %}
-{% for p in plans %}
-<section class="u2-card">
-  <div class="u2-card-head"><h2 class="u2-title">{{ subject_icon(p.card.id) }} <span>{{ p.card.title }}</span></h2><span class="u2-chip">{{ p.minutes }} мин</span></div>
-  {% if p.steps %}
-  <ol class="u2-plan">
-    {% for it in p.steps %}
-    <li><a href="/u2/train/{{ p.card.id }}/{{ it.n }}"><span class="u2-num">№{{ it.n }}{% if it.times > 1 %} × {{ it.times }}{% endif %}</span><span class="u2-why">{{ it.title }}{% if it.theme %}<small class="u2-theme">{{ it.theme }}</small>{% endif %}{% if it.why == 'пробел' %}<small>пробел по входной проверке</small>{% elif it.why == 'повторение' %}<small>повторение: давно не было</small>{% elif it.why == 'тренировка' %}<small>тренировка, прогноз не меняет</small>{% elif it.times > 1 %}<small>слабое место: {{ it.times }} варианта подряд</small>{% endif %}{% if it.theory %}<small class="th-plan">сначала теория · {{ it.theory }} мин</small>{% endif %}</span><span class="u2-min">{{ it.minutes }} мин</span><span class="u2-go">Решать →</span></a></li>
-    {% endfor %}
-  </ol>
-  {% else %}
-  <p class="u2-hint">По этому экзамену заданий, которые меняют прогноз, на сайте пока нет. Никуда переходить не нужно.</p>
-  {% endif %}
-  {% if p.card.mock %}<p class="u2-hint">Проверить себя в условиях экзамена: <a href="/u2/mock/{{ p.card.id }}">мини-пробник на 25 минут</a>.</p>{% endif %}
-</section>
-{% endfor %}
 <p class="u2-hint"><a href="/u2/lab">Лаборатория опытов</a> — вопрос, измерение, закон. <a href="/u2/models">Интерактивные модели</a> — покрутить.</p>
 </div>
 <aside class="col-side" aria-label="Прогноз">

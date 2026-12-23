@@ -18,11 +18,26 @@ BADGES = (
 )
 
 
+STREAK_DAYS = {"streak_3": 3, "streak_7": 7, "streak_30": 30}
+
+
 def list_for(conn, sid):
     have = {r["code"]: r["earned_at"] for r in conn.execute(
         "SELECT code, earned_at FROM u2_badge WHERE student_id = ?", (sid,))}
     return [{"code": code, "title": title, "text": text, "earned": code in have, "at": have.get(code)}
             for code, title, text in BADGES]
+
+
+def school_badges(conn, sid):
+    days = {date.fromisoformat(day) for (day,) in conn.execute(
+        "SELECT DISTINCT substr(created_at, 1, 10) FROM primary_attempt WHERE student_id = ?", (sid,))}
+    best = _best_streak(days)
+    badges = [{"code": "first_task", "title": "Первое задание",
+               "text": "Ответить на первое задание", "earned": bool(days)}]
+    for code, title, text in BADGES:
+        if code in STREAK_DAYS:
+            badges.append({"code": code, "title": title, "text": text, "earned": best >= STREAK_DAYS[code]})
+    return badges
 
 
 def sync(conn, sid, today, mock=False, lab=False):
@@ -35,12 +50,7 @@ def sync(conn, sid, today, mock=False, lab=False):
     if days:
         want.add("first_task")
     best = _best_streak(days)
-    if best >= 3:
-        want.add("streak_3")
-    if best >= 7:
-        want.add("streak_7")
-    if best >= 30:
-        want.add("streak_30")
+    want.update(code for code, threshold in STREAK_DAYS.items() if best >= threshold)
     if "first_mastered" not in have and _mastered(conn, sid):
         want.add("first_mastered")
     if mock:

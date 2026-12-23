@@ -1,0 +1,14 @@
+{% from "u2/_icons.html" import badge_icon %}
+<section class="u2-card" id="badges">
+  <h2>Достижения</h2>
+  {% if not junior %}<p class="u2-hint">Серия дней и значки. Монет и лавки здесь нет.</p>{% endif %}
+  <ul class="u2-badges">
+    {% for b in badges %}
+    <li class="{{ 'on' if b.earned else 'off' }}"><b>{{ b.title }}</b>
+      {{ badge_icon(b.code, b.earned) }}
+      <small>{{ b.text }}</small>
+      <span class="u2-chip {{ 'u2-chip-good' if b.earned else 'u2-chip-locked' }}">{{ 'Получено' if b.earned else 'В процессе' }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>

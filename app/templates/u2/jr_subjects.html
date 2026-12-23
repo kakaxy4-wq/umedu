@@ -1,16 +1,17 @@
 {% extends "u2/base.html" %}
-{% from "u2/_icons.html" import subject_icon %}
+{% from "u2/_subject_card.html" import subject_card %}
 {% block title %}Уроки{% endblock %}
+{% block main_class %} subjects-page{% endblock %}
 {% block content %}
 <h1 class="u2-h1">Уроки, {{ grade }} класс</h1>
 <p class="jr-lead">Выбери предмет.</p>
-{% for s in items %}
-<a class="u2-card u2-link jr-card" href="/u2/p/{{ s.id }}">
-  <div class="u2-card-head"><h2 class="u2-title" title="{{ s.emoji }} {{ s.title }}">{{ subject_icon(s.id) }} <span>{{ s.title }}</span></h2></div>
-  <p class="jr-score">Верно {{ s.done }} из {{ s.total }}</p>
-</a>
-{% endfor %}{% if perevod %}<a class="u2-card u2-link jr-card" href="/u2/perevod">
-  <div class="u2-card-head"><h2 class="u2-title">{{ subject_icon('perevod') }} <span>Переводной в 9 класс</span></h2><span class="u2-chip">{{ 'мини-пробник' if perevod.mock.open else 'сдан' }}</span></div>
-  <p class="jr-score">Верно {{ perevod.right }} из {{ perevod.max }}</p>
-</a>{% endif %}
+<div class="subject-grid">
+  {% for s in items %}
+  {{ subject_card(s.id, s.title, '/u2/p/' ~ s.id, s.done, s.total, 'Верно') }}
+  {% endfor %}
+  {% if perevod %}
+  {{ subject_card('perevod', 'Переводной в 9 класс', '/u2/perevod', perevod.right, perevod.max,
+                  'Верно', 'мини-пробник' if perevod.mock.open else 'сдан') }}
+  {% endif %}
+</div>
 {% endblock %}

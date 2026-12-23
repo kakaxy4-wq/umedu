@@ -1,16 +1,18 @@
 {% extends "u2/base.html" %}
 {% from "u2/_fc.html" import forecast %}
-{% from "u2/_icons.html" import subject_icon %}
+{% from "u2/_subject_card.html" import subject_card %}
 {% block title %}Предметы{% endblock %}
+{% block main_class %} subjects-page{% endblock %}
 {% block content %}
 <h1 class="u2-h1">Предметы</h1>
-{% for c in cards %}
-<a class="u2-card u2-link" href="/u2/subject/{{ c.id }}">
-  <div class="u2-card-head"><h2 class="u2-title">{{ subject_icon(c.id) }} <span>{{ c.title }}</span></h2></div>
-  {{ forecast(c, how=False) }}
-</a>
-{% else %}
-<p>Экзамен ещё не выбран.</p>
-{% endfor %}
+<div class="subject-grid">
+  {% for c in cards %}
+  {% call subject_card(c.id, c.title, '/u2/subject/' ~ c.id, c.done, c.total, 'Решено номеров') %}
+    {{ forecast(c, how=False) }}
+  {% endcall %}
+  {% else %}
+  <p>Экзамен ещё не выбран.</p>
+  {% endfor %}
+</div>
 <a class="u2-btn ghost" href="/u2/start">+ Добавить экзамен</a>
 {% endblock %}

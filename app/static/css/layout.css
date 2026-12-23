@@ -26,12 +26,8 @@
     align-items: start; }
   .two-col > * { min-width: 0; }
   .two-col > .col-main { grid-column: 1; }
-  .two-col > .col-side { grid-column: 2; grid-row: 1; position: sticky; top: var(--sticky-top);
-    display: grid; gap: var(--side-gap); align-content: start;
-    max-height: calc(100vh - var(--sticky-top) - 16px);
-    max-height: calc(100dvh - var(--sticky-top) - 16px);
-    overflow-y: auto; overscroll-behavior: contain;
-    scrollbar-width: thin; scrollbar-color: var(--line, #9994b8) transparent; }
+  .two-col > .col-side { grid-column: 2; grid-row: 1; position: static;
+    display: grid; gap: var(--side-gap); align-content: start; }
   .two-col.side-middle > .col-side { grid-row: 1 / span 2; }
   .two-col > .side-box { display: block; }
   .two-col [id] { scroll-margin-top: calc(var(--sticky-top) + 8px); }

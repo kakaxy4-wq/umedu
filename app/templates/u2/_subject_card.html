@@ -1,0 +1,13 @@
+{% from "u2/_icons.html" import subject_icon %}
+{% macro subject_card(key, title, href, done, total, label, status='') %}
+<a class="u2-card u2-link jr-card subject-card" href="{{ href }}">
+  <div class="u2-card-head">
+    <h2 class="u2-title">{{ subject_icon(key) }} <span>{{ title }}</span></h2>
+    <span class="subject-arrow" aria-hidden="true">→</span>
+  </div>
+  <p class="subject-count">{{ label }} {{ done }} из {{ total }}</p>
+  <progress class="subject-progress" value="{{ done }}" max="{{ total or 1 }}" aria-label="{{ label }} · {{ title }}"></progress>
+  {% if status %}<span class="u2-chip">{{ status }}</span>{% endif %}
+  {% if caller is defined %}{{ caller() }}{% endif %}
+</a>
+{% endmacro %}

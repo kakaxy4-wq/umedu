@@ -7,7 +7,8 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from . import account, auth, certificates, config, family, forecast, game, learn_aid, parent_bot, perevod, primary, russian, students, subjects, theme
+from . import (account, auth, certificates, config, family, forecast, game, learn_aid, parent_bot, perevod, primary,
+               russian, students, subjects, theme, u2_theme)
 from .db import get_db
 from .content.checks import CHECK_BY_ID
 from .main import FamilyLogin, after_login, back, cert_signer, oge_progress, render
@@ -279,7 +280,20 @@ def family_child(sid: int, request: Request, conn=Depends(get_db)):
     grades = students.signup_grades() if config.UMEDU2 and not config.CHEM_SITE else None
     return render(request, "parent.html", conn, None, fam=fam, in_family=True, cert_base="/family/child/%d" % sid,
                   gallery_on=account.granted(st), grade_choices=grades,
+                  reduce_motion=u2_theme.get_prefs(conn, st["id"])["reduce_motion"],
                   pw_state=request.query_params.get("pw", ""), **_parent_ctx(conn, st))
+
+
+@router.post("/family/child/{sid}/motion")
+def family_child_motion(sid: int, request: Request, reduce_motion: str = Form(""), csrf: str = Form(""),
+                        conn=Depends(get_db)):
+    """Оформление ребёнка: «Отключить анимацию фона» в кабинете ученика — для тех, кого движение отвлекает.
+    Ставит только родитель своего ребёнка (family.child — чужим 404)."""
+    fam = _family_only(request, conn)
+    family.check_csrf(fam, csrf)
+    st = family.child(conn, fam["id"], sid)
+    u2_theme.set_reduce_motion(conn, st["id"], reduce_motion == "1")
+    return back("/family/child/%d" % sid)
 
 
 @router.post("/family/child/{sid}/password")

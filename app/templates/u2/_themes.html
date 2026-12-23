@@ -1,0 +1,14 @@
+{# Оформление (1.6.24): 4 темы плитками с мини-превью. Форма работает без JavaScript (POST /u2/me/theme и возврат
+   на «Я»); с JavaScript u2.js перехватывает клик: тема применяется сразу, выбор уходит fetch-ом.
+   aria-pressed — у темы, которая показана сейчас (без явного выбора — сезонный дефолт, app/u2_theme.py). #}
+<form method="post" action="/u2/me/theme" class="u2-themes" role="group" aria-label="Тема оформления">
+  <input type="hidden" name="csrf" value="{{ user.csrf }}">
+  <input type="hidden" name="next" value="/u2/me">
+  {% for t in u2_themes %}
+  <button type="submit" class="u2-theme-tile" name="theme" value="{{ t.id }}" data-bg-set="{{ t.id }}" data-bg-theme="{{ t.legacy }}" aria-pressed="{{ 'true' if t.id == u2_effective_bg else 'false' }}"{% if user.role != 'student' %} disabled{% endif %}>
+    <span class="u2-theme-prev u2-bg-{{ t.id }}" aria-hidden="true"></span>
+    <span class="u2-theme-name">{{ t.label }}</span>
+    <span class="u2-theme-hint">{{ t.hint }}</span>
+  </button>
+  {% endfor %}
+</form>

@@ -1,0 +1,287 @@
+/* Оформление /u2 (1.6.24): тема приходит с сервера на <html data-bg="...">. Здесь только фон, декор и выбор темы.
+   Палитра карточек/текста — в u2.css через data-theme. */
+
+/* Новогодняя */
+html[data-bg="ny"] {
+  --bg: #141546;
+  --card: #FFFFFF;
+  --card2: #F4F5FF;
+  --text: #14112A;
+  --muted: #5A5A7A;
+  --line: #DADCF0;
+  --accent: #C6FF1A;
+  --accent2: #3A2BFF;
+  --ok: #1AA87A;
+  --err: #E05A7A;
+  --warn: #E6A23C;
+  --shadow: 0 10px 28px rgba(10, 13, 46, .1);
+  color-scheme: light;
+}
+html[data-bg="ny"] body {
+  background-color: #0A0D2E;
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% -8%, rgba(58, 43, 255, .38), transparent 68%),
+    radial-gradient(ellipse 45% 35% at 18% 6%, rgba(36, 214, 200, .22), transparent 70%),
+    radial-gradient(ellipse 35% 28% at 82% 10%, rgba(198, 255, 26, .16), transparent 70%),
+    linear-gradient(180deg, #0A0D2E 0%, #141546 42%, #1C1859 100%);
+  background-attachment: fixed;
+  color: #EEF0FF;
+}
+/* Текст на тёмном фоне вне карточек */
+html[data-bg="ny"] .u2-h1,
+html[data-bg="ny"] .u2-top .u2-logo,
+html[data-bg="ny"] .u2-top .u2-nav a,
+html[data-bg="ny"] .u2-top .u2-who,
+html[data-bg="ny"] .u2-tabs .u2-tab { color: #EEF0FF; }
+html[data-bg="ny"] .u2-main > .u2-sub,
+html[data-bg="ny"] .u2-main > .u2-hint,
+html[data-bg="ny"] .u2-top .u2-who { color: #C9CCEE; }
+html[data-bg="ny"] .u2-card .u2-hint,
+html[data-bg="ny"] .u2-card .u2-sub { color: var(--muted); }
+html[data-bg="ny"] .u2-top { background: rgba(10, 13, 46, .72); border-bottom-color: rgba(255,255,255,.14); }
+html[data-bg="ny"] .u2-top .u2-nav a { color: #D7DAF6; }
+html[data-bg="ny"] .u2-top .u2-nav a.on { color: #FFFFFF; border-bottom-color: #C6FF1A; }
+html[data-bg="ny"] .u2-top .u2-nav a:hover { color: #FFFFFF; }
+html[data-bg="ny"] .u2-tabs { background: rgba(10, 13, 46, .88); border-top-color: rgba(255,255,255,.14); }
+html[data-bg="ny"] .u2-tab { color: #C9CCEE; }
+html[data-bg="ny"] .u2-tab.on { color: #C6FF1A; }
+html[data-bg="ny"] .u2-theme-btn { color: #EEF0FF; border-color: rgba(255,255,255,.28); background: rgba(255,255,255,.08); }
+html[data-bg="ny"] .u2-theme-btn:hover { background: rgba(255,255,255,.16); }
+
+/* Спокойная */
+html[data-bg="calm"] {
+  --bg: #F3F5FA;
+  --card: #FFFFFF;
+  --card2: #F7F8FC;
+  --text: #1E2240;
+  --muted: #646A86;
+  --line: #DEE2EE;
+  --accent: #C6FF1A;
+  --accent2: #3A2BFF;
+  --ok: #1AA87A;
+  --err: #E05A7A;
+  --warn: #E6A23C;
+  --shadow: 0 8px 24px rgba(30, 34, 64, .06);
+  color-scheme: light;
+}
+html[data-bg="calm"] body {
+  background-color: #F3F5FA;
+  background-image:
+    radial-gradient(ellipse 70% 40% at 20% 0%, rgba(58, 43, 255, .07), transparent 70%),
+    radial-gradient(ellipse 50% 35% at 85% 5%, rgba(36, 214, 200, .08), transparent 70%),
+    linear-gradient(180deg, #EEF1F8 0%, #F7F8FC 100%);
+  background-attachment: fixed;
+}
+
+/* Ночная */
+html[data-bg="dark"] {
+  --bg: #12142A;
+  --card: #1C1F3A;
+  --card2: #23274A;
+  --text: #ECEEF8;
+  --muted: #A6AAC6;
+  --line: #34385E;
+  --accent: #C6FF1A;
+  --accent2: #7B72FF;
+  --ok: #3DD6A3;
+  --err: #F07A96;
+  --warn: #F0C36A;
+  --shadow: 0 10px 28px rgba(0, 0, 0, .28);
+  color-scheme: dark;
+}
+html[data-bg="dark"] body {
+  background-color: #0E1022;
+  background-image:
+    radial-gradient(ellipse 70% 45% at 50% -10%, rgba(58, 43, 255, .22), transparent 70%),
+    radial-gradient(ellipse 40% 30% at 80% 0%, rgba(36, 214, 200, .1), transparent 70%),
+    linear-gradient(180deg, #0E1022 0%, #16193A 100%);
+  background-attachment: fixed;
+  color: #ECEEF8;
+}
+html[data-bg="dark"] .u2-top { background: rgba(14, 16, 34, .82); border-bottom-color: rgba(255,255,255,.1); }
+html[data-bg="dark"] .u2-tabs { background: rgba(14, 16, 34, .9); border-top-color: rgba(255,255,255,.1); }
+html[data-bg="dark"] .u2-theme-menu { background: #1C1F3A; border-color: #34385E; color: #ECEEF8; }
+html[data-bg="dark"] .u2-theme-opt { color: #ECEEF8; }
+html[data-bg="dark"] .u2-theme-opt:hover { background: #23274A; }
+
+/* Как в системе */
+html[data-bg="system"] body {
+  background-image:
+    radial-gradient(ellipse 60% 35% at 15% 0%, rgba(58, 43, 255, .05), transparent 70%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg) 100%);
+  background-attachment: fixed;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-bg="system"] {
+    --bg: #12142A; --card: #1C1F3A; --card2: #23274A; --text: #ECEEF8; --muted: #A6AAC6;
+    --line: #34385E; --accent: #C6FF1A; --accent2: #7B72FF; --ok: #3DD6A3; --err: #F07A96; --warn: #F0C36A;
+    --shadow: 0 10px 28px rgba(0,0,0,.28); color-scheme: dark;
+  }
+  html[data-bg="system"] body {
+    background-color: #0E1022;
+    background-image: radial-gradient(ellipse 70% 45% at 50% -10%, rgba(58,43,255,.22), transparent 70%),
+      linear-gradient(180deg, #0E1022 0%, #16193A 100%);
+    color: #ECEEF8;
+  }
+  html[data-bg="system"] .u2-top { background: rgba(14,16,34,.82); border-bottom-color: rgba(255,255,255,.1); }
+  html[data-bg="system"] .u2-tabs { background: rgba(14,16,34,.9); border-top-color: rgba(255,255,255,.1); }
+  html[data-bg="system"] .u2-theme-menu { background: #1C1F3A; border-color: #34385E; color: #ECEEF8; }
+  html[data-bg="system"] .u2-theme-opt { color: #ECEEF8; }
+  html[data-bg="system"] .u2-theme-opt:hover { background: #23274A; }
+}
+
+/* Декор новогодней темы */
+.u2-garland, .u2-snow { display: none; pointer-events: none; }
+html[data-bg="ny"] .u2-garland,
+html[data-bg="ny"] .u2-snow { display: block; position: fixed; left: 0; right: 0; z-index: 1; }
+html[data-bg="ny"] .u2-garland {
+  bottom: 0; height: 90px;
+  background: url("/static/img/themes/garland.svg") repeat-x bottom center;
+  background-size: auto 90px;
+}
+html[data-bg="ny"] .u2-snow {
+  top: -120px; bottom: 0;
+  background-image: url("/static/img/themes/snow.svg"), url("/static/img/themes/snow.svg");
+  background-size: 180px 180px, 260px 260px;
+  background-position: 0 0, 60px 40px;
+  opacity: .55;
+  animation: u2-snow-fall 28s linear infinite;
+  will-change: background-position;
+}
+@keyframes u2-snow-fall {
+  from { background-position: 0 0, 60px 40px; }
+  to { background-position: 60px 520px, 10px 780px; }
+}
+/* На страницах заданий декор тише, чтобы не спорил с условием */
+html[data-bg="ny"] .u2-task-page ~ .u2-garland,
+html[data-bg="ny"] .u2-task-page ~ .u2-snow { opacity: .3; }
+html[data-bg="ny"] .u2-task-page ~ .u2-snow { animation-duration: 40s; }
+
+/* Уважение к настройке «меньше движения» */
+@media (prefers-reduced-motion: reduce) {
+  html[data-bg="ny"] .u2-snow { animation: none; }
+  .u2-theme-btn, .u2-theme-opt, .u2-theme-tile { transition: none !important; }
+}
+html[data-reduce-motion="1"] .u2-snow { animation: none !important; }
+html[data-reduce-motion="1"] .u2-garland { opacity: .5; }
+html[data-reduce-motion="1"] .u2-theme-btn,
+html[data-reduce-motion="1"] .u2-theme-opt,
+html[data-reduce-motion="1"] .u2-theme-tile { transition: none !important; }
+
+/* Кнопка темы в шапке */
+.u2-tmenu { position: relative; margin-left: auto; margin-right: 8px; flex: 0 0 auto; }
+.u2-theme-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; padding: 0;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--card); color: var(--text);
+  cursor: pointer; transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.u2-theme-btn:hover { background: var(--card2); border-color: #BFC3E0; }
+.u2-theme-btn:focus-visible,
+.u2-theme-opt:focus-visible,
+.u2-theme-tile:focus-visible {
+  outline: 2px solid var(--accent2); outline-offset: 2px;
+}
+.u2-theme-ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Выпадающее меню */
+.u2-theme-menu {
+  position: absolute; right: 0; top: calc(100% + 8px);
+  min-width: 220px; padding: 8px; margin: 0;
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: var(--shadow); z-index: 40;
+}
+.u2-theme-menu[hidden] { display: none !important; }
+.u2-theme-menu-title { margin: 4px 8px 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.u2-theme-opt {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 9px 10px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--text);
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.u2-theme-opt:hover { background: var(--card2); }
+.u2-theme-opt[aria-pressed="true"] { background: rgba(58, 43, 255, .08); font-weight: 600; }
+.u2-theme-check { margin-left: auto; color: var(--accent2); font-weight: 700; opacity: 0; }
+.u2-theme-opt[aria-pressed="true"] .u2-theme-check { opacity: 1; }
+
+/* Маленькие свотчи в меню и плитках */
+.u2-swatch {
+  width: 22px; height: 22px; border-radius: 7px; border: 1px solid rgba(20,17,42,.12);
+  flex: 0 0 auto; display: inline-block;
+}
+.u2-swatch.u2-bg-ny { background: linear-gradient(160deg, #1a1f6a, #3A2BFF 55%, #24D6C8); }
+.u2-swatch.u2-bg-calm { background: linear-gradient(160deg, #f3f5fa, #dfe7fb); }
+.u2-swatch.u2-bg-dark { background: linear-gradient(160deg, #1a1e42, #0f1126); }
+.u2-swatch.u2-bg-system { background: linear-gradient(135deg, #f3f5fa 0 50%, #1a1e42 50% 100%); }
+
+/* Плитки на странице «Я» */
+.u2-themes {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px; margin-top: 10px;
+}
+.u2-theme-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  padding: 12px; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--card); color: var(--text); cursor: pointer;
+  font: inherit; text-align: left; min-width: 0;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+.u2-theme-tile:hover { border-color: #B8BDE0; transform: translateY(-1px); }
+.u2-theme-tile[aria-pressed="true"] {
+  border-color: var(--accent2); box-shadow: 0 0 0 2px rgba(58,43,255,.18);
+}
+.u2-theme-tile:disabled { opacity: .7; cursor: default; transform: none; }
+.u2-theme-prev {
+  width: 100%; height: 64px; border-radius: 10px; border: 1px solid rgba(20,17,42,.1);
+  display: block; position: relative; overflow: hidden;
+}
+.u2-theme-prev.u2-bg-ny {
+  background: linear-gradient(180deg, #0A0D2E 0%, #1C1859 100%);
+}
+.u2-theme-prev.u2-bg-ny::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 80% 70% at 50% 0%, rgba(58,43,255,.55), transparent 70%),
+    radial-gradient(circle at 75% 25%, rgba(198,255,26,.35), transparent 25%);
+}
+.u2-theme-prev.u2-bg-ny::after {
+  content: ""; position: absolute; left: 8%; right: 8%; bottom: 10px; height: 6px; border-radius: 6px;
+  background: linear-gradient(90deg, #C6FF1A, #3A2BFF, #24D6C8, #FFD166);
+  box-shadow: 0 0 8px rgba(198,255,26,.5);
+}
+.u2-theme-prev.u2-bg-calm {
+  background: linear-gradient(180deg, #EDF1F8 0%, #FAFBFE 100%);
+}
+.u2-theme-prev.u2-bg-calm::before {
+  content: ""; position: absolute; left: 12px; top: 12px; right: 28px; height: 10px; border-radius: 5px;
+  background: #DDE3F2; box-shadow: 0 16px 0 #E8ECF6;
+}
+.u2-theme-prev.u2-bg-dark {
+  background: linear-gradient(180deg, #0E1022 0%, #1C1F3A 100%);
+}
+.u2-theme-prev.u2-bg-dark::before {
+  content: ""; position: absolute; left: 12px; top: 12px; right: 28px; height: 10px; border-radius: 5px;
+  background: #34385E; box-shadow: 0 16px 0 #2A2E52;
+}
+.u2-theme-prev.u2-bg-system {
+  background: linear-gradient(90deg, #F3F5FA 0 50%, #1C1F3A 50% 100%);
+}
+.u2-theme-prev.u2-bg-system::before {
+  content: ""; position: absolute; inset: 10px 50% 10px 10px; border-radius: 5px; background: #DDE3F2;
+  box-shadow: calc(100% + 20px) 0 0 #34385E;
+}
+.u2-theme-name { font-weight: 700; font-size: 15px; line-height: 1.2; margin-top: 2px; }
+.u2-theme-hint { font-size: 12px; color: var(--muted); line-height: 1.3; }
+.u2-theme-tile[aria-pressed="true"] .u2-theme-name { color: var(--accent2); }
+html[data-bg="dark"] .u2-theme-tile[aria-pressed="true"] .u2-theme-name,
+html[data-bg="ny"] .u2-theme-tile[aria-pressed="true"] .u2-theme-name { color: #7B72FF; }
+@media (prefers-color-scheme: dark) {
+  html[data-bg="system"] .u2-theme-tile[aria-pressed="true"] .u2-theme-name { color: #7B72FF; }
+}
+
+/* маленькие экраны: меню не вылезает */
+@media (max-width: 520px) {
+  .u2-theme-menu { right: -8px; min-width: 200px; }
+  .u2-themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

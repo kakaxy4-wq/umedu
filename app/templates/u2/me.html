@@ -69,13 +69,10 @@
   <p class="u2-hint"><a href="/u2/how">Как считается прогноз и план на день</a> — простыми словами, с примером.</p>
 </section>
 {% endif %}
-<section class="u2-card">
+<section class="u2-card" id="design">
   <h2>Оформление</h2>
-  <div class="u2-seg" role="group" aria-label="Тема">
-    <button type="button" data-theme-set="light">Светлая</button>
-    <button type="button" data-theme-set="dark">Тёмная</button>
-    <button type="button" data-theme-set="">Как в системе</button>
-  </div>
+  <p class="{{ 'jr-lead' if junior else 'u2-hint' }}">Тема — для этого аккаунта на любом устройстве. Пока не выбрал: с 15 декабря по 14 января — новогодняя, в другое время — как в системе.</p>
+  {% include "u2/_themes.html" %}
 </section>
 {% if user.role == 'student' %}
 <section class="u2-card">

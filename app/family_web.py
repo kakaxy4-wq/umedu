@@ -5,7 +5,7 @@
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from . import (account, auth, certificates, config, family, forecast, game, learn_aid, parent_bot, perevod, primary,
                russian, students, subjects, theme, u2_theme)
@@ -225,6 +225,47 @@ def family_logout(request: Request, csrf: str = Form(""), conn=Depends(get_db)):
     family.check_csrf(fam, csrf)
     resp = back("/family/login")
     family.drop_session(conn, request, resp)
+    return resp
+
+
+def _local_next(raw):
+    """Адрес возврата только на свой сайт: как в u2_web._local_next."""
+    raw = str(raw or "").strip()
+    if not raw.startswith("/") or raw.startswith("//") or "\\" in raw or any(ord(ch) < 33 for ch in raw):
+        return ""
+    return raw
+
+
+def _wants_json(request):
+    return ("application/json" in request.headers.get("accept", "")
+            or request.headers.get("x-requested-with", "").lower() == "fetch")
+
+
+@router.post("/family/theme")
+async def family_theme(request: Request, conn=Depends(get_db)):
+    """Тема родительского кабинета: из меню в шапке (fetch) или обычной отправкой формы без JavaScript.
+    Выбор хранится в cookie umedu_family_bg; CSRF — сессионный токен родителя (из формы или заголовка)."""
+    if not config.UMEDU2 or config.CHEM_SITE:
+        raise HTTPException(404)
+    fam = _family_only(request, conn)
+    if "application/json" in request.headers.get("content-type", ""):
+        try:
+            data = await request.json()
+        except ValueError:
+            data = None
+        form = data if isinstance(data, dict) else {}
+    else:
+        form = await request.form()
+    family.check_csrf(fam, request.headers.get("x-csrf-token") or form.get("csrf"))
+    chosen = str(form.get("theme") or "").strip()
+    if chosen not in u2_theme.IDS:
+        raise HTTPException(400, "Такой темы нет")
+    if _wants_json(request):
+        resp = JSONResponse({"ok": True, "theme": chosen})
+    else:
+        resp = back(_local_next(form.get("next")) or "/family")
+    resp.set_cookie(u2_theme.FAMILY_COOKIE, chosen, max_age=365 * 86400, path="/",
+                    secure=config.COOKIE_SECURE, samesite="lax", httponly=True)
     return resp
 
 

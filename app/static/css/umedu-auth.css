@@ -4,30 +4,126 @@ body.umedu-auth {
   --ultra: #3A2BFF;
   --lime: #C6FF1A;
   --bg: #F6F5FB;
+  --bg2: #ebe7ff;
   --card: #fff;
+  --card2: #F4F2FC;
   --text: #14112A;
   --muted: #5C5878;
   --line: #D9D6EA;
   --link: #3A2BFF;
   --soft: #ECEAF8;
+  --accent: #3A2BFF;
+  --color-border-hover: #A79FE0;
+  --color-text: var(--text);
+  --color-text-muted: var(--muted);
+  --color-link: var(--link);
   --ok-fg: #0e7a48;      /* текст статусов: на --card и на плашках --ok-bg / --bad-bg не ниже 4.5:1 (WCAG AA); */
   --bad-fg: #c2271c;     /* сами плашки и кнопки остаются --ok / --bad */
+  --wait-fg: #8a5a00;
+  --danger-bg: #FFF6F6;
+  --danger-line: #E7A3A3;
+  --danger-fg: #9B2330;
   background: var(--bg);
   color: var(--text);
 }
-/* тёмная тема: те же токены, что в /u2 (светлый текст по тёмной карточке, ссылки и приглушённый текст ≥ 4.5:1) */
+/* тёмная тема / «как в системе»: те же токены, что в /u2 (светлый текст по тёмной карточке,
+   ссылки и приглушённый текст ≥ 4.5:1) */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) body.umedu-auth {
     --bg: #14112A;
+    --bg2: #1c1838;
     --card: #221E40;
+    --card2: #2E2A55;
     --text: #F1EFFF;
     --muted: #B9B5DC;
     --line: #4A4580;
     --link: #CFC2FF;
     --soft: #2E2A55;
+    --accent: #9A8CFF;
+    --ultra: #5A4BFF;
+    --color-border-hover: #4D4699;
+    --color-text: var(--text);
+    --color-text-muted: var(--muted);
+    --color-link: var(--link);
+    --ok-bg: #123a2c;
+    --bad-bg: #44192a;
+    --wait-bg: #3d2f12;
     --ok-fg: #3ddb8a;
     --bad-fg: #ff8a82;
+    --wait-fg: #f0c36d;
+    --danger-bg: #3A1A26;
+    --danger-line: #8A3D50;
+    --danger-fg: #FFB8C4;
+    --ico-blue: #A9A3FF; --ico-violet: #BE93FF; --ico-red: #FF9B93; --ico-orange: #FFB259;
+    --ico-amber: #FFCF6B; --ico-green: #4CD98A; --ico-teal: #4FD1E0; --ico-pink: #FF8AC2;
+    --ico-slate: #B3BCE8; --ico-brown: #E0A878; --ico-gold: #FFD24D;
   }
+  :root:not([data-theme="light"]) html:not(.u2)[data-bg="system"] { color-scheme: dark; }
+}
+/* Новогодняя и ночная темы родителя: <html data-bg> ставит сервер (u2_theme.family_context),
+   сезонный дефолт тот же, что в /u2. Селектор :not(.u2) не трогает страницы ученика. */
+html:not(.u2)[data-bg="ny"],
+html:not(.u2)[data-bg="ny"] body.umedu-auth,
+html:not(.u2)[data-bg="dark"],
+html:not(.u2)[data-bg="dark"] body.umedu-auth {
+  color-scheme: dark;
+  --bg: #0B0F2A;
+  --bg2: #1B2250;
+  --card: rgba(21, 27, 61, .94);
+  --card2: #222C5C;
+  --soft: #222C5C;
+  --text: #F4F6FF;
+  --muted: #B8C3E6;
+  --line: rgba(148, 173, 255, .26);
+  --link: #9DB4FF;
+  --accent: #9A8CFF;
+  --ultra: #5A4BFF;
+  --color-border-hover: rgba(198, 255, 26, .45);
+  --color-text: var(--text);
+  --color-text-muted: var(--muted);
+  --color-link: var(--link);
+  --ok-bg: rgba(25, 179, 107, .20);
+  --bad-bg: rgba(255, 90, 78, .20);
+  --wait-bg: rgba(255, 176, 32, .20);
+  --ok-fg: #5BE8A2;
+  --bad-fg: #FF948C;
+  --wait-fg: #FFD066;
+  --danger-bg: #3A1A26;
+  --danger-line: #8A3D50;
+  --danger-fg: #FFB8C4;
+  --ico-blue: #A9A3FF; --ico-violet: #BE93FF; --ico-red: #FF9B93; --ico-orange: #FFB259;
+  --ico-amber: #FFCF6B; --ico-green: #4CD98A; --ico-teal: #4FD1E0; --ico-pink: #FF8AC2;
+  --ico-slate: #B3BCE8; --ico-brown: #E0A878; --ico-gold: #FFD24D;
+}
+html:not(.u2)[data-bg="dark"],
+html:not(.u2)[data-bg="dark"] body.umedu-auth {
+  --bg: #0E1022;
+  --bg2: #1C1F3A;
+  --card: rgba(28, 31, 58, .95);
+  --card2: #23274A;
+  --soft: #23274A;
+  --line: rgba(148, 173, 255, .22);
+  --link: #B7A9FF;
+  --color-link: var(--link);
+}
+html:not(.u2)[data-bg="calm"],
+html:not(.u2)[data-bg="calm"] body.umedu-auth {
+  color-scheme: light;
+  --bg: #F3F5FA;
+  --bg2: #E8EDF8;
+  --card: #FFFFFF;
+  --card2: #F4F5FB;
+  --soft: #ECEAF8;
+  --text: #14112A;
+  --muted: #5C5878;
+  --line: #D9D6EA;
+  --link: #3A2BFF;
+  --accent: #3A2BFF;
+  --ultra: #3A2BFF;
+  --color-border-hover: #A79FE0;
+  --color-text: var(--text);
+  --color-text-muted: var(--muted);
+  --color-link: var(--link);
 }
 /* 1.6.9: «Верно» в успехах ребёнка было #10a36b на белом — 3.24:1; ошибки в плашках — 4.4:1. Теперь токены --ok-fg / --bad-fg. */
 body.umedu-auth :is(.plus, .pill.ok) { color: var(--ok-fg); }
@@ -53,7 +149,7 @@ body.umedu-auth .btn-ghost,
 body.umedu-auth a.btn-ghost {
   background: transparent;
   color: var(--ultra);
-  border: 1px solid #D9D6EA;
+  border: 1px solid var(--line);
 }
 body.umedu-auth .parent-page form.stack .btn,
 body.umedu-auth .parent-page .btn-small {
@@ -62,23 +158,10 @@ body.umedu-auth .parent-page .btn-small {
 }
 body.umedu-auth .parent-page .card { margin: 0 0 16px; }
 body.umedu-auth .parent-page .danger-zone {
-  border: 1px solid #E7A3A3;
-  background: #FFF6F6;
+  border: 1px solid var(--danger-line);
+  background: var(--danger-bg);
 }
-body.umedu-auth .parent-page .danger-zone .btn { background: transparent; color: #9B2330; border: 1px solid #E7A3A3; }
-body.umedu-auth .ld-hero-card {
-  background: #fff;
-  border-radius: 24px;
-  padding: 20px;
-  box-shadow: 0 12px 32px rgba(20, 17, 42, .12);
-  min-height: 220px;
-}
-body.umedu-auth .ld-hero-card b { display: block; font-size: 22px; margin-bottom: 8px; }
-body.umedu-auth .ld-hero-card span {
-  display: block; background: var(--ultra); color: #fff; border-radius: 12px;
-  padding: 12px 14px; margin-top: 12px;
-}
-
+body.umedu-auth .parent-page .danger-zone .btn { background: transparent; color: var(--danger-fg); border: 1px solid var(--danger-line); }
 body.umedu-auth a { color: var(--link); }
 body.umedu-auth .btn, body.umedu-auth button.btn, body.umedu-auth a.btn { color: #fff; }
 body.umedu-auth .btn-ghost, body.umedu-auth a.btn-ghost {
@@ -89,8 +172,7 @@ body.umedu-auth .oauth-mark { font-weight: 800; font-size: 19px; line-height: 1;
 body.umedu-auth .login-or { color: var(--muted); }
 body.umedu-auth .muted { color: var(--muted); }
 body.umedu-auth .app-version { color: var(--muted); }
-body.umedu-auth .ld-hero-card { color: #14112A; }
-body.umedu-auth .login-card input { background: #fff; color: #14112A; border-color: var(--line); }
+body.umedu-auth .login-card input { background: var(--bg); color: var(--text); border-color: var(--line); }
 .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 14px 0 6px; padding: 4px;
   border-radius: 14px; background: var(--soft, #ECEAF8); }
 .auth-tabs a { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 11px;
@@ -111,21 +193,19 @@ body.umedu-auth .auth-tabs a.on { color: #fff; }
 .site-foot a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--link, #3A2BFF); }
 body.umedu-auth .legal h2 { margin-top: 1.4em; }
 body.umedu-auth .legal { max-width: 760px; margin: 24px auto; }
-/* родительский кабинет в тёмной теме: фиксированные светлые цвета заменяем токенами */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) body.umedu-auth .jr-school { color: var(--text); }
-  :root:not([data-theme="light"]) body.umedu-auth .jr-school .muted,
-  :root:not([data-theme="light"]) body.umedu-auth .jr-school .jr-lead { color: var(--muted); }
-  :root:not([data-theme="light"]) body.umedu-auth .jr-school a,
-  :root:not([data-theme="light"]) body.umedu-auth .jr-school .jr-details summary { color: var(--link); }
-  :root:not([data-theme="light"]) body.umedu-auth .parent-page .danger-zone { background: #3A1A26; border-color: #8A3D50; }
-  :root:not([data-theme="light"]) body.umedu-auth .parent-page .danger-zone .btn { color: #FFB8C4; border-color: #8A3D50; }
-}
+/* родительский кабинет: фиксированные светлые цвета из app.css заменяем токенами темы */
+body.umedu-auth .jr-school { color: var(--text); }
+body.umedu-auth .jr-school .muted,
+body.umedu-auth .jr-school .jr-lead { color: var(--muted); }
+body.umedu-auth .jr-school a,
+body.umedu-auth .jr-school .jr-details summary { color: var(--link); }
 body.umedu-auth .wordmark i { color: #B8470A; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) body.umedu-auth .wordmark b { color: #B79BFF; }
   :root:not([data-theme="light"]) body.umedu-auth .wordmark i { color: #FF8A3D; }
 }
+html:not(.u2)[data-bg="ny"] body.umedu-auth .wordmark i,
+html:not(.u2)[data-bg="dark"] body.umedu-auth .wordmark i { color: #FF8A3D; }
 .login-signup .btn { box-sizing: border-box; margin: 0; max-width: 100%; white-space: normal; font-size: 1rem; line-height: 1.25; padding: 12px 14px; }
 .login-signup { justify-items: stretch; }
 
@@ -173,8 +253,219 @@ body.umedu-auth .perevod-line { font-weight: 700; font-size: 1.05rem; margin: 6p
 body.umedu-auth .perevod-grade { font-weight: 800; padding: 4px 12px; border-radius: 10px; background: var(--bg2); color: var(--text); white-space: nowrap; }
 body.umedu-auth .perevod-grade.g5 { background: var(--ok-bg); color: var(--ok-fg); }
 body.umedu-auth .perevod-grade.g4 { background: var(--soft); color: var(--link); }
-body.umedu-auth .perevod-grade.g3 { background: var(--wait-bg); color: #8a5a00; }
+body.umedu-auth .perevod-grade.g3 { background: var(--wait-bg); color: var(--wait-fg); }
 body.umedu-auth .perevod-grade.g2 { background: var(--bad-bg); color: var(--bad-fg); }
+
+/* ---------- лендинг umedu: главный экран ----------
+   Лендинг собирается на base.html, и u2.css на него не попадает. Поэтому шрифты кабинета (/u2) объявлены здесь
+   и лежат в локальных переменных .landing; файл шрифта браузер скачивает, только когда тот нужен странице.
+   Превью «Сегодня» справа всегда тёмное и с фиксированными цветами: оно показывает кабинет, а не тему страницы.
+   Поэтому внутри правил превью (.ld-preview, .ld-tracks, .ld-track, .ld-panel и их содержимое) нет переменных
+   темы — var(--text), var(--muted), var(--card) и подобных; это проверяет tests/test_landing_hero.py. */
+@font-face { font-family: "Allo"; font-weight: 400 800; font-display: swap;
+  src: url("/static/fonts/Allo-Variable.woff2") format("woff2"); }
+@font-face { font-family: "OpenMono"; font-weight: 400; font-display: swap;
+  src: url("/static/fonts/OpenMono-Regular.woff2") format("woff2"); }
+@font-face { font-family: "OpenMono"; font-weight: 500; font-display: swap;
+  src: url("/static/fonts/OpenMono-Medium.woff2") format("woff2"); }
+
+body.umedu-auth .landing {
+  --ld-font: "Allo", var(--font);
+  --ld-mono: "OpenMono", ui-monospace, "Cascadia Mono", "Courier New", monospace;
+  /* main.plain уже даёт 16 px полей; свои 16 px у .landing получались сверху — на телефоне оставалось 32 px
+     с каждой стороны, и трём подписям табов не хватало места в одной строке */
+  padding-left: 0;
+  padding-right: 0;
+}
+/* две колонки: текст и превью до 440 px; уже 1024 px превью уходит под текст */
+body.umedu-auth .ld-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 32px; padding: 24px 0 40px; }
+body.umedu-auth .ld-hero-copy { min-width: 0; }
+/* .ld-keep не даёт тире и точке-разделителю начинать строку или остаться висеть в конце фразы */
+body.umedu-auth .ld-keep { white-space: nowrap; }
+body.umedu-auth .ld-eyebrow { margin-bottom: 12px; font: 500 12px/1.4 var(--ld-mono); letter-spacing: .06em; color: var(--muted); }
+body.umedu-auth .ld-eyebrow span { white-space: nowrap; }
+body.umedu-auth .ld-hero h1 {
+  margin: 0 0 14px; font-family: var(--ld-font); font-size: clamp(28px, 5.6vw, 42px); font-weight: 750;
+  line-height: 1.12; letter-spacing: -.025em; text-wrap: balance;
+}
+body.umedu-auth .ld-hero .lead { max-width: 52ch; margin: 0; font-family: var(--ld-font); font-size: 17px; line-height: 1.5; }
+
+/* кнопки: лаймовая главная и «призрак» с рамкой на фоне страницы; без тени и фильтра .btn из app.css */
+body.umedu-auth .ld-hero .ld-cta { margin: 22px 0 10px; gap: 10px 12px; }
+body.umedu-auth .ld-hero .ld-cta .btn {
+  display: inline-flex; align-items: center; justify-content: center; height: 48px; min-height: 48px; padding: 0 20px;
+  border-radius: 12px; font-family: var(--ld-font); font-size: 17px; line-height: 1.2; font-weight: 650;
+  box-shadow: none; text-decoration: none;
+}
+body.umedu-auth .ld-hero .ld-cta .btn:hover { filter: none; text-decoration: none; }
+body.umedu-auth .ld-hero .ld-cta .btn:active { transform: translateY(1px); box-shadow: none; }
+body.umedu-auth .ld-hero a.ld-cta-primary { background: #C6FF1A; color: #14112A; }
+body.umedu-auth .ld-hero a.ld-cta-primary:hover { background: #B8F20F; }
+body.umedu-auth .ld-hero a.ld-cta-ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-size: 16px; }
+body.umedu-auth .ld-hero a.ld-cta-ghost:hover { border-color: var(--link); color: var(--link); }
+body.umedu-auth .ld-cta-note { margin: 0; font-family: var(--ld-font); font-size: 13px; line-height: 1.5; color: var(--muted); }
+body.umedu-auth .ld-cta-note a { color: var(--link); font-weight: 600; white-space: nowrap; }
+
+/* превью «Сегодня»: тёмная карточка и мягкое ультрамариновое свечение позади неё (пятно больше карточки,
+   поэтому виден ореол вокруг краёв; кликов оно не ловит) */
+body.umedu-auth .ld-preview-wrap { position: relative; min-width: 0; }
+body.umedu-auth .ld-preview-wrap::before {
+  content: ""; position: absolute; inset: -20% -24%; z-index: 0; pointer-events: none;
+  background: radial-gradient(closest-side at 56% 44%, rgba(58, 43, 255, .55), rgba(58, 43, 255, .30) 45%, rgba(58, 43, 255, 0));
+}
+body.umedu-auth .ld-preview {
+  --focus-ring: #F4F6FF;   /* кольцо фокуса внутри тёмной карточки — светлым: ультрамарин на #151B3D не виден */
+  position: relative; z-index: 1; max-width: 440px; margin: 0; padding: 20px;
+  color: #F4F6FF; background: #151B3D; border: 1px solid rgba(148, 173, 255, .22); border-radius: 20px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 20px 48px rgba(10, 13, 46, .28);
+  font-family: var(--ld-font); font-size: 15px; line-height: 1.4;
+}
+body.umedu-auth .ld-preview p { margin: 0; }
+body.umedu-auth .ld-preview a { color: #F4F6FF; text-decoration: none; }
+body.umedu-auth .ld-preview a:hover { text-decoration: none; }
+
+/* табы треков: в одну строку, без переноса. Ширина по содержимому, чтобы длинному «9–11 · ОГЭ/ЕГЭ» всегда хватало места;
+   на узком экране подпись плавно уменьшается (11 px при 320 px) */
+body.umedu-auth .ld-tracks {
+  display: flex; flex-wrap: nowrap; gap: 4px; padding: 4px; margin-bottom: 14px; border-radius: 14px;
+  background: rgba(148, 173, 255, .10);
+}
+body.umedu-auth .ld-track {
+  appearance: none; flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 4px; border: 0; border-radius: 10px;
+  background: transparent; color: #B8C3E6; font: 500 clamp(11px, 3.47vw, 13px)/1 var(--ld-font); white-space: nowrap; cursor: pointer;
+}
+body.umedu-auth .ld-track:hover { color: #F4F6FF; }
+body.umedu-auth .ld-track[aria-selected="true"] {
+  background: rgba(148, 173, 255, .18); color: #F4F6FF; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+
+/* шапка «Сегодня»: слева кикер и трек, справа серия дней */
+body.umedu-auth .ld-today { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+body.umedu-auth .ld-kicker { font: 500 11px/1.3 var(--ld-mono); letter-spacing: .06em; text-transform: uppercase; color: #B8C3E6; }
+body.umedu-auth .ld-track-title {
+  margin-top: 2px; font-size: 17px; font-weight: 650; line-height: 1.25; color: #F4F6FF; text-wrap: balance;
+}
+/* бейдж серии — значок «Неделя подряд» из _icons.html (пламя с цифрой) и подпись; плашка и диск под цифрой — одного цвета */
+body.umedu-auth .ld-streak {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 4px 10px 4px 6px; border-radius: 999px;
+  background: rgba(255, 176, 32, .18); color: #FFC44D; font: 500 12px/1.35 var(--ld-mono); white-space: nowrap;
+}
+body.umedu-auth .ld-streak .ui-ico { width: 22px; height: 22px; }
+body.umedu-auth .ld-streak .badge-disc { fill: #3F3638; stroke: none; }
+body.umedu-auth .ld-streak .badge-num { fill: currentColor; stroke: none; }
+
+/* цель дня: подпись, счётчик и шесть сегментов */
+body.umedu-auth .ld-goal { margin-top: 14px; }
+body.umedu-auth .ld-goal-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; color: #B8C3E6; }
+body.umedu-auth .ld-count { font: 500 14px/1.3 var(--ld-mono); font-variant-numeric: tabular-nums; color: #F4F6FF; }
+body.umedu-auth .ld-segs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
+body.umedu-auth .ld-segs i { display: block; height: 8px; border-radius: 999px; background: rgba(148, 173, 255, .18); }
+body.umedu-auth .ld-segs i.on { background: #C6FF1A; }
+
+/* карточки предметов: активная с мини-кнопкой «Решать», выполненная с зелёным бейджем */
+body.umedu-auth .ld-tasks { display: grid; gap: 8px; margin-top: 14px; }
+body.umedu-auth .ld-task {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "ico body act";
+  align-items: center; column-gap: 10px; row-gap: 10px; padding: 12px;
+  border: 1px solid rgba(148, 173, 255, .16); border-radius: 14px; background: rgba(255, 255, 255, .05); color: #F4F6FF;
+}
+body.umedu-auth .ld-task > .u2-sub-ico { grid-area: ico; }
+body.umedu-auth .ld-task-body { grid-area: body; min-width: 0; }
+body.umedu-auth .ld-task-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+body.umedu-auth .ld-task-top b { font-size: 15px; font-weight: 650; line-height: 1.3; }
+body.umedu-auth .ld-chip {
+  padding: 3px 8px; border-radius: 999px; background: rgba(148, 173, 255, .14); color: #F4F6FF;
+  font: 500 12px/1.35 var(--ld-mono); white-space: nowrap;
+}
+body.umedu-auth .ld-topic { margin-top: 2px; font-size: 14px; line-height: 1.4; color: #B8C3E6; }
+body.umedu-auth .ld-formula { color: #F4F6FF; font: 500 14px/1.4 var(--ld-mono); }
+body.umedu-auth .ld-theory {
+  display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 13px; line-height: 1.4; color: #B8C3E6;
+}
+body.umedu-auth .ld-theory .ui-ico { width: 16px; height: 16px; color: #9DB4FF; }
+/* селектор длиннее общего «.ld-preview a», иначе кнопка получит белый текст на лайме;
+   без регистрации и контакта «Решать» — просто <span>: карточка остаётся примером, а не битой ссылкой */
+body.umedu-auth .ld-preview .ld-solve {
+  grid-area: act; display: inline-flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 10px;
+  background: #C6FF1A; color: #14112A; font-size: 14px; font-weight: 650; line-height: 1; white-space: nowrap; text-decoration: none;
+}
+body.umedu-auth .ld-preview a.ld-solve:hover { background: #B8F20F; color: #14112A; text-decoration: none; }
+body.umedu-auth .ld-done {
+  grid-area: act; padding: 4px 9px; border-radius: 999px; background: rgba(25, 179, 107, .20); color: #5BE8A2;
+  font: 500 12px/1.35 var(--ld-mono); white-space: nowrap;
+}
+/* плитки предметов 40×40: как в кабинете, цвета заданы здесь, а не токенами темы страницы */
+body.umedu-auth .ld-preview .u2-sub-ico {
+  width: 40px; height: 40px; border-radius: 14px;
+  background: color-mix(in srgb, var(--sub) 20%, transparent); color: color-mix(in srgb, var(--sub) 72%, white);
+}
+body.umedu-auth .ld-preview .u2-sub-ico .ui-ico { width: 22px; height: 22px; }
+body.umedu-auth .ld-preview .u2-sub-ico.math { --sub: #3A6BFF; }
+body.umedu-auth .ld-preview .u2-sub-ico.geom { --sub: #6D4AFF; }
+body.umedu-auth .ld-preview .u2-sub-ico.inf { --sub: #0EA5A4; }
+body.umedu-auth .ld-preview .u2-sub-ico.phys { --sub: #E68A00; }
+body.umedu-auth .ld-preview .u2-sub-ico.ru { --sub: #E5484D; }
+body.umedu-auth .ld-preview-foot { margin-top: 14px; font-size: 12px; line-height: 1.4; color: #B8C3E6; }
+
+/* телефон: hero в одну колонку с зазором 24 px, кнопки во всю ширину, «Решать» переносится под текст карточки */
+@media (max-width: 1023.98px) {
+  body.umedu-auth .ld-hero { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}
+@media (max-width: 560px) {
+  body.umedu-auth .ld-task { grid-template-columns: 40px minmax(0, 1fr); grid-template-areas: "ico body" "ico act"; }
+  body.umedu-auth .ld-preview .ld-solve { justify-self: start; height: 40px; }
+}
+@media (max-width: 480px) {
+  body.umedu-auth .ld-hero { padding-top: 8px; }
+  body.umedu-auth .ld-hero .ld-cta { flex-direction: column; align-items: stretch; }
+  body.umedu-auth .ld-hero .ld-cta .btn { width: 100%; }
+}
+
+/* ---------- кабинет родителя: панель, карточки и переключатель темы в ny / dark / system ----------
+   Токены уже переопределены выше; здесь явно закрепляем фон панели и карточек, чтобы на тёмном
+   фоне не было белых пятен, и убираем лишний отступ у меню тем (.logo уже прижал его вправо). */
+.family-bar .u2-tmenu { margin: 0; }
+.family-bar .u2-theme-btn { width: 36px; height: 36px; }
+html:not(.u2)[data-bg="ny"] .family-bar,
+html:not(.u2)[data-bg="dark"] .family-bar {
+  background: rgba(21, 27, 61, .88);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 8px 14px;
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+html:not(.u2)[data-bg="dark"] .family-bar { background: rgba(28, 31, 58, .90); }
+html:not(.u2)[data-bg="ny"] .card,
+html:not(.u2)[data-bg="ny"] .login-card,
+html:not(.u2)[data-bg="dark"] .card,
+html:not(.u2)[data-bg="dark"] .login-card {
+  background: var(--card);
+  color: var(--text);
+  border-color: var(--line);
+  box-shadow: var(--shadow);
+}
+html:not(.u2)[data-bg="ny"] .family-mark .ui-ico,
+html:not(.u2)[data-bg="dark"] .family-mark .ui-ico,
+html:not(.u2)[data-bg="system"] .family-mark .ui-ico { color: var(--link); }
+html:not(.u2)[data-bg="ny"] .act-day.on,
+html:not(.u2)[data-bg="dark"] .act-day.on { background: #5A4BFF; color: #fff; }
+html[data-bg="ny"] .site-foot,
+html[data-bg="ny"] .app-version { position: relative; z-index: 2; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) body.umedu-auth .perevod-grade.g3 { color: #f0c36d; }
+  html:not(.u2)[data-bg="system"] .family-bar {
+    background: rgba(28, 31, 58, .90);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 8px 14px;
+    color: var(--text);
+    box-shadow: var(--shadow);
+  }
+  html:not(.u2)[data-bg="system"] .card,
+  html:not(.u2)[data-bg="system"] .login-card {
+    background: var(--card);
+    color: var(--text);
+    border-color: var(--line);
+  }
+  html:not(.u2)[data-bg="system"] .act-day.on { background: #5A4BFF; color: #fff; }
 }

@@ -2,6 +2,7 @@
 {% from "_macros.html" import self_note %}
 {% from "u2/_icons.html" import subject_icon, ui_icon %}
 {% block title %}Кабинет родителя{% endblock %}
+{% block body_class %}{% if umedu2 %}umedu-auth{% endif %}{% endblock %}
 {% block main_class %} two-col-page{% endblock %}
 {% block content %}
 <div class="parent-page">

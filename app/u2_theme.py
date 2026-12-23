@@ -20,6 +20,7 @@ IDS = tuple(t["id"] for t in THEMES)
 LEGACY = {t["id"]: t["legacy"] for t in THEMES}
 SEASON = ("ny", "system")               # (в сезон, вне сезона)
 EMPTY = {"bg_theme": "", "effective_bg": "system", "reduce_motion": False}
+FAMILY_COOKIE = "umedu_family_bg"       # тема родителя (/family), пока её выбор хранится в cookie
 
 
 def in_season(day):
@@ -51,6 +52,14 @@ def context(conn, sid, today=None):
     prefs = get_prefs(conn, sid, today) if sid else dict(EMPTY, effective_bg=seasonal_default(today))
     return {"u2_themes": THEMES, "u2_bg_theme": prefs["bg_theme"], "u2_effective_bg": prefs["effective_bg"],
             "u2_data_theme": LEGACY[prefs["effective_bg"]], "u2_reduce_motion": prefs["reduce_motion"]}
+
+
+def family_context(cookie_value, today=None):
+    """Тема родителя из cookie: явный выбор важнее сезонного дефолта (как у ученика)."""
+    stored = cookie_value if cookie_value in IDS else ""
+    return {"family_themes": THEMES, "family_bg_theme": stored,
+            "family_effective_bg": effective(stored, today),
+            "family_data_theme": LEGACY[effective(stored, today)]}
 
 
 def set_bg_theme(conn, sid, theme):

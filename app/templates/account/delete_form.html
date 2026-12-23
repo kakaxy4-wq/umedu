@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Удаление аккаунта{% endblock %}
-{% block body_class %}{% if need_login %}login-page{% endif %}{% endblock %}
+{% block body_class %}{% if need_login %}login-page{% endif %}{% if fam and umedu2 %} umedu-auth{% endif %}{% endblock %}
 {% block content %}
 <div class="{% if need_login %}login-card card{% endif %}">
 {% if fam %}{% include "family/_bar.html" %}{% endif %}

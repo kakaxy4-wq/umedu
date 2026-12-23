@@ -1,8 +1,11 @@
 {% extends "base.html" %}
 {% block cm_head %}{% endblock %}{% block cm_scripts %}{% endblock %}
-{% block title %}{{ "Подготовка к ОГЭ и ЕГЭ" if umedu2 else "Подготовка к ОГЭ между занятиями" }}{% endblock %}
-{% set meta_description = "Подготовка к ОГЭ и ЕГЭ, которая умещается в день: план на сегодня, задания с проверкой и прогноз балла. Бесплатно, без рекламы." %}
+{% block title %}{{ "Занятия на каждый день: 3–11 классы, ОГЭ и ЕГЭ" if umedu2 else "Подготовка к ОГЭ между занятиями" }}{% endblock %}
+{# base.html сам добавляет к title « · site_name», поэтому имя сайта в блоке не повторяем #}
+{% set meta_description = ("Школьная программа с 3 класса и подготовка к ОГЭ и ЕГЭ за 15–30 минут в день: план на сегодня, понятный разбор тем и проверка ответов. Бесплатно и без рекламы." if umedu2 else "Подготовка к ОГЭ и ЕГЭ, которая умещается в день: план на сегодня, задания с проверкой и прогноз балла. Бесплатно, без рекламы.") %}
 {% block body_class %}landing-page{% if umedu2 %} umedu-auth{% endif %}{% endblock %}
+{# Скрипт табов — отдельным файлом: инлайн-скрипт в HTML режет CSP #}
+{% block scripts %}{% if umedu2 %}<script src="/static/js/landing.js?v={{ v }}"></script>{% endif %}{% endblock %}
 {% block content %}
 <div class="landing">
 <header class="ld-top">
@@ -11,20 +14,76 @@
 </header>
 
 {% if umedu2 %}
+{# Иконки — публичными макросами с настоящими ключами: имена с подчёркиванием (_flame, _book_open) Jinja не импортирует,
+   а незнакомый ключ ui_icon молча подставляет пламя. Значок серии — тот же, что «Неделя подряд» в «Я». #}
+{% from "u2/_icons.html" import subject_icon, ui_icon, badge_icon %}
+{# Превью «Сегодня»: три трека — младшая школа, средняя и экзамены. Активен первый: сразу видно, что дело не только в ОГЭ и ЕГЭ.
+   Иконки предметов — теми же макросами, что в кабинете: в icon лежит настоящий id предмета или экзамена. #}
+{% set tracks = [
+  {"id": "g34", "tab": "3–4 класс", "grade": "4 класс", "plan": "План на день", "icon": "math", "name": "Математика", "topic": "Доли и дроби",
+   "minutes": "5 мин", "theory": "Разобраться за 2 мин", "done_icon": "russian", "done_name": "Русский язык"},
+  {"id": "g58", "tab": "5–8 класс", "grade": "8 класс", "plan": "План на день", "icon": "phys", "name": "Физика", "topic": "Волна и частота",
+   "formula": "λ = v / ν", "minutes": "5 мин", "theory": "Разобраться", "done_icon": "geom", "done_name": "Геометрия"},
+  {"id": "g911", "tab": "9–11 · ОГЭ/ЕГЭ", "grade": "11 класс", "plan": "ЕГЭ", "icon": "ege-inf-2026", "name": "Информатика ЕГЭ", "topic": "№ 15",
+   "minutes": "10 мин", "forecast": "Прогноз: 78 б.", "theory": "Разобраться", "done_icon": "ege-math-profile-2026", "done_name": "Математика профиль"},
+] %}
+{# «Решать» в превью ведёт на регистрацию; когда она закрыта, /join отвечает 404 — тогда ведём туда же, куда и кнопка «Написать» #}
+{% set solve_href = "/join" if open_signup else contact %}
 <section class="ld-hero">
-  <div>
-    <div class="eyebrow">ОГЭ и ЕГЭ · 15–30 минут в день</div>
-    <h1>Подготовка к ОГЭ и ЕГЭ, которая умещается в день</h1>
-    <p class="lead">План на сегодня по выбранным экзаменам. Номера решаются на сайте, прогноз балла обновляется после попытки.
+  <div class="ld-hero-copy">
+    {# span-ы держат каждую фразу целиком: на узком экране eyebrow переносится по разделителям, а не внутри «15–30 мин в день» #}
+    <div class="eyebrow ld-eyebrow"><span>3–11 классы ·</span> <span>ОГЭ и ЕГЭ ·</span> <span>15–30 мин в день</span></div>
+    <h1>Учёба без <span class="ld-keep">зубрёжки —</span> с 3 класса до ОГЭ и ЕГЭ</h1>
+    <p class="lead">Каждый день — короткий план по классу или экзамену: сначала понятный разбор темы, потом практика с проверкой ответа.
       Бесплатно и без рекламы.</p>
-    <div class="row">
-      {% if open_signup %}<a class="btn btn-big" href="/join">Начать бесплатно →</a>{% endif %}
-      {% if contact and not open_signup %}<a class="btn btn-big" href="{{ contact }}" target="_blank" rel="noopener">Написать →</a>{% endif %}
-      <a class="btn btn-big btn-ghost" href="#how">Как это устроено</a>
+    <div class="row ld-cta">
+      {% if open_signup %}<a class="btn btn-big ld-cta-primary" href="/join">Начать бесплатно →</a>
+      <a class="btn btn-big ld-cta-ghost" href="/family/new-child">Аккаунт для ребёнка</a>{% endif %}
+      {% if contact and not open_signup %}<a class="btn btn-big ld-cta-primary" href="{{ contact }}" target="_blank" rel="noopener">Написать →</a>{% endif %}
     </div>
-    <p class="small muted">Если тебе меньше 14 лет, аккаунт заводит родитель{% if open_signup %}, кнопка ниже{% endif %}.</p>
+    <p class="ld-cta-note">С 14 лет ученик регистрируется сам, до 14 — через родителя · <a href="#how">Как это устроено ↓</a></p>
   </div>
-  <div class="ld-hero-card" aria-hidden="true"><b>Сегодня</b><span>Следующий шаг: номер, который решается здесь</span></div>
+  <div class="ld-preview-wrap">
+    <section class="ld-preview" aria-label="Пример плана на день">
+      <div class="ld-tracks" role="tablist" aria-label="Класс или экзамен" data-ld-tracks>
+        {% for t in tracks %}
+        <button type="button" class="ld-track" role="tab" id="ld-tab-{{ t.id }}" aria-controls="ld-panel-{{ t.id }}" aria-selected="{{ 'true' if loop.first else 'false' }}"{% if not loop.first %} tabindex="-1"{% endif %}>{{ t.tab }}</button>
+        {% endfor %}
+      </div>
+      {% for t in tracks %}
+      <div class="ld-panel" id="ld-panel-{{ t.id }}" role="tabpanel" aria-labelledby="ld-tab-{{ t.id }}"{% if not loop.first %} hidden{% endif %}>
+        <div class="ld-today">
+          <div>
+            <p class="ld-kicker">Сегодня</p>
+            <p class="ld-track-title"><span class="ld-keep">{{ t.grade }} ·</span> {{ t.plan }}</p>
+          </div>
+          <span class="ld-streak">{{ badge_icon('streak_7') }}<span>7 дн.</span></span>
+        </div>
+        <div class="ld-goal">
+          <div class="ld-goal-row"><span>Цель дня</span><b class="ld-count">4 из 6</b></div>
+          <div class="ld-segs" role="progressbar" aria-label="Цель дня" aria-valuemin="0" aria-valuemax="6" aria-valuenow="4">{% for i in range(6) %}<i class="{{ 'on' if i < 4 }}"></i>{% endfor %}</div>
+        </div>
+        <div class="ld-tasks">
+          <div class="ld-task">
+            {{ subject_icon(t.icon) }}
+            <div class="ld-task-body">
+              <div class="ld-task-top"><b>{{ t.name }}</b><span class="ld-chip">{{ t.minutes }}</span>{% if t.forecast %}<span class="ld-chip">{{ t.forecast }}</span>{% endif %}</div>
+              <p class="ld-topic">{{ t.topic }}{% if t.formula %} · <span class="ld-formula">{{ t.formula }}</span>{% endif %}</p>
+              <p class="ld-theory">{{ ui_icon('theory') }} <span>{{ t.theory }}</span></p>
+            </div>
+            {% if solve_href %}<a class="ld-solve" href="{{ solve_href }}"{% if not open_signup %} target="_blank" rel="noopener"{% endif %}>Решать →</a>{% else %}<span class="ld-solve">Решать →</span>{% endif %}
+          </div>
+          <div class="ld-task ld-task-done">
+            {{ subject_icon(t.done_icon) }}
+            <div class="ld-task-body"><b>{{ t.done_name }}</b></div>
+            <span class="ld-done">Готово · 3/3</span>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+      <p class="ld-preview-foot">Без рекламы · без монет · на телефоне и ПК</p>
+    </section>
+  </div>
 </section>
 
 <section class="ld-roles" id="how">
@@ -32,7 +91,8 @@
     <h2>Ученику</h2>
     <ul>
       <li><b>План на 15, 30 или больше минут.</b> Время выбираешь во вкладке «Я».</li>
-      <li>ОГЭ и ЕГЭ: выбираешь предметы, номера с генератором решаешь прямо на сайте.</li>
+      <li>Класс (3–11) или экзамен (ОГЭ/ЕГЭ): выбираешь свой путь, задания решаются прямо на сайте.</li>
+      <li>Подготовка к ОГЭ и ЕГЭ — по номерам в формате экзамена: генератор собирает задание, сайт сразу проверяет ответ.</li>
       <li>Прогноз балла по тому, что уже решал. Нерешённые номера прогноз не приукрашивает.</li>
       <li>Серия дней и достижения. Монет и лавки нет.</li>
       <li>Лаборатория опытов по физике: вопрос, измерение, закон.</li>
@@ -43,7 +103,7 @@
     <ul>
       <li>Ребёнку младше 14 лет аккаунт заводите вы: согласие и логин на одной странице.</li>
       <li>С 14 лет ученик регистрируется сам.</li>
-      <li>В кабинете видно выбранные экзамены, прогноз балла и занимался ли ребёнок.</li>
+      <li>В кабинете видно, по какому классу (3–11) или экзамену (ОГЭ/ЕГЭ) учится ребёнок, какой прогноз балла и занимался ли он.</li>
       <li>Дату экзамена можно не указывать, если он ещё не в этом году. План от этого не ломается.</li>
     </ul>
   </div>
@@ -52,17 +112,17 @@
 <section class="ld-steps">
   <h2>Как начать</h2>
   <ol>
-    <li><b>Аккаунт.</b> Если тебе есть 14, жми «Начать бесплатно». Если меньше, родитель открывает «Аккаунт для ребёнка».</li>
-    <li><b>Экзамены.</b> ОГЭ или ЕГЭ и предметы. Цель можно поменять позже.</li>
+    <li><b>Аккаунт.</b> {% if open_signup %}Если тебе есть 14, жми «Начать бесплатно». Если меньше, родитель открывает «Аккаунт для ребёнка».{% else %}С 14 лет ученик регистрируется сам, младше 14 лет аккаунт заводит родитель.{% endif %}</li>
+    <li><b>Класс (3–11) или экзамен (ОГЭ/ЕГЭ).</b> Выбираешь, куда идёшь, и предметы. Цель можно поменять позже.</li>
     <li><b>Минуты.</b> 15 или 30 в день, план «Сегодня» уложится в это время.</li>
-    <li><b>Номер и опыт.</b> Решаешь задание на сайте, при желании открываешь лабораторию.</li>
+    <li><b>Задание и опыт.</b> Сначала короткий разбор темы, потом задание с проверкой ответа. При желании открываешь лабораторию.</li>
   </ol>
   {% if open_signup %}<p><a class="btn" href="/family/new-child">Аккаунт для ребёнка →</a></p>{% endif %}
 </section>
 
 <section class="card ld-faq">
   <h2>Вопросы</h2>
-  <details><summary>Можно заниматься без репетитора?</summary><p>Да. План на день собирается сам из номеров, которые решаются на сайте.</p></details>
+  <details><summary>Можно заниматься без репетитора?</summary><p>Да. План на день собирается сам: короткий разбор темы и задания, которые решаются на сайте, с проверкой ответа.</p></details>
   <details><summary>Нужно что-то устанавливать?</summary><p>Нет. Сайт открывается в браузере, на компьютере и на телефоне.</p></details>
   <details><summary>Откуда прогноз балла?</summary><p>Из попыток по номерам выбранного экзамена. Пока номер не решён, сайт не делает вид, что он уже получается.</p></details>
   <details><summary>Какие данные о ребёнке нужны?</summary><p>Для регистрации по логину нужны имя или ник, класс и пароль. Младше 14 лет аккаунт создаёт родитель и даёт согласие на обработку данных. Телефон и почту в форме не просим.{% if oauth_providers %} Если ученик с 14 лет сам входит через Яндекс ID, почту получаем от Яндекса.{% endif %}</p></details>

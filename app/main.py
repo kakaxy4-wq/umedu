@@ -26,7 +26,7 @@ from markupsafe import Markup, escape
 from starlette.concurrency import run_in_threadpool
 
 from . import (account, art, auth, config, events, game, knowledge, levels, learning_path, oauth_providers,
-               oge_drill, parent_bot, primary, russian, season, students, subjects, theme, today,
+               oge_drill, parent_bot, primary, russian, season, students, subjects, theme, today, u2_theme,
                weekly)
 
 from .content.checks import CHECK_BY_ID, CHECKS, grade
@@ -449,6 +449,13 @@ def render(request, name, conn, user=None, **ctx):
                 ctx["pending_chem"] = conn.execute("SELECT COUNT(*) FROM chem_hw WHERE status = 'submitted'").fetchone()[0]
         else:
             students.touch(conn, user["id"])
+    elif config.UMEDU2 and not config.CHEM_SITE:
+        # Кабинет родителя (/family и страницы ребёнка с его панелью) получает ту же тему и сезонный
+        # дефолт, что и /u2; выбор лежит в cookie umedu_family_bg (POST /family/theme).
+        path = request.url.path
+        if path.startswith("/family") or (path.startswith("/parent/") and ctx.get("fam")):
+            ctx["family_theme"] = True
+            ctx.update(u2_theme.family_context(request.cookies.get(u2_theme.FAMILY_COOKIE)))
     return templates.TemplateResponse(request, name, ctx)
 
 

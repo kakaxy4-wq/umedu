@@ -1751,7 +1751,7 @@ def test_parent_telegram_report(client, monkeypatch):
     page = client.get("/family").text
     assert "Подключено" in page
     client.post("/family/telegram", data={"csrf": csrf, "action": "test"})
-    assert sent and sent[-1][0] == "555" and "👤 Миша" in sent[-1][1] and "занятий не было" in sent[-1][1]
+    assert sent and sent[-1][0] == "555" and "<b>Миша</b>" in sent[-1][1] and "занятий не было" in sent[-1][1]
     # воскресная рассылка — всем подключённым
     sent.clear()
     monkeypatch.setattr(config, "BASE_URL", "https://umedu.example")

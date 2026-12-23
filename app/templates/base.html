@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="ru" data-v="{{ v }}"{% if calm %} data-calm="1"{% endif %}{% if public_site %} data-site="public"{% endif %}>
+<html lang="ru" data-v="{{ v }}"{% if family_theme %} data-bg="{{ family_effective_bg }}" data-bg-choice="{{ family_bg_theme }}"{% if family_data_theme %} data-theme="{{ family_data_theme }}"{% endif %}{% endif %}{% if calm %} data-calm="1"{% endif %}{% if public_site %} data-site="public"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{{ site_name }}{% endblock %} · {{ site_name }}</title>
 {% if stage %}<meta name="robots" content="noindex, nofollow">{% endif %}
-{% if user %}<meta name="csrf" content="{{ user.csrf }}">{% endif %}
+{% if user %}<meta name="csrf" content="{{ user.csrf }}">{% elif fam %}<meta name="csrf" content="{{ fam.csrf }}">{% endif %}
 {% if logo %}<link rel="icon" href="{{ logo }}" type="image/svg+xml">{% else %}<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>{{ brand }}</text></svg>">{% endif %}
 {% if meta_description %}<meta name="description" content="{{ meta_description }}">{% endif %}
 {% block cm_head %}<link rel="stylesheet" href="/static/vendor/codemirror/codemirror.css?v={{ v }}">{% endblock %}
@@ -14,6 +14,8 @@
 {% if umedu2 %}<link rel="stylesheet" href="/static/css/umedu-auth.css?v={{ v }}">{% endif %}
 {# общий каркас двухколоночной раскладки десктопа (кабинет родителя, 1.6.9); без umedu класса two-col-page нет #}
 {% if umedu2 %}<link rel="stylesheet" href="/static/css/layout.css?v={{ v }}">{% endif %}
+{% if family_theme %}<link rel="stylesheet" href="/static/css/u2-themes.css?v={{ v }}">
+<script src="/static/js/u2.js?v={{ v }}"></script>{% endif %}
 {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -138,6 +140,8 @@
 <script src="/static/js/runner.js?v={{ v }}"></script>
 <script src="/static/js/app.js?v={{ v }}"></script>
 {% block scripts %}{% endblock %}
+{% if family_theme %}<div class="u2-garland" aria-hidden="true"></div>
+<div class="u2-snow" aria-hidden="true"></div>{% endif %}
 {% if umedu2 and not chem_site %}<footer class="site-foot"><nav aria-label="О сайте"><a href="/about">О проекте</a><a href="/terms">Условия</a><a href="/privacy">Конфиденциальность</a></nav></footer>{% endif %}
 <p class="app-version">umedu {{ app_version }}</p>
 </body>

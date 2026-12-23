@@ -137,3 +137,64 @@ def test_subject_layout_in_browser(client, monkeypatch):
             assert page.locator(".subject-progress").first.bounding_box()["height"] == 6
             assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
         browser.close()
+
+
+def test_ny_card_text_contrast_rules():
+    themes = (APP / "static/css/u2-themes.css").read_text()
+    assert len(themes.encode()) <= 30000
+    # карточки на тёмном новогоднем фоне — тёмный текст
+    assert re.search(r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s*\{[^}]*color:\s*var\(--ink\)', themes)
+    # заголовки/ссылки внутри таких карточек — тёмные
+    assert re.search(
+        r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s+h2\s*,\s*'
+        r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s+h3\s*,\s*'
+        r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s+a\s*\{[^}]*color:\s*var\(--ink\)',
+        themes)
+    # вторичный текст внутри карточек — приглушённый тёмный
+    assert re.search(
+        r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s+p\s*,\s*'
+        r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s+label\s*,\s*'
+        r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s+span\s*\{[^}]*color:\s*#4A4766',
+        themes)
+    # элементы вне карточек на тёмном фоне — светлые
+    assert re.search(
+        r'html\[data-bg="ny"\]\s+main\s*>\s*h1\s*,\s*'
+        r'html\[data-bg="ny"\]\s+main\s*>\s*h2\s*,\s*'
+        r'html\[data-bg="ny"\]\s+main\s*>\s*p\s*,\s*'
+        r'html\[data-bg="ny"\]\s+main\s*>\s*a\s*\{[^}]*color:\s*#eef0ff',
+        themes)
+    assert re.search(
+        r'html\[data-bg="ny"\]\s+\.u2-back\s*,.*?'
+        r'html\[data-bg="ny"\]\s+\.u2-hint\s*,.*?'
+        r'html\[data-bg="ny"\]\s+\.u2-hint\s+a\s*\{[^}]*color:\s*rgba\(238\s*,\s*240\s*,\s*255\s*,\s*\.85\)',
+        themes, re.S)
+
+
+def test_ny_decor_layering_and_menu_zindex():
+    themes = (APP / "static/css/u2-themes.css").read_text()
+    # декор над фоном страницы, но под контентом
+    assert re.search(
+        r'html\[data-bg="ny"\]\s+\.u2-garland\s*,\s*html\[data-bg="ny"\]\s+\.u2-snow\s*\{[^}]*z-index:\s*0\b',
+        themes)
+    # контент поверх декора
+    assert re.search(r'html\[data-bg="ny"\]\s+main\s*\{[^}]*position:\s*relative[^}]*z-index:\s*2', themes)
+    assert re.search(r'html\[data-bg="ny"\]\s+\.u2-top\s*\{[^}]*position:\s*relative[^}]*z-index:\s*(\d{2})', themes)
+    # табы остаются fixed и тоже поверх декора
+    tabs_blocks = re.findall(r'html\[data-bg="ny"\]\s+\.u2-tabs\s*\{([^}]+)\}', themes)
+    assert tabs_blocks
+    assert any("position: fixed" in b and re.search(r'z-index:\s*([2-9])\b', b) for b in tabs_blocks)
+    # меню темы поверх табов/контента
+    menu_blocks = re.findall(r'\.u2-theme-menu\s*\{([^}]+)\}', themes)
+    assert any(re.search(r'z-index:\s*([5-9]\d|\d{3,})', b) for b in menu_blocks)
+
+
+def test_col_side_not_clipped():
+    # колонка не должна обрезаться своим скроллом/высотой
+    for name in ("app.css", "layout.css"):
+        css = (APP / f"static/css/{name}").read_text()
+        block = re.search(r'\.two-col\s*>\s*\.col-side\s*\{([^}]+)\}', css)
+        if not block:
+            continue
+        body = block.group(1)
+        assert "max-height" not in body, f"{name} .col-side must not set max-height"
+        assert "overflow-y" not in body, f"{name} .col-side must not set overflow-y"

@@ -74,7 +74,7 @@ html[data-bg="system"] body {
 html[data-bg="ny"] body { isolation: isolate; }
 .u2-garland, .u2-snow { display: none; pointer-events: none; }
 html[data-bg="ny"] .u2-garland,
-html[data-bg="ny"] .u2-snow { display: block; position: fixed; left: 0; right: 0; z-index: -1; }
+html[data-bg="ny"] .u2-snow { display: block; position: fixed; left: 0; right: 0; z-index: 0; }
 html[data-bg="ny"] .u2-garland {
   bottom: 0; height: 90px;
   background: url("/static/img/themes/garland.svg") repeat-x bottom center;
@@ -132,7 +132,7 @@ html[data-reduce-motion="1"] .u2-theme-tile { transition: none !important; }
   min-width: 220px; padding: 8px; margin: 0;
   background: var(--card); color: var(--text);
   border: 1px solid var(--line); border-radius: 14px;
-  box-shadow: var(--shadow); z-index: 40;
+  box-shadow: var(--shadow); z-index: 50;
 }
 .u2-theme-menu[hidden] { display: none !important; }
 .u2-theme-menu-title { margin: 4px 8px 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
@@ -221,3 +221,25 @@ html[data-reduce-motion="1"] .u2-theme-tile { transition: none !important; }
   .u2-theme-menu { right: -8px; min-width: 200px; }
   .u2-themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Новогодняя: читаемость поверх тёмного фона */
+html[data-bg="ny"] main { position: relative; z-index: 2; }
+html[data-bg="ny"] .u2-top { position: relative; z-index: 10; }
+html[data-bg="ny"] .u2-tabs { position: fixed; z-index: 8; }
+
+html[data-bg="ny"] .u2-card:not(.u2-next) { color: var(--ink); }
+html[data-bg="ny"] .u2-card:not(.u2-next) h2,
+html[data-bg="ny"] .u2-card:not(.u2-next) h3,
+html[data-bg="ny"] .u2-card:not(.u2-next) a { color: var(--ink); }
+html[data-bg="ny"] .u2-card:not(.u2-next) p,
+html[data-bg="ny"] .u2-card:not(.u2-next) label,
+html[data-bg="ny"] .u2-card:not(.u2-next) span { color: #4A4766; }
+
+html[data-bg="ny"] main > h1,
+html[data-bg="ny"] main > h2,
+html[data-bg="ny"] main > p,
+html[data-bg="ny"] main > a { color: #eef0ff; }
+html[data-bg="ny"] .u2-back,
+html[data-bg="ny"] .u2-back a,
+html[data-bg="ny"] .u2-hint,
+html[data-bg="ny"] .u2-hint a { color: rgba(238,240,255,.85); }

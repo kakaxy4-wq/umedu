@@ -241,3 +241,4 @@ html[data-bg="ny"] .u2-back,
 html[data-bg="ny"] .u2-back a,
 html[data-bg="ny"] .u2-hint,
 html[data-bg="ny"] .u2-hint a { color: rgba(238,240,255,.85); }
+html[data-bg] .u2-card:not(.u2-next) p.th-answer, html[data-bg] .th-answer, html[data-bg] .th-answer strong { color: #14112A; }

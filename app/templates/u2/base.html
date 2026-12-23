@@ -1,8 +1,8 @@
 <!doctype html>
 {#- Тема оформления приходит с сервера (app/u2_theme.py): data-bg — какая тема показана, data-bg-choice — явный выбор
-   ученика (пусто — ещё не выбирал, действует сезонный дефолт). data-theme — прежняя светлая/тёмная палитра u2.css
-   (calm и ny — light, dark — dark, system — без атрибута: палитра следует системе). Скрипт ничего не переключает
-   до отрисовки — вспышки (FOUC) нет. data-reduce-motion — «без анимации фона», ставит родитель. -#}
+   ученика (пусто: выбора ещё не было, действует сезонный дефолт). data-theme — светлая/тёмная палитра u2.css
+   (calm и ny — light, dark — dark, system — без атрибута: палитра как в системе). Скрипт ничего не переключает
+   до отрисовки, поэтому вспышки нет. data-reduce-motion — «без анимации фона», ставит родитель. -#}
 <html lang="ru" class="u2{% if junior %} junior{% endif %}"{% if junior and subject.grade not in (3, 4) %} data-school-stage="middle"{% endif %} data-bg="{{ u2_effective_bg|default('system') }}" data-bg-choice="{{ u2_bg_theme|default('') }}"{% if u2_data_theme|default('') %} data-theme="{{ u2_data_theme }}"{% endif %}{% if u2_reduce_motion|default(false) %} data-reduce-motion="1"{% endif %}>
 <head>
 <meta charset="utf-8">
@@ -29,9 +29,9 @@
     {% endfor %}
   </nav>
   <span class="u2-who">{{ student_name }}</span>
-  {# Быстрый переключатель темы: кнопка палитры и меню из 4 тем (u2.js). Без JavaScript спрятан — тема выбирается
-     плитками на «Я». Пункты — кнопки одной формы: если fetch не удалось, форма уходит на сервер сама, и сервер
-     вернёт на эту же страницу (next — свой адрес, u2_web._local_next). #}
+  {# Быстрый переключатель темы: кнопка палитры и меню из 4 тем (u2.js). Без JavaScript он спрятан: тему можно выбрать
+     плитками на «Я». Пункты — кнопки одной формы: если fetch не сработал, форма уйдёт на сервер сама,
+     и сервер вернёт на эту же страницу (next — свой адрес, u2_web._local_next). #}
   {% if user and user.role == 'student' %}
   <div class="u2-tmenu" data-u2-theme>
     <button type="button" class="u2-theme-btn" aria-label="Выбрать тему" title="Тема оформления" aria-haspopup="true" aria-expanded="false" aria-controls="u2-theme-menu">
@@ -51,7 +51,7 @@
 <main class="u2-main{% block main_class %}{% endblock %}">
 {% block content %}{% endblock %}
 </main>
-{# Декор новогодней темы (u2-themes.css): гирлянда внизу окна и падающий снег — за содержимым, кликов не ловят.
+{# Декор новогодней темы (u2-themes.css): гирлянда внизу окна и падающий снег. Они за содержимым и клики не ловят.
    В остальных темах спрятаны; на страницах заданий (.u2-task-page на main) приглушены. #}
 <div class="u2-garland" aria-hidden="true"></div>
 <div class="u2-snow" aria-hidden="true"></div>

@@ -51,7 +51,7 @@
 <div class="u2-start-grid">
   <a class="u2-card u2-link" href="/u2/start?step=ОГЭ"><h2>ОГЭ</h2><p>9 класс</p></a>
   <a class="u2-card u2-link" href="/u2/start?step=ЕГЭ"><h2>ЕГЭ</h2><p>11 класс</p></a>
-  <a class="u2-card u2-link" href="/u2/start?step=Переводной"><h2>Переводные</h2><p>в 8 и 9 классы — по формату сильных школ</p></a>
+  <a class="u2-card u2-link" href="/u2/start?step=Переводной"><h2>Переводные</h2><p>в 8 и 9 классы, по формату сильных школ</p></a>
 </div>
 {% endif %}
 {% else %}
@@ -62,7 +62,7 @@
 {% endif %}
 <h1 class="u2-h1">{{ step }}: какой предмет?</h1>
 <p class="u2-hint">Цель можно поменять в любой момент.</p>
-<p class="u2-hint">Даты — {{ 'по проекту расписания' if schedule.status == 'project' else 'по расписанию' }} {{ schedule.year }} года{% if schedule.status == 'project' %}, могут измениться{% endif %}.</p>
+<p class="u2-hint">Даты: {{ 'по проекту расписания' if schedule.status == 'project' else 'по расписанию' }} {{ schedule.year }} года{% if schedule.status == 'project' %}, могут измениться{% endif %}.</p>
 {% if grade in (7, 8, 10) %}
 <p class="u2-hint">Справочник знает только {{ schedule.year }} год. Если экзамен позже, дату можно не указывать: план и прогноз без неё работают.</p>
 {% endif %}
@@ -89,7 +89,7 @@
     <label>Дата экзамена <input type="date" name="exam_date" value="{% if e.id in mine %}{{ mine[e.id].exam_date or '' }}{% elif grade not in (7, 8, 10) and e.dates %}{{ e.dates[0] }}{% endif %}"></label>
     <button class="u2-btn">{{ 'Сохранить' if e.id in mine else 'Выбрать' }}</button>
   </div>
-  {% if e.dates|length > 1 or e.note %}<p class="u2-hint">{{ e.note or 'Дни: ' ~ e.days ~ ' — какой из них, скажут в школе' }}.</p>{% endif %}
+  {% if e.dates|length > 1 or e.note %}<p class="u2-hint">{{ e.note or 'Дни: ' ~ e.days ~ '. Какой из них, скажут в школе' }}</p>{% endif %}
 </form>
 {% endif %}
 {% endfor %}

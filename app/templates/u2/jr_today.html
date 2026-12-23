@@ -113,7 +113,7 @@
 {# связка с переводным в 9 класс (1.6.11): только у восьмиклассника на младшем пути; остальным perevod пусто #}
 {% if perevod %}<section class="u2-card jr-perevod{% if perevod.mock.open %} is-open{% endif %}" aria-labelledby="jr-perevod-h">
   <div class="u2-card-head"><h2 id="jr-perevod-h" class="u2-title">{{ subject_icon('perevod') }} <span>Переводной в 9 класс</span></h2><span class="u2-chip">{{ 'доступен' if perevod.mock.open else 'сдан' }}</span></div>
-  <p class="jr-perevod-note">Математика, весной. Школьный план — как шёл, а раз в неделю — короткая проверка: {{ perevod.mock.count }} заданий по темам, {{ perevod.mock.minutes }} минут, без подсказок.</p>
+  <p class="jr-perevod-note">Математика, весной. Школьный план как шёл, а раз в неделю короткая проверка: {{ perevod.mock.count }} заданий по темам, {{ perevod.mock.minutes }} минут, без подсказок.</p>
   <p class="jr-perevod-fc">{{ perevod.fc_line }}</p>
   <div class="jr-subject-actions">
     {% if perevod.mock.open and user.role == 'student' %}<a class="u2-btn" href="/u2/perevod/mock">Мини-пробник · {{ perevod.mock.minutes }} минут</a>
@@ -167,7 +167,7 @@
   </div>
   {% if day.minutes_total %}<span class="goal-time">≈ {{ day.minutes_total }} мин</span>{% endif %}
   {% if side %}
-  <p class="side-note desk-only">{% if day.finished %}План на сегодня выполнен{% if can_more %} — можно взять ещё задание, кнопка «Ещё» слева{% endif %}.{% else %}Осталось {{ side.left }} {{ side.left_word }}{% if side.minutes %} · около {{ side.minutes }} мин{% endif %}.{% endif %}</p>
+  <p class="side-note desk-only">{% if day.finished %}План на сегодня выполнен{% if can_more %}. Можно взять ещё задание, кнопка «Ещё» слева{% endif %}.{% else %}Осталось {{ side.left }} {{ side.left_word }}{% if side.minutes %} · около {{ side.minutes }} мин{% endif %}.{% endif %}</p>
   {% endif %}
 </div>
 {% if side %}
@@ -178,17 +178,17 @@
   <div class="u2-week" role="img" aria-label="На этой неделе {{ a.week_days }} {{ a.week_word }} с занятиями из 7">
     {% for d in a.week %}<span class="{{ 'on' if d }}{{ ' now' if loop.index0 == a.weekday }}">{{ ['пн','вт','ср','чт','пт','сб','вс'][loop.index0] }}</span>{% endfor %}
   </div>
-  <p class="side-note">{% if a.today %}Сегодня уже занимался — серия продолжается.{% elif a.streak %}Одно задание сегодня — и серия продолжится.{% else %}Одно задание сегодня — и серия начнётся.{% endif %}</p>
+  <p class="side-note">{% if a.today %}Сегодня уже занимался, серия продолжается.{% elif a.streak %}Одно задание сегодня, и серия продолжится.{% else %}Одно задание сегодня, и серия начнётся.{% endif %}</p>
 </section>
 {% if side.reviews.rows %}
 <section class="u2-card side-card desk-only" aria-labelledby="side-reviews">
   <h2 class="side-h" id="side-reviews">Повторы</h2>
   <ul class="side-reviews">
     {% for r in side.reviews.rows %}
-    <li><b>{{ r.when }}</b><span>{{ r.count }} {{ r.count_word }}{% if r.titles %} · {{ r.titles }}{% endif %}{% if r.today %} — уже в плане{% endif %}</span></li>
+    <li><b>{{ r.when }}</b><span>{{ r.count }} {{ r.count_word }}{% if r.titles %} · {{ r.titles }}{% endif %}{% if r.today %}, уже в плане{% endif %}</span></li>
     {% endfor %}
   </ul>
-  <p class="side-note">Задание с ошибкой вернётся завтра, дальше — через 1, 3 и 7 дней после каждого верного ответа.{% if side.reviews.more %} В расписании ещё {{ side.reviews.more }}.{% endif %}</p>
+  <p class="side-note">Задание с ошибкой вернётся завтра, дальше через 1, 3 и 7 дней после каждого верного ответа.{% if side.reviews.more %} В расписании ещё {{ side.reviews.more }}.{% endif %}</p>
 </section>
 {% endif %}
 <section class="u2-card side-card desk-only" aria-labelledby="side-how">

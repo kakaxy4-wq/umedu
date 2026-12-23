@@ -10,15 +10,15 @@
 <form method="post" action="/signup-teacher" class="stack">
   <label>Как к вам обращаться
     <input name="name" value="{{ form.name or '' }}" required maxlength="60" autocomplete="off" placeholder="Анна Сергеевна"></label>
-  <label>Логин — латиница, нужен для входа
+  <label>Логин: латиница, нужен для входа
     <input name="login" value="{{ form.login or '' }}" required maxlength="32" autocomplete="off" autocapitalize="off" placeholder="anna.teacher"></label>
-  <label>Пароль — не меньше 6 символов
+  <label>Пароль: не меньше 6 символов
     <input name="password" type="password" required minlength="6" placeholder="{{ suggested }}"></label>
   <label class="check"><input type="checkbox" name="consent" value="1" required>
     Согласен(а) на обработку данных преподавателя (ст. 6 закона № 152-ФЗ).</label>
   <input name="website" value="" tabindex="-1" autocomplete="off" aria-hidden="true" class="off-screen">
   <button class="btn">Создать кабинет</button>
 </form>
-<p class="small muted">Уже есть кабинет — <a href="/login">войдите</a>. Код приглашения для учеников будет в
+<p class="small muted">Уже есть кабинет? <a href="/login">Войдите</a>. Код приглашения для учеников будет в
   кабинете: ученик вводит его при регистрации или на странице «Присоединиться к группе».</p>
 {% endblock %}

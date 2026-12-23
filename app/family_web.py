@@ -24,7 +24,6 @@ def welcome(request: Request, conn=Depends(get_db)):
     return render(request, "landing.html", conn, None, contact=config.CONTACT, student_name="")
 
 
-# ------------------------------------------------------------------ родителям: прогресс по секретной ссылке
 def _parent_student(conn, token):
     st = students.by_parent_token(conn, token)
     if not st:
@@ -50,9 +49,10 @@ def parent_page(token: str, request: Request, conn=Depends(get_db)):
 
 
 def _u2_cards(conn, sid, st=None):
-    """umedu 2.0 для родителя: прогноз, цель, дни до экзамена, слабые номера и активность за неделю — только
-    при включённом флаге. Переводной в 9 класс у восьмиклассника на младшем пути (связка, 1.6.11) считает отдельная
-    карточка perevod.parent_view — здесь этот экзамен пропускаем, чтобы карточка не дублировалась."""
+    """umedu 2.0 для родителя: прогноз, цель, дни до экзамена, слабые номера и активность за неделю.
+    Показываем только при включённом флаге. Переводной в 9 класс у восьмиклассника на младшем пути
+    (связка 1.6.11) считает отдельная карточка perevod.parent_view, здесь этот экзамен пропускаем,
+    чтобы карточка не дублировалась."""
     if not config.UMEDU2:
         return []
     from . import u2_web                      # импорт здесь: u2_web сам импортирует main
@@ -98,18 +98,18 @@ def _parent_ctx(conn, st):
     jr = None
     school = None
     school_title = "Начальная школа"
-    school_lead = "Математика, русский язык и окружающий мир. ОГЭ, программирование и интерактивные модели этому классу не показываются."
+    school_lead = "Математика, русский язык и окружающий мир. ОГЭ, программирование и модели этому классу не показываются."
     if is_primary:
         from . import primary as primary_mod
         jr = primary_mod.summary(conn, sid, st["grade"])
-        school_lead = primary_mod.subjects_line(st["grade"]) + ". ОГЭ, программирование и интерактивные модели этому классу не показываются."
+        school_lead = primary_mod.subjects_line(st["grade"]) + ". ОГЭ, программирование и модели этому классу не показываются."
         if config.UMEDU2 and not config.CHEM_SITE:
             school = primary_mod.school_view(conn, sid, st["grade"])   # 3 классу — None, блок не показываем
     elif is_junior:
         from . import junior as junior_mod
         jr = junior_mod.summary(conn, sid, st["grade"])
         school_title = "Младший путь"
-        school_lead = "Математика и русский, без ОГЭ и ЕГЭ. Каждый день — короткие задания и шаг «Разобраться»."
+        school_lead = "Математика и русский, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»."
     return dict(st=st, aid=learn_aid.parent_block(conn, sid), me=game.stats(conn, sid), lessons=lessons, states=states,
                 u2=_u2_cards(conn, sid, st),
                 # переводной в 9 класс (связка 1.6.11): карточка у восьмиклассника на младшем пути, остальным None
@@ -134,7 +134,6 @@ def parent_certificate(token: str, kind: str, ref: str, request: Request, conn=D
                   back_url="/parent/%s" % token)
 
 
-# ------------------------------------------------------------------ кабинет родителя со своим входом (app/family.py)
 def _client_ip(request):
     return request.headers.get("x-real-ip") or (request.client.host if request.client else "?")
 
@@ -214,7 +213,7 @@ def family_login(request: Request, username: str = Form(""), password: str = For
             return resp
         auth.register_fail(ip)
         return render(request, "family/login.html", conn, None,
-                      error="Неверный логин или пароль. Если вы ученик — откройте вход для учеников (вкладка «Я ученик»).")
+                      error="Неверный логин или пароль. Если вы ученик, откройте вход для учеников (вкладка «Я ученик»).")
     resp = back("/family")
     family.set_cookie(resp, family.create_session(conn, pid))
     return resp
@@ -425,7 +424,7 @@ def family_delete(request: Request, password: str = Form(""), confirm: str = For
     fam = _family_only(request, conn)
     family.check_csrf(fam, csrf)
     if confirm != "1":
-        return _parent_delete_page(request, conn, fam, error="Подтвердите удаление — поставьте галочку.")
+        return _parent_delete_page(request, conn, fam, error="Подтвердите удаление: поставьте галочку.")
     stored = conn.execute("SELECT password_hash FROM parents WHERE id = ?", (fam["id"],)).fetchone()
     if not account.password_ok(stored["password_hash"] if stored else "", password):
         return _parent_delete_page(request, conn, fam, error="Неверный пароль.")
@@ -455,7 +454,7 @@ def family_child_delete(sid: int, request: Request, password: str = Form(""), co
     if not st["minor"]:
         raise HTTPException(403, "Ученик с 14 лет удаляет аккаунт сам.")
     if confirm != "1":
-        return _parent_delete_page(request, conn, fam, child=st, error="Подтвердите удаление — поставьте галочку.")
+        return _parent_delete_page(request, conn, fam, child=st, error="Подтвердите удаление: поставьте галочку.")
     stored = conn.execute("SELECT password_hash FROM parents WHERE id = ?", (fam["id"],)).fetchone()
     if not account.password_ok(stored["password_hash"] if stored else "", password):
         return _parent_delete_page(request, conn, fam, child=st, error="Неверный пароль.")
@@ -464,7 +463,6 @@ def family_child_delete(sid: int, request: Request, password: str = Form(""), co
     return render(request, "account/deleted.html", conn, None, fam=fam, parent=False, child_name=name)
 
 
-# ------------------------------------------------------------------ родитель заводит аккаунт ребёнку (младше 14 — только так)
 def _new_child_page(request, conn, fam, error=None, form=None):
     return render(request, "family/new_child.html", conn, None, fam=fam, grades=students.signup_grades(), error=error,
                   form=form or {}, suggested=students.generate_password())

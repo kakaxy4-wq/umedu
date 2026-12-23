@@ -8,7 +8,7 @@
   {% if project.image_path %}<img src="/files/project/{{ project.id }}/image" alt="" class="cover">{% endif %}
   {% if project.description %}<p class="lead pre-line">{{ project.description }}</p>{% endif %}
   {% if project.code %}
-  <h2>Код — нажми «▶ Запустить»</h2>
+  <h2>Код: нажми «▶ Запустить»</h2>
   {{ codebox(project.code) }}
   {% endif %}
   {% if project.file_name %}<p><a class="btn" href="/files/project/{{ project.id }}/file">📥 Скачать {{ project.file_name }}</a></p>{% endif %}

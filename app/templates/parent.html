@@ -21,7 +21,7 @@
   <p>Вы вошли в кабинет родителя как <b>{{ fam.display_name }}</b>. Добавить {{ st.display_name }} в ваш кабинет?</p>
   <form method="post" action="/parent/{{ token }}/link">{{ fam_csrf(fam) }}<button class="btn btn-small">{{ ui_icon('plus') }} <span>Добавить в мой кабинет</span></button></form>
   {% else %}
-  <p><b>Сохраните доступ:</b> заведите кабинет родителя — вход по логину и паролю, все дети в одном месте, ссылку больше не потеряете.</p>
+  <p><b>Сохраните доступ:</b> заведите кабинет родителя. Вход по логину и паролю, все дети в одном месте, ссылку больше не потеряете.</p>
   <a class="btn btn-small" href="/parent/{{ token }}/account">{{ ui_icon('family') }} <span>Завести кабинет</span></a> <a class="small" href="/family/login">У меня уже есть кабинет</a>
   {% endif %}
 </section>
@@ -32,7 +32,7 @@
 {% if primary and jr %}
 <section class="card">
   <h2>{{ school_title or "Начальная школа" }}</h2>
-  <p>{{ school_lead or "Математика, русский язык и окружающий мир. ОГЭ, программирование и интерактивные модели этому классу не показываются." }}</p>
+  <p>{{ school_lead or "Математика, русский язык и окружающий мир. ОГЭ, программирование и модели этому классу не показываются." }}</p>
   <ul class="parent-subjects">
     {% for s in jr.subjects %}<li>{{ subject_icon(s.id) }} <span>{{ s.title }}{% if s.total %}: верно {{ s.done }} из {{ s.total }}{% endif %}</span></li>{% endfor %}
   </ul>
@@ -46,7 +46,7 @@
 <section class="card desk-only" aria-labelledby="child-activity">
   <h2 id="child-activity">Занимался на сайте за 2 недели · {{ activity|selectattr('on')|list|length }} дн. из 14</h2>
   <div class="act-days">{% for a in activity %}<span class="act-day {{ 'on' if a.on }}" title="{{ a.day.strftime('%d.%m') }}">{{ a.day.day }}</span>{% endfor %}</div>
-  <p class="small muted">Хороший ритм — 4–5 дней в неделю по 10–15 минут.</p>
+  <p class="small muted">Хороший ритм: 4–5 дней в неделю по 10–15 минут.</p>
 </section>
 {% endif %}
 </div>
@@ -55,7 +55,7 @@
 {% if school and fam %}
 <section class="card jr-school">
   <h2>Что сейчас проходим в школе?</h2>
-  <p class="muted">{{ school.program.title }} · {{ school.quarter_title }}. Выбери тему — задания в кабинете ребёнка будут по ней.</p>
+  <p class="muted">{{ school.program.title }} · {{ school.quarter_title }}. Выбери тему, и задания в кабинете ребёнка будут по ней.</p>
   {% for s in school.subjects %}
   <form method="post" action="/family/child/{{ st.id }}/topic" class="jr-focus">
     {{ fam_csrf(fam) }}
@@ -95,7 +95,7 @@
   {% if pw_state == 'ok' %}<p class="pill ok" role="status">Пароль изменён. Передайте его ребёнку.</p>{% elif pw_state == 'short' %}<p class="pill bad" role="alert">Пароль должен быть не короче 6 символов.</p>{% endif %}
   <form method="post" action="/family/child/{{ st.id }}/password" class="stack" data-confirm="Сменить пароль для {{ st.display_name }}?">
     {{ fam_csrf(fam) }}
-    <label>Новый пароль — не меньше 6 символов
+    <label>Новый пароль: не меньше 6 символов
       <input name="password" type="password" required minlength="6" maxlength="128" autocomplete="new-password" autocapitalize="off"></label>
     <button class="btn btn-small">Сменить пароль</button>
   </form>
@@ -145,7 +145,7 @@
   <section class="card">
     <div class="mini-stats">
       <div><b>{{ me.xp }}</b><small>трофеев 🏆</small></div>
-      <div><b>{{ me.best_streak }}</b><small>дней подряд — рекорд</small></div>
+      <div><b>{{ me.best_streak }}</b><small>дней подряд, рекорд</small></div>
       <div><b>{{ certs|length }}</b><small>сертификатов</small></div>
     </div>
   </section>
@@ -157,7 +157,7 @@
 <section class="card">
   <div class="eyebrow">📆 Занимался на сайте за 2 недели · {{ activity|selectattr('on')|list|length }} дн. из 14{% if plans %} · план дня выполнен {{ plans }} раз{% endif %}</div>
   <div class="act-days">{% for a in activity %}<span class="act-day {{ 'on' if a.on }}" title="{{ a.day.strftime('%d.%m') }}">{{ a.day.day }}</span>{% endfor %}</div>
-  <p class="small muted">Хороший ритм — 4–5 дней в неделю по 10–15 минут: на сайте для этого есть «План на сегодня».</p>
+  <p class="small muted">Хороший ритм: 4–5 дней в неделю по 10–15 минут. На сайте для этого есть «План на сегодня».</p>
 </section>
 
 {% if fc %}{{ oge_forecast(fc, False) }}{% endif %}
@@ -171,7 +171,7 @@
     {% if c.goal is not none %} · цель {% if k == 'grade' %}«{{ c.goal }}»{% else %}{{ c.goal }}{% endif %}{% if c.gap <= 0 %} — <b>достигнута</b>{% endif %}{% endif %}</p>{% endif %}
   {{ self_note(c.fc) }}
   <p class="small">Заданий за неделю: {{ c.week }}.{% if c.weak %} Что подтянуть: {% for w in c.weak %}{% if c.themed %}{{ w.title|lcfirst }}{% else %}{{ w.label }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}.{% endif %}</p>
-  {% if c.attempts < 20 %}<p class="small muted">Прогноз пока грубый: решено заданий — {{ c.attempts }}. С каждой попыткой он точнее.</p>{% endif %}
+  {% if c.attempts < 20 %}<p class="small muted">Прогноз пока грубый: решено заданий {{ c.attempts }}. С каждой попыткой он точнее.</p>{% endif %}
 </section>
 {% endfor %}
 
@@ -285,7 +285,7 @@
 {% if in_family %}
 <form method="post" action="/family/child/{{ st.id }}/unlink" class="muted small" data-confirm="Убрать {{ st.display_name }} из кабинета? Вернуть можно по ссылке от преподавателя.">{{ fam_csrf(fam) }}<button class="btn btn-small btn-ghost">Убрать из моего кабинета</button></form>
 {% else %}
-<p class="muted small">Эту страницу видят только те, у кого есть ссылка. Если ссылка попала не туда — попросите преподавателя сделать новую, старая перестанет работать.</p>
+<p class="muted small">Эту страницу видят только те, у кого есть ссылка. Если ссылка попала не туда, попросите преподавателя сделать новую: старая перестанет работать.</p>
 {% endif %}
 </div>
 </div>

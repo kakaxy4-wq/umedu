@@ -8,7 +8,7 @@
   {% if grade_locked %}
   <p class="u2-hint">Класс: {{ subject.grade }}. Меняет родитель в своём кабинете.</p>
   {% else %}
-  <p class="u2-hint">3 и 4 класс — начальная школа. 5–8 — младший путь без ОГЭ (восьмиклассник выбирает сам). 9–11 — экзамены.</p>
+  <p class="u2-hint">3 и 4 класс: начальная школа. 5–8: младший путь без ОГЭ (восьмиклассник выбирает сам). 9–11: экзамены.</p>
   <form method="post" action="/u2/me/grade" class="u2-seg">
     <input type="hidden" name="csrf" value="{{ user.csrf }}">
     {% for g, title in grades.items() %}
@@ -45,7 +45,7 @@
 </section>
 <section class="u2-card">
   <h2>Время на подготовку</h2>
-  <p class="u2-hint">Сколько минут в день — план «Сегодня» уложится в это время. На один предмет — не больше 15 минут, вместе с теорией: понемногу каждый день.</p>
+  <p class="u2-hint">Сколько минут в день, столько займёт план «Сегодня». На один предмет не больше 15 минут вместе с теорией: понемногу каждый день.</p>
   <form method="post" action="/u2/me/minutes" class="u2-seg">
     <input type="hidden" name="csrf" value="{{ user.csrf }}">
     {% for m in choices %}<button name="minutes" value="{{ m }}" aria-pressed="{{ 'true' if m == minutes else 'false' }}"{% if user.role != 'student' %} disabled{% endif %}>{{ m }} мин</button>{% endfor %}
@@ -53,13 +53,13 @@
 </section>
 <section class="u2-card">
   <h2>Как это работает</h2>
-  <p class="u2-hint"><a href="/u2/how">Как считается прогноз и план на день</a> — простыми словами, с примером.</p>
+  <p class="u2-hint"><a href="/u2/how">Как считается прогноз и план на день</a>: простыми словами, с примером.</p>
 </section>
 {% endif %}
 {% include "u2/_badges.html" %}
 <section class="u2-card" id="design">
   <h2>Оформление</h2>
-  <p class="{{ 'jr-lead' if junior else 'u2-hint' }}">Тема — для этого аккаунта на любом устройстве. Пока не выбрал: с 15 декабря по 14 января — новогодняя, в другое время — как в системе.</p>
+  <p class="{{ 'jr-lead' if junior else 'u2-hint' }}">Тема привязана к аккаунту на любом устройстве. Если не выбирал: с 15 декабря по 14 января новогодняя, в остальное время как в системе.</p>
   {% include "u2/_themes.html" %}
 </section>
 {% if user.role == 'student' %}
@@ -78,7 +78,7 @@
   {% if subject.minor %}
   <p class="u2-hint">Удалить аккаунт может родитель. <a href="/account">Подробнее</a></p>
   {% else %}
-  <p class="u2-hint"><a href="/account/delete">Удалить аккаунт</a> — вместе с ответами, прогрессом и проектами.</p>
+  <p class="u2-hint"><a href="/account/delete">Удалить аккаунт</a>: вместе с ответами, прогрессом и проектами.</p>
   {% endif %}
 </section>
 {% endif %}

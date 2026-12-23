@@ -44,9 +44,9 @@ def signup_teacher(request: Request, name: str = Form(""), login: str = Form("")
     if not name:
         return again("Напишите, как к вам обращаться.")
     if not students.valid_login(login):
-        return again("Логин — латиница, цифры, точка, дефис, 2–32 символа.")
+        return again("Логин: латиница, цифры, точка, дефис, 2–32 символа.")
     if len(password) < 6:
-        return again("Пароль — хотя бы 6 символов.")
+        return again("Пароль: хотя бы 6 символов.")
     if not consent:
         return again("Отметьте согласие на обработку данных.")
     error = None
@@ -77,7 +77,7 @@ def join_teacher(request: Request, code: str = Form(""), conn=Depends(get_db), u
     teacher_id = students.teacher_by_invite(conn, code)
     if not teacher_id:
         return render(request, "account/join_teacher.html", conn, user, ok=None,
-                      error="Код не найден. Проверьте буквы — их даёт преподаватель.", code=code)
+                      error="Код не найден. Проверьте буквы: их даёт преподаватель.", code=code)
     with conn:
         students.attach_student_to_teacher(conn, user["id"], teacher_id)
     return render(request, "account/join_teacher.html", conn, user,

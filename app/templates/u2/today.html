@@ -59,27 +59,27 @@
   <ol>
     {% for s in intro %}<li class="{{ 'done' if s.done }}">{% if s.done %}<span>{{ s.text }}</span>{% else %}<a href="{{ s.href }}">{{ s.text }}</a>{% endif %}{% if s.done %}<span class="u2-sr"> — готово</span>{% endif %}</li>{% endfor %}
   </ol>
-  <p class="u2-hint">Дальше каждый день здесь будет план на выбранное время — по нему прогноз растёт быстрее всего.</p>
+  <p class="u2-hint">Дальше каждый день здесь будет план на выбранное время. По нему прогноз растёт быстрее всего.</p>
 </section>
 {% endif %}
 <section class="u2-card u2-streak">
   <div><b class="u2-big">{{ act.streak }}</b> {{ 'день' if act.streak % 10 == 1 and act.streak % 100 != 11 else ('дня' if act.streak % 10 in (2, 3, 4) and act.streak % 100 not in (12, 13, 14) else 'дней') }} подряд
-    {% if not act.today %}<small>{% if act.streak %}реши одно задание сегодня — серия продолжится{% else %}начни серию: одно задание сегодня{% endif %}</small>{% endif %}</div>
+    {% if not act.today %}<small>{% if act.streak %}реши одно задание сегодня, серия продолжится{% else %}начни серию: одно задание сегодня{% endif %}</small>{% endif %}</div>
   <div class="u2-week" role="img" aria-label="Неделя: занимался {{ act.week_days }} из {{ act.goal }} дней цели">
     {% for d in act.week %}<span class="{{ 'on' if d }}{{ ' now' if loop.index0 == act.weekday }}">{{ ['пн','вт','ср','чт','пт','сб','вс'][loop.index0] }}</span>{% endfor %}
   </div>
-  <small>Цель недели: {{ act.goal }} дней — {% if act.week_days >= act.goal %}<b class="u2-ok">выполнена</b>{% else %}{{ act.week_days }} из {{ act.goal }}{% endif %}</small>
-  <p class="u2-hint"><a href="/u2/me#badges">Достижения</a> — серия дней и значки, без монет и лавки.</p>
+  <small>Цель недели: {{ act.goal }} дней. {% if act.week_days >= act.goal %}<b class="u2-ok">Выполнена</b>{% else %}{{ act.week_days }} из {{ act.goal }}{% endif %}</small>
+  <p class="u2-hint"><a href="/u2/me#badges">Достижения</a>: серия дней и значки, без монет и лавки.</p>
 </section>
 {% if lab_offer %}
 <section class="u2-card" data-lab-offer="{{ lab_offer.id }}">
   <div class="u2-card-head"><h2>Опыт: {{ lab_offer.title }}</h2><span class="u2-chip">№{{ lab_offer.task }}</span></div>
   <p>{{ lab_offer.question }}</p>
-  <p class="u2-hint">{{ lab_offer.exam_title }}, {{ lab_offer.task_title }} — номер проседает. Опыт на 15 минут, такое предложение не чаще раза в 3 дня.</p>
+  <p class="u2-hint">{{ lab_offer.exam_title }}, {{ lab_offer.task_title }}: номер проседает. Опыт на 15 минут, предлагаем его не чаще раза в 3 дня.</p>
   <a class="u2-btn" href="/u2/lab/{{ lab_offer.id }}">Начать опыт</a>
 </section>
 {% endif %}
-<p class="u2-hint"><a href="/u2/lab">Лаборатория опытов</a> — вопрос, измерение, закон. <a href="/u2/models">Интерактивные модели</a> — покрутить.</p>
+<p class="u2-hint"><a href="/u2/lab">Лаборатория опытов</a>: вопрос, измерение, закон. <a href="/u2/models">Интерактивные модели</a>: покрутить.</p>
 </div>
 <aside class="col-side" aria-label="Прогноз">
 <h2 class="u2-h2">Прогноз</h2>

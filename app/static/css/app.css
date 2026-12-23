@@ -1336,3 +1336,14 @@ html[data-site="public"] h1 { font-weight: 800; }
 .parent-aid { overflow-wrap: anywhere; }
 .parent-aid li + li { margin-top: 12px; }
 .parent-aid li p { white-space: pre-wrap; margin: 4px 0; }
+
+#prizes { color: var(--text); overflow-wrap: anywhere; }
+#prizes article { border-bottom: 1px solid var(--line); padding-bottom: 1rem; }
+#prizes input, #prizes button { max-width: 100%; color: var(--text); background: var(--card); }
+#prizes button { white-space: normal; border: 1px solid var(--text); }
+#prizes button:not(.btn-ghost) { background: var(--text); color: var(--card); }
+#prizes .ui-ico, .prize-badge .ui-ico { width: 1em; height: 1em; vertical-align: middle; }
+.prize-badge {
+  display: inline-block; align-self: flex-start; padding: .2em .6em; border-radius: 1em;
+  color: var(--text); background: var(--card); border: 1px solid var(--text); font-weight: 700;
+}

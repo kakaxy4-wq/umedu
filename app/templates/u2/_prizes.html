@@ -1,0 +1,21 @@
+{% from "u2/_icons.html" import ui_icon %}
+{% if prizes %}
+<section id="prizes" class="u2-card">
+  <h2>{{ ui_icon('gift') }} Приз от родителей</h2>
+  {% for prize in prizes %}
+  <article>
+    <h3>{{ prize.title }}</h3>
+    <p>Звёзды: {{ prize.current_stars }} / {{ prize.target_stars }} · {{ prize.pct }}%</p>
+    <progress max="100" value="{{ prize.pct }}" aria-label="Прогресс — {{ prize.title }}"></progress>
+    {% if prize.can_claim and user.role == 'student' %}
+    <form method="post" action="/u2/me/prizes/{{ prize.id }}/claim">
+      <input type="hidden" name="csrf" value="{{ user.csrf }}">
+      <button class="u2-btn ghost">Цель достигнута</button>
+    </form>
+    {% elif prize.status == 'claimed' %}
+    <p>Цель достигнута — родитель получил уведомление</p>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% endif %}

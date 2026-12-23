@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from . import (account, auth, certificates, config, family, forecast, game, learn_aid, parent_bot, perevod, primary,
-               russian, students, subjects, theme, u2_theme)
+               russian, students, subjects, theme, u2_gamification, u2_prizes, u2_theme)
 from .db import get_db
 from .content.checks import CHECK_BY_ID
 from .main import FamilyLogin, after_login, back, cert_signer, oge_progress, render
@@ -274,6 +274,7 @@ def family_home(request: Request, conn=Depends(get_db)):
     fam = _family_only(request, conn)
     today = config.today()
     week = (today - timedelta(days=6)).isoformat()
+    claimed = u2_prizes.claimed_counts_by_student(conn, fam["id"])
     kids, activity = [], []
     for st in family.children(conn, fam["id"]):
         sid = st["id"]
@@ -281,7 +282,7 @@ def family_home(request: Request, conn=Depends(get_db)):
         is_primary = students.is_primary_grade(st.get("grade"))
         subjects_line = primary.subjects_line(st["grade"]) if is_primary else ""
         kids.append({"st": st, "me": game.stats(conn, sid), "days": sum(1 for d in days if d >= week),
-                     "subjects_line": subjects_line,
+                     "subjects_line": subjects_line, "claimed_prizes": claimed.get(sid, 0),
                      "fc": forecast.forecast(oge_progress(conn, sid)) if "python" in subjects.of(st) else None,
                      # переводной в 9 класс — одна строка в карточке ребёнка; только у восьмиклассника на младшем пути
                      "perevod": perevod.parent_line(conn, sid, st, today)})
@@ -322,9 +323,51 @@ def family_child(sid: int, request: Request, conn=Depends(get_db)):
     st = family.child(conn, fam["id"], sid)
     grades = students.signup_grades() if config.UMEDU2 and not config.CHEM_SITE else None
     return render(request, "parent.html", conn, None, fam=fam, in_family=True, cert_base="/family/child/%d" % sid,
+                  prizes=u2_prizes.list_for_student(conn, sid, fam["id"], include_closed=True),
+                  prize_presets=u2_prizes.PRESETS, prize_stars=u2_gamification.total_stars(conn, sid),
+                  prize_err=u2_prizes.ERRORS.get(request.query_params.get("prize_err")),
                   gallery_on=account.granted(st), grade_choices=grades,
                   reduce_motion=u2_theme.get_prefs(conn, st["id"])["reduce_motion"],
                   pw_state=request.query_params.get("pw", ""), **_parent_ctx(conn, st))
+
+
+def _prize_parent(request, conn, csrf, sid):
+    fam = _family_only(request, conn)
+    family.check_csrf(fam, csrf)
+    family.child(conn, fam["id"], sid)
+    return fam["id"]
+
+
+@router.post("/family/child/{sid}/prizes")
+def family_create_prize(sid: int, request: Request, title: str = Form(""), target_stars: str = Form(""),
+                        csrf: str = Form(""), conn=Depends(get_db)):
+    pid = _prize_parent(request, conn, csrf, sid)
+    with conn:
+        _, error = u2_prizes.create_prize(conn, pid, sid, title, target_stars)
+    if error:
+        code = next((key for key, message in u2_prizes.ERRORS.items() if message == error), None)
+        if not code:
+            raise HTTPException(404)
+        return back(f"/family/child/{sid}?prize_err={code}#prizes")
+    return back(f"/family/child/{sid}#prizes")
+
+
+@router.post("/family/child/{sid}/prizes/{prize_id}/fulfill")
+def family_fulfill_prize(sid: int, prize_id: int, request: Request, csrf: str = Form(""), conn=Depends(get_db)):
+    pid = _prize_parent(request, conn, csrf, sid)
+    with conn:
+        if not u2_prizes.fulfill_prize(conn, pid, sid, prize_id):
+            raise HTTPException(404)
+    return back(f"/family/child/{sid}#prizes")
+
+
+@router.post("/family/child/{sid}/prizes/{prize_id}/cancel")
+def family_cancel_prize(sid: int, prize_id: int, request: Request, csrf: str = Form(""), conn=Depends(get_db)):
+    pid = _prize_parent(request, conn, csrf, sid)
+    with conn:
+        if not u2_prizes.cancel_prize(conn, pid, sid, prize_id):
+            raise HTTPException(404)
+    return back(f"/family/child/{sid}#prizes")
 
 
 @router.post("/family/child/{sid}/motion")

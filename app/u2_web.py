@@ -21,7 +21,7 @@ from .content import inf_gen, math_gen, oge_gen, oge_u2, oge16_gen, onsite_extra
 from .content import robot as robot_content
 from .content.oge import OGE_NUMBERS
 from .content.ru import RULES as RU_RULES
-from . import pick, u2_badges, u2_gamification, u2_onsite, u2_side, u2_theme
+from . import pick, u2_badges, u2_gamification, u2_onsite, u2_prizes, u2_side, u2_theme
 from .db import get_db
 from . import students
 from .main import back, need_sid, only_student, render, subject_id
@@ -540,7 +540,7 @@ def u2_me(request: Request, conn=Depends(get_db), user=Depends(auth.current_user
         locked = True if students.is_primary_grade(st.get("grade")) else (user["role"] == "student" and locked)
         return _page(request, conn, user, "me", "u2/jr_me.html", grades=grades, grade=st["grade"],
                      grade_locked=locked, how_line=_how_line(st), badges=u2_badges.school_badges(conn, sid),
-                     gamif=u2_gamification.summary(conn, sid, today))
+                     gamif=u2_gamification.summary(conn, sid, today), prizes=u2_prizes.list_for_student(conn, sid))
     if user["role"] == "student":
         u2_badges.sync(conn, sid, today)
     cards = [] if show_path and g8_path == "school" else _cards(conn, sid, today)
@@ -549,7 +549,17 @@ def u2_me(request: Request, conn=Depends(get_db), user=Depends(auth.current_user
                  gallery_on=account.granted(st) if st else False,
                  badges=u2_badges.school_badges(conn, sid) if g8_path == "school" else u2_badges.list_for(conn, sid),
                  grade_locked=locked, g8_path=g8_path, show_path=show_path, how_line=_how_line(st),
-                 gamif=u2_gamification.summary(conn, sid, today))
+                 gamif=u2_gamification.summary(conn, sid, today), prizes=u2_prizes.list_for_student(conn, sid))
+
+
+@router.post("/me/prizes/{prize_id}/claim")
+def u2_claim_prize(prize_id: int, conn=Depends(get_db), user=Depends(auth.check_csrf)):
+    sid = only_student(user)
+    with conn:
+        prize, _ = u2_prizes.claim_prize(conn, sid, prize_id)
+    if prize:
+        u2_prizes.notify_parent_claimed(conn, prize)
+    return back("/u2/me#prizes")
 
 
 def _grade_locked(conn, user):

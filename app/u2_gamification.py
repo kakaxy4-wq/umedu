@@ -226,6 +226,10 @@ def streak_stats(conn, sid, today=None):
     return {"current": current, "best": best, "active_today": active_today}
 
 
+def total_stars(conn, sid):
+    return conn.execute("SELECT COALESCE(SUM(stars), 0) FROM u2_star_award WHERE student_id = ?", (sid,)).fetchone()[0]
+
+
 def summary(conn, sid, today=None):
     today = _today(today)
     try:
@@ -238,7 +242,7 @@ def summary(conn, sid, today=None):
             conn.rollback()
         except Exception:
             pass
-    stars = conn.execute("SELECT COALESCE(SUM(stars), 0) FROM u2_star_award WHERE student_id = ?", (sid,)).fetchone()[0]
+    stars = total_stars(conn, sid)
     xp = conn.execute("SELECT COALESCE(SUM(xp), 0) FROM u2_xp_event WHERE student_id = ?", (sid,)).fetchone()[0]
     info = level_info(xp)
     streak = streak_stats(conn, sid, today)

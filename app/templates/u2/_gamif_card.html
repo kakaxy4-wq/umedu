@@ -1,0 +1,37 @@
+{% from "u2/_icons.html" import star_icon, level_icon, streak_icon %}
+<section class="u2-card u2-gamif-card" aria-label="Мой прогресс">
+  <h2>Мой прогресс</h2>
+  <div class="u2-gamif-grid">
+    <div class="u2-gamif-stat">
+      <span class="u2-gamif-ico is-star">{{ star_icon() }}</span>
+      <div>
+        <div class="u2-gamif-num">{{ gamif.stars }}</div>
+        <div class="u2-gamif-label">{{ 'звезда' if gamif.stars % 10 == 1 and gamif.stars % 100 != 11 else ('звезды' if gamif.stars % 10 in (2, 3, 4) and gamif.stars % 100 not in (12, 13, 14) else 'звёзд') }}</div>
+      </div>
+    </div>
+    <div class="u2-gamif-stat">
+      <span class="u2-gamif-ico is-level">{{ level_icon() }}</span>
+      <div>
+        <div class="u2-gamif-num">Уровень {{ gamif.level }}</div>
+        <div class="u2-gamif-label">{{ gamif.xp }} XP всего</div>
+      </div>
+    </div>
+    <div class="u2-gamif-stat">
+      <span class="u2-gamif-ico is-streak">{{ streak_icon() }}</span>
+      <div>
+        <div class="u2-gamif-num">{{ gamif.streak }} {{ 'день' if gamif.streak % 10 == 1 and gamif.streak % 100 != 11 else ('дня' if gamif.streak % 10 in (2, 3, 4) and gamif.streak % 100 not in (12, 13, 14) else 'дней') }}</div>
+        <div class="u2-gamif-label">серия сейчас{% if gamif.best_streak %} · лучший результат {{ gamif.best_streak }}{% endif %}</div>
+      </div>
+    </div>
+  </div>
+  <div class="u2-gamif-progress">
+    <div class="u2-gamif-progress-head">
+      <span>До уровня {{ gamif.level + 1 }}</span>
+      <span class="u2-gamif-num">{{ gamif.xp_in_level }} / {{ gamif.xp_for_next }} XP</span>
+    </div>
+    <div class="u2-gamif-bar" role="img" aria-label="До следующего уровня {{ gamif.xp_in_level }} из {{ gamif.xp_for_next }} очков опыта">
+      <span class="u2-gamif-bar-fill" style="width: {{ gamif.pct }}%"></span>
+    </div>
+  </div>
+  <p class="u2-hint u2-gamif-note">Звезда даётся за освоенный навык, XP — за верные решения и серию дней.</p>
+</section>

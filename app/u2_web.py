@@ -21,7 +21,7 @@ from .content import inf_gen, math_gen, oge_gen, oge_u2, oge16_gen, onsite_extra
 from .content import robot as robot_content
 from .content.oge import OGE_NUMBERS
 from .content.ru import RULES as RU_RULES
-from . import pick, u2_badges, u2_onsite, u2_side, u2_theme
+from . import pick, u2_badges, u2_gamification, u2_onsite, u2_side, u2_theme
 from .db import get_db
 from . import students
 from .main import back, need_sid, only_student, render, subject_id
@@ -256,6 +256,7 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
                      plan=day["items"], day=day, grade=st["grade"], can_more=True,
                      mins_line=mins_line, goal_phrase=_tasks_phrase(day["goal"]), school=school,
                      side=u2_side.today_side(conn, sid, st, mod, day),
+                     gamif=u2_gamification.summary(conn, sid, config.today()),
                      perevod=perevod.overview(conn, sid, config.today()) if _linked(st, mod) else None)
     sid, today = need_sid(conn, user), config.today()
     cards = _cards(conn, sid, today)
@@ -280,7 +281,8 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
         t["title"] = _task_info(em.load(t["exam_id"]), t["task_key"])["title"]
     return _page(request, conn, user, "today", "u2/today.html", cards=cards, plans=plans,
                  total=sum(p["minutes"] for p in plans), act=kn.activity(conn, sid, today), intro=_intro(cards, plans),
-                 lab_offer=_lab_offer(conn, sid, cards, today), teacher_tasks=teacher_tasks)
+                 lab_offer=_lab_offer(conn, sid, cards, today), teacher_tasks=teacher_tasks,
+                 gamif=u2_gamification.summary(conn, sid, today))
 
 
 @router.post("/today/more")
@@ -537,7 +539,8 @@ def u2_me(request: Request, conn=Depends(get_db), user=Depends(auth.current_user
     if st and students.is_school_path(st) and not show_path:
         locked = True if students.is_primary_grade(st.get("grade")) else (user["role"] == "student" and locked)
         return _page(request, conn, user, "me", "u2/jr_me.html", grades=grades, grade=st["grade"],
-                     grade_locked=locked, how_line=_how_line(st), badges=u2_badges.school_badges(conn, sid))
+                     grade_locked=locked, how_line=_how_line(st), badges=u2_badges.school_badges(conn, sid),
+                     gamif=u2_gamification.summary(conn, sid, today))
     if user["role"] == "student":
         u2_badges.sync(conn, sid, today)
     cards = [] if show_path and g8_path == "school" else _cards(conn, sid, today)
@@ -545,7 +548,8 @@ def u2_me(request: Request, conn=Depends(get_db), user=Depends(auth.current_user
                  minutes=_minutes(conn, sid), choices=MINUTE_CHOICES, grades=grades,
                  gallery_on=account.granted(st) if st else False,
                  badges=u2_badges.school_badges(conn, sid) if g8_path == "school" else u2_badges.list_for(conn, sid),
-                 grade_locked=locked, g8_path=g8_path, show_path=show_path, how_line=_how_line(st))
+                 grade_locked=locked, g8_path=g8_path, show_path=show_path, how_line=_how_line(st),
+                 gamif=u2_gamification.summary(conn, sid, today))
 
 
 def _grade_locked(conn, user):
@@ -1039,6 +1043,7 @@ def u2_train_submit(exam_id: str, raw: str, request: Request, seed: int = Form(0
                                                    topic=ctx_title, prompt=prompt)
         kn.record(conn, sid, exam_id, key, got, today, seed=seed, given=given,
                   update_state=not onsite_extra.is_practice(exam_id, key), hint_level=level)
+        u2_gamification.record_exam_attempt(conn, sid, exam_id, key, got >= 1.0, today=today, seed=seed)
         kn.log_forecast(conn, sid, exam_id, today)
     th_offer = theory.note_answer(conn, sid, exam_id, key, res["ok"])
     ctx = _train_ctx(conn, sid, enr, key, today)
@@ -1264,6 +1269,7 @@ async def u2_ru_answer(exam_id: str, raw: str, request: Request, conn=Depends(ge
     given = json.dumps(data.get("answer"), ensure_ascii=False)[:100]
     with conn:
         kn.record(conn, sid, exam_id, key, 1.0 if ok else 0.0, today, seed=seed, given=given)
+        u2_gamification.record_exam_attempt(conn, sid, exam_id, key, ok, today=today, seed=seed)
         kn.log_forecast(conn, sid, exam_id, today)
     u2_badges.sync(conn, sid, today)
     return {"ok": ok, "pending": False, "rule_title": title, "rule_text": rule, **detail, **th}
@@ -1307,6 +1313,7 @@ async def u2_play(exam_id: str, raw: str, request: Request, conn=Depends(get_db)
     _budget(conn, sid, today)
     with conn:
         kn.record(conn, sid, exam_id, key, 1.0 if passed else 0.0, today, seed=seed, given=str(data.get("code", ""))[:100])
+        u2_gamification.record_exam_attempt(conn, sid, exam_id, key, passed, today=today, seed=seed)
         kn.log_forecast(conn, sid, exam_id, today)
     u2_badges.sync(conn, sid, today)
     return {"ok": passed, "pending": False, "steps": steps, "solution": solution, **th}
@@ -1464,6 +1471,7 @@ def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: s
             # 4 класс: две ошибки подряд по теме с теорией — «Разобраться», как у 5–8 классов
             offer = primary.theory_offer(conn, sid, task, ok)
         reveal = ok or mod.trailing_misses(conn, sid, task["id"]) >= 2
+        u2_gamification.record_school_attempt(conn, sid, task, ok, today=config.today())
     # первая ошибка — «Почти!»: ответ не раскрываем и расписание повторения не озвучиваем
     note = note if reveal else None
     theory_url = _jr_theory_url(mod, task)
@@ -1619,6 +1627,7 @@ async def u2_lab_transfer(lab_id: str, request: Request, conn=Depends(get_db), u
         for g in graded:
             kn.record(conn, sid, g["exam"], g["task"], 1.0 if g["ok"] else 0.0, today, given=g["given"] or None,
                       update_state=not onsite_extra.is_practice(g["exam"], g["task"]))
+            u2_gamification.record_exam_attempt(conn, sid, g["exam"], g["task"], g["ok"], today=today)
         for exam_id in before:
             kn.log_forecast(conn, sid, exam_id, today)
     u2_badges.sync(conn, sid, today)
@@ -1724,6 +1733,7 @@ async def u2_mock_submit(exam_id: str, request: Request, conn=Depends(get_db), u
             kn.record(conn, sid, exam_id, it["t"]["key"], 1.0 if it["ok"] else 0.0, today, seed=it["seed"],
                       given=it["given"], update_state=not onsite_extra.is_practice(exam_id, it["t"]["key"]),
                       influence=influence)
+            u2_gamification.record_exam_attempt(conn, sid, exam_id, it["t"]["key"], it["ok"], today=today, seed=it["seed"])
         kn.log_forecast(conn, sid, exam_id, today)
     u2_badges.sync(conn, sid, today, mock=True)
     c = _card(enr, kn.load_states(conn, sid, exam_id), today)
@@ -1830,6 +1840,7 @@ async def u2_perevod_mock_submit(request: Request, conn=Depends(get_db), user=De
                 it["ok"] = bool(it["given"]) and _check(perevod.EXAM_ID, it["v"], it["given"])
                 kn.record(conn, sid, perevod.EXAM_ID, it["t"]["key"], 1.0 if it["ok"] else 0.0, today,
                           seed=it["seed"], given=it["given"], influence=influence)
+                u2_gamification.record_exam_attempt(conn, sid, perevod.EXAM_ID, it["t"]["key"], it["ok"], today=today, seed=it["seed"])
             kn.log_forecast(conn, sid, perevod.EXAM_ID, today)
             done = perevod.week_result(conn, sid, today)
     if done is None:                             # набор не записался целиком (такого быть не должно) — пустой итог не показываем

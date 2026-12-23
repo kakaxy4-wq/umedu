@@ -466,6 +466,27 @@ CREATE TABLE IF NOT EXISTS u2_badge (           -- достижения umedu 2.
     earned_at TEXT NOT NULL,
     PRIMARY KEY (student_id, code)
 );
+CREATE TABLE IF NOT EXISTS u2_star_award (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    source_kind TEXT NOT NULL,
+    source_key TEXT NOT NULL,
+    stars INTEGER NOT NULL DEFAULT 1,
+    reason TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    UNIQUE(student_id, source_kind, source_key)
+);
+CREATE INDEX IF NOT EXISTS idx_u2_star_student ON u2_star_award(student_id);
+CREATE TABLE IF NOT EXISTS u2_xp_event (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    dedupe_key TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    xp INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(student_id, dedupe_key)
+);
+CREATE INDEX IF NOT EXISTS idx_u2_xp_student ON u2_xp_event(student_id);
 -- Начальная школа (3–4 класс): только новые строки, users и экзамены не трогаем.
 -- Откат без потери остальных данных: DROP TABLE IF EXISTS primary_attempt;
 CREATE TABLE IF NOT EXISTS primary_attempt (
@@ -888,6 +909,8 @@ def init_db():
         _economy_v2(conn)
         _backfill_minor(conn)
         _close_stale_entry(conn)
+        from . import u2_gamification
+        u2_gamification.migrate_retroactive_stars(conn)
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
     conn.close()
 

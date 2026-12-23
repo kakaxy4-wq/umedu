@@ -1,0 +1,27 @@
+{% from "u2/_icons.html" import star_icon, level_icon, streak_icon %}
+<section class="u2-card u2-gamif-strip" aria-label="Прогресс">
+  <div class="u2-gamif-strip-item">
+    <span class="u2-gamif-ico is-star">{{ star_icon() }}</span>
+    <div class="u2-gamif-strip-copy">
+      <span class="u2-gamif-num">{{ gamif.stars }}</span>
+      <span class="u2-gamif-label">{{ 'звезда' if gamif.stars % 10 == 1 and gamif.stars % 100 != 11 else ('звезды' if gamif.stars % 10 in (2, 3, 4) and gamif.stars % 100 not in (12, 13, 14) else 'звёзд') }}</span>
+    </div>
+  </div>
+  <div class="u2-gamif-strip-item u2-gamif-strip-level">
+    <span class="u2-gamif-ico is-level">{{ level_icon() }}</span>
+    <div class="u2-gamif-strip-copy">
+      <span class="u2-gamif-num">Уровень {{ gamif.level }}</span>
+      <span class="u2-gamif-label">{{ gamif.xp_in_level }} из {{ gamif.xp_for_next }} XP</span>
+    </div>
+    <div class="u2-gamif-bar" role="img" aria-label="До следующего уровня {{ gamif.xp_in_level }} из {{ gamif.xp_for_next }} очков опыта">
+      <span class="u2-gamif-bar-fill" style="width: {{ gamif.pct }}%"></span>
+    </div>
+  </div>
+  <div class="u2-gamif-strip-item">
+    <span class="u2-gamif-ico is-streak">{{ streak_icon() }}</span>
+    <div class="u2-gamif-strip-copy">
+      <span class="u2-gamif-num">{{ gamif.streak }}</span>
+      <span class="u2-gamif-label">{{ 'день подряд' if gamif.streak % 10 == 1 and gamif.streak % 100 != 11 else ('дня подряд' if gamif.streak % 10 in (2, 3, 4) and gamif.streak % 100 not in (12, 13, 14) else 'дней подряд') }}</span>
+    </div>
+  </div>
+</section>

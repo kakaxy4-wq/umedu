@@ -227,13 +227,11 @@ html[data-bg="ny"] main { position: relative; z-index: 2; }
 html[data-bg="ny"] .u2-top { position: relative; z-index: 10; }
 html[data-bg="ny"] .u2-tabs { position: fixed; z-index: 8; }
 
-html[data-bg="ny"] .u2-card:not(.u2-next) { color: var(--ink); }
+html[data-bg="ny"] .u2-card:not(.u2-next) { color: var(--color-text, #F4F6FF); }
 html[data-bg="ny"] .u2-card:not(.u2-next) h2,
-html[data-bg="ny"] .u2-card:not(.u2-next) h3,
-html[data-bg="ny"] .u2-card:not(.u2-next) a { color: var(--ink); }
+html[data-bg="ny"] .u2-card:not(.u2-next) h3 { color: var(--color-text, #F4F6FF); }
 html[data-bg="ny"] .u2-card:not(.u2-next) p,
-html[data-bg="ny"] .u2-card:not(.u2-next) label,
-html[data-bg="ny"] .u2-card:not(.u2-next) span { color: #4A4766; }
+html[data-bg="ny"] .u2-card:not(.u2-next) label { color: var(--color-text-muted, #B8C3E6); }
 
 html[data-bg="ny"] main > h1,
 html[data-bg="ny"] main > h2,

@@ -142,21 +142,23 @@ def test_subject_layout_in_browser(client, monkeypatch):
 def test_ny_card_text_contrast_rules():
     themes = (APP / "static/css/u2-themes.css").read_text()
     assert len(themes.encode()) <= 30000
-    # карточки на тёмном новогоднем фоне — тёмный текст
-    assert re.search(r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s*\{[^}]*color:\s*var\(--ink\)', themes)
-    # заголовки/ссылки внутри таких карточек — тёмные
-    assert re.search(
-        r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s+h2\s*,\s*'
-        r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s+h3\s*,\s*'
-        r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s+a\s*\{[^}]*color:\s*var\(--ink\)',
-        themes)
-    # вторичный текст внутри карточек — приглушённый тёмный
-    assert re.search(
-        r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s+p\s*,\s*'
-        r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s+label\s*,\s*'
-        r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s+span\s*\{[^}]*color:\s*#4A4766',
-        themes)
-    # элементы вне карточек на тёмном фоне — светлые
+    # тёмные карточки #151B3D в ny: светлый текст, без тёмного форса
+    assert "#4A4766" not in themes
+    assert not re.search(r'html\[data-bg="ny"\][^{]*\.u2-card[^{]*\{[^}]*var\(--ink\)', themes)
+    assert re.search(r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s*\{[^}]*color:\s*var\(--color-text', themes)
+    assert re.search(r'\.u2-card:not\(\.u2-next\)\s+label\s*\{[^}]*color:\s*var\(--color-text-muted', themes)
+    # кнопки/ссылки внутри карточек не перекрашиваются (лаймовый CTA сохраняет тёмный текст)
+    assert not re.search(r'html\[data-bg="ny"\]\s+\.u2-card:not\(\.u2-next\)\s+(a|span)\b', themes)
+
+    def lum(h):
+        srgb = (int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
+        lin = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in srgb]
+        return sum(c * w for c, w in zip(lin, (.2126, .7152, .0722)))
+
+    ny = re.search(r':root\[data-bg="ny"\]\s*\{([^}]+)}', CSS)[1]
+    tok = {k: lum(v) for k, v in re.findall(r'--color-([\w-]+):\s*#([\da-fA-F]{6});', ny)}
+    assert (tok["text"] + .05) / (tok["surface"] + .05) >= 7
+    assert (tok["text-muted"] + .05) / (tok["surface"] + .05) >= 4.5
     assert re.search(
         r'html\[data-bg="ny"\]\s+main\s*>\s*h1\s*,\s*'
         r'html\[data-bg="ny"\]\s+main\s*>\s*h2\s*,\s*'

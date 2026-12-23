@@ -1168,3 +1168,8 @@ html.u2 :is(a, button, summary, input, select, textarea, [tabindex], [contentedi
     height: 36px;
   }
 }
+
+#prizes { color: var(--text); overflow-wrap: anywhere; }
+#prizes .ui-ico { width: 1em; height: 1em; vertical-align: middle; }
+#prizes progress { display: block; width: 100%; accent-color: var(--link); margin-bottom: .75rem; }
+#prizes button { color: var(--text); background: var(--card2); }

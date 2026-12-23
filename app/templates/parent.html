@@ -29,6 +29,38 @@
 <h1>{{ st.display_name }}{% if primary %}, {{ st.grade }} класс{% else %}: {{ me.level.emoji }} {{ me.level.title }}{% endif %}</h1>
 <p class="muted">Последний вход на сайт: {{ st.last_seen_at|ago }}{% if st.next_lesson_at and not primary %} · следующее занятие — {{ st.next_lesson_at|dt }}{% endif %}</p>
 
+{% if in_family %}
+<section id="prizes" class="card">
+  <h2>{{ ui_icon('gift') }} Призы за звёзды</h2>
+  <p>Звёзд у ребёнка: {{ prize_stars }}</p>
+  {% for prize in prizes %}
+  <article>
+    <h3>{{ prize.title }}</h3>
+    <p>Звёзды: {{ prize.current_stars }} / {{ prize.target_stars }} ·
+      {% if prize.status == 'claimed' %}Цель достигнута — ждёт вручения{% elif prize.status == 'fulfilled' %}Вручён{% else %}Активен{% endif %}</p>
+    {% if prize.status in ('active', 'claimed') %}
+    <div class="row">
+      <form method="post" action="/family/child/{{ st.id }}/prizes/{{ prize.id }}/fulfill">{{ fam_csrf(fam) }}<button class="btn btn-small">Приз вручён</button></form>
+      <form method="post" action="/family/child/{{ st.id }}/prizes/{{ prize.id }}/cancel">{{ fam_csrf(fam) }}<button class="btn btn-small btn-ghost">Убрать</button></form>
+    </div>
+    {% endif %}
+  </article>
+  {% endfor %}
+  <h3>Новый приз</h3>
+  {% if prize_err %}<p role="alert">{{ prize_err }}</p>{% endif %}
+  <form method="post" action="/family/child/{{ st.id }}/prizes" class="stack">
+    {{ fam_csrf(fam) }}
+    <label>Название приза<input name="title" maxlength="120" required></label>
+    <div class="row" role="group" aria-label="Идеи для приза">
+      {% for preset in prize_presets %}<button type="button" class="btn btn-small btn-ghost" data-prize-preset="{{ preset }}">{{ preset }}</button>{% endfor %}
+    </div>
+    <label>Сколько звёзд нужно набрать<input name="target_stars" type="number" min="1" max="500" required></label>
+    <button class="btn">Добавить приз</button>
+  </form>
+</section>
+<script src="/static/js/prizes.js?v={{ v }}" defer></script>
+{% endif %}
+
 {% if primary and jr %}
 <section class="card">
   <h2>{{ school_title or "Начальная школа" }}</h2>

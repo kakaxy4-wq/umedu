@@ -466,6 +466,19 @@ CREATE TABLE IF NOT EXISTS u2_badge (           -- достижения umedu 2.
     earned_at TEXT NOT NULL,
     PRIMARY KEY (student_id, code)
 );
+CREATE TABLE IF NOT EXISTS u2_parent_prize (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    parent_id INTEGER NOT NULL REFERENCES parents(id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    target_stars INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'claimed', 'fulfilled', 'canceled')),
+    created_at TEXT NOT NULL,
+    claimed_at TEXT,
+    fulfilled_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_u2_prize_student ON u2_parent_prize(student_id, status);
+
 CREATE TABLE IF NOT EXISTS u2_star_award (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

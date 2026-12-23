@@ -18,6 +18,7 @@
   <span class="family-kid-rank">{{ k.me.level.emoji }}</span>
   <span class="check-body">
     <b>{{ k.st.display_name }}</b>
+    {% if k.claimed_prizes %}<span class="prize-badge">{{ ui_icon('gift') }} К вручению: {{ k.claimed_prizes }}</span>{% endif %}
     {% if umedu2 and k.st.grade in (3, 4) %}<small class="muted">{{ k.st.grade }} класс</small>
     <small>{{ k.subjects_line or "Математика, русский язык и окружающий мир" }}</small>
     {% else %}<small class="muted">{{ k.me.level.title }}</small>

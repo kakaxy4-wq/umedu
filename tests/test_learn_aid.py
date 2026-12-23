@@ -103,7 +103,9 @@ def test_migrate_production_schema(tmp_path, monkeypatch):
     init_db()
     with connect() as conn:
         after = _tables(conn)
-        assert after.keys() - before.keys() == {"entry_check", "hint_log", "thought_note"}
+        assert after.keys() - before.keys() == {
+            "entry_check", "hint_log", "thought_note", "u2_star_award", "u2_xp_event", "u2_parent_prize", "sqlite_sequence",
+        }
         assert {k: after[k] for k in before if k != "u2_prefs"} == {k: before[k] for k in before if k != "u2_prefs"}
         assert after["u2_prefs"] == before["u2_prefs"] + [
             (2, "bg_theme", "TEXT", 1, "''", 0),

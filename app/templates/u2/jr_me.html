@@ -2,6 +2,7 @@
 {% block title %}Я{% endblock %}
 {% block content %}
 <h1 class="u2-h1">{{ student_name }}</h1>
+{% include "u2/_gamif_card.html" %}
 <section class="u2-card">
   <h2>Класс</h2>
   {% if grade_locked %}

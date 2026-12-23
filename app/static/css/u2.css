@@ -1075,7 +1075,7 @@ html.u2 :is(a, button, summary, input, select, textarea, [tabindex], [contentedi
   height: 40px;
   border-radius: 12px;
   background: var(--card2);
-  color: var(--accent);
+  color: var(--link);
   flex: 0 0 auto;
 }
 .u2-gamif-ico .ui-ico {
@@ -1084,17 +1084,17 @@ html.u2 :is(a, button, summary, input, select, textarea, [tabindex], [contentedi
 }
 .u2-gamif-ico.is-star {
   color: var(--good-fg);
-  background: color-mix(in srgb, var(--good) 12%, var(--card2));
+  background: var(--color-good-bg);
 }
 .u2-gamif-ico.is-streak {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--card2));
+  color: var(--mid-fg);
+  background: var(--color-warn-bg);
 }
 .u2-gamif-num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  color: var(--ink);
+  color: var(--text);
   line-height: 1.2;
 }
 .u2-gamif-label {
@@ -1105,7 +1105,8 @@ html.u2 :is(a, button, summary, input, select, textarea, [tabindex], [contentedi
 .u2-gamif-bar {
   height: 10px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--line) 75%, var(--bg));
+  background: var(--card2);
+  border: 1px solid var(--line);
   overflow: hidden;
 }
 .u2-gamif-bar-fill {
@@ -1113,7 +1114,7 @@ html.u2 :is(a, button, summary, input, select, textarea, [tabindex], [contentedi
   height: 100%;
   min-width: 0;
   border-radius: inherit;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 85%, var(--good)), var(--good));
+  background: linear-gradient(90deg, var(--link), var(--good));
 }
 .u2-gamif-card h2 {
   margin-bottom: 14px;

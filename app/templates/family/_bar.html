@@ -2,5 +2,22 @@
 <nav class="family-bar">
   <a href="/family" class="logo"><span class="family-mark">{{ ui_icon('family') }}</span> Кабинет родителя</a>
   <span class="muted small">{{ fam.display_name }}</span>
+  {% if family_theme %}
+  {# Переключатель темы такой же, как в u2/base.html: кнопка-палитра и меню из четырёх тем (u2.js).
+     Без JavaScript меню скрыто, а пункты — обычные submit-кнопки формы /family/theme. #}
+  <div class="u2-tmenu" data-u2-theme>
+    <button type="button" class="u2-theme-btn" aria-label="Выбрать тему" title="Тема оформления" aria-haspopup="true" aria-expanded="false" aria-controls="family-theme-menu">
+      {{ ui_icon('palette') }}
+    </button>
+    <form method="post" action="/family/theme" class="u2-theme-menu" id="family-theme-menu" role="group" aria-labelledby="family-theme-menu-title" hidden>
+      {{ fam_csrf(fam) }}
+      <input type="hidden" name="next" value="{{ nav }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+      <p class="u2-theme-menu-title" id="family-theme-menu-title">Тема оформления</p>
+      {% for t in family_themes %}
+      <button type="submit" class="u2-theme-opt" name="theme" value="{{ t.id }}" data-bg-set="{{ t.id }}" data-bg-theme="{{ t.legacy }}" aria-pressed="{{ 'true' if t.id == family_effective_bg else 'false' }}"><span class="u2-swatch u2-bg-{{ t.id }}" aria-hidden="true"></span><span>{{ t.label }}</span><span class="u2-theme-check" aria-hidden="true">✓</span></button>
+      {% endfor %}
+    </form>
+  </div>
+  {% endif %}
   <form method="post" action="/family/logout">{{ fam_csrf(fam) }}<button class="btn btn-small btn-ghost">Выйти</button></form>
 </nav>

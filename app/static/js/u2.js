@@ -23,11 +23,16 @@
       el.setAttribute("aria-pressed", el.getAttribute("data-bg-set") === theme ? "true" : "false");
     });
   }
+  function endpoint() {
+    // На /u2 и в кабинете родителя меню отправляет форму на свой адрес (/u2/me/theme или /family/theme).
+    var form = document.querySelector("[data-u2-theme] form");
+    return (form && form.getAttribute("action")) || "/u2/me/theme";
+  }
   function save(theme) {
     // Серверу — выбор, ответ не нужен: тема уже применена, следующую страницу он отдаст с ней.
     var token = csrf();
     if (!token || !window.fetch) return;
-    fetch("/u2/me/theme", {
+    fetch(endpoint(), {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json",
         "X-Requested-With": "fetch", "X-CSRF-Token": token },

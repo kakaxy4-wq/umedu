@@ -132,7 +132,7 @@ def test_grade4_day_plan_has_four_slots_with_reading_and_grade3_three(client, mo
     assert _kind(reading["id"]) in BANKS and len(reading["choices"]) == 3 and not reading["numeric"]
     assert _kind(reading["id"]) in curriculum.kinds_for(focus)       # базовый слот — по теме, которую сейчас проходим
     page = client.get("/u2/today").text
-    assert "Цель дня: 0 из 4" in _text(page) and "📚 Литературное чтение" in page
+    assert "Цель дня: 0 из 4" in _text(page) and 'class="u2-sub-ico reading"' in page and "Литературное чтение" in page
     # 3 класс — как раньше: три слота, без литературного чтения
     sid3 = _student(client, "yaromir3plan", grade=3)
     with connect() as conn:
@@ -236,8 +236,9 @@ def test_reading_progress_counts_generator_cards(client, monkeypatch):  # noqa: 
     page = client.get("/u2/p/reading")
     assert page.status_code == 200 and "Литературное чтение" in page.text and "Л. Ф. Климанова" in page.text
     assert "Верно 1 из %d" % CARDS in page.text
-    assert "📚 Литературное чтение" in client.get("/u2/subjects").text
-    assert "📚 Литературное чтение" in client.get("/u2/progress").text
+    for url in ("/u2/subjects", "/u2/progress"):
+        html = client.get(url).text
+        assert 'class="u2-sub-ico reading"' in html and "Литературное чтение" in html
 
 
 def test_grade4_today_has_reading_card_and_four_cards(client, monkeypatch):  # noqa: F811

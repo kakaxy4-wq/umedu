@@ -1,10 +1,11 @@
 {% extends "u2/base.html" %}
+{% from "u2/_icons.html" import subject_icon %}
 {% from "u2/_aid.html" import hints_block, why_field %}
 {% block title %}{{ course.title }}{% endblock %}
 {% block main_class %} two-col-page u2-task-page{% endblock %}   {# u2-task-page: декор новогодней темы приглушён (u2-themes.css) #}
 {% block content %}
 <p class="u2-back"><a href="/u2/today">← Сегодня</a></p>
-<p class="jr-topic">{{ course.emoji }} {{ task.topic }}</p>
+<p class="jr-topic">{{ subject_icon(course.id) }} {{ task.topic }}</p>
 {# Десктоп (>=1024 px): слева условие и рисунок, справа прилипающая панель ответа — результат проверки, поле
    «объясни, как думал», ответ и подсказки (каркас layout.css). В DOM порядок прежний, поэтому на телефоне
    (обёртки без рамок) задание точь-в-точь как было; подсказка на десктопе раскрывается под кнопкой — не толкает поле. #}

@@ -8,16 +8,17 @@
   <article class="u2-card jr-card{% if group.over %} jr-over{% endif %}">
     <header class="u2-card-head">
       {% set heading = 'h3' if group.over else 'h2' %}
-      <{{ heading }} class="u2-title" title="{{ group.emoji }} {{ group.subject_title }}">{{ subject_icon(group.subject) }} <span>{{ group.subject_title }}</span></{{ heading }}>
+      <{{ heading }} class="u2-title">{{ subject_icon(group.subject) }} <span>{{ group.subject_title }}</span></{{ heading }}>
       <span class="u2-chip">{% if group.done %}<span aria-hidden="true">✓ </span>{% endif %}{{ 'готово' if group.done else (group.minutes ~ ' мин') }}</span>
     </header>
     {% if group.theory %}
     <a class="jr-plan-theory" href="{{ group.theory.href }}">{{ ui_icon('theory') }} <b>{{ group.theory.prompt }}</b> <span>· {{ group.theory.minutes }} мин</span></a>
     {% endif %}
+    {% set action = namespace(available=true) %}
     {% for task in group.tasks %}
     <a class="jr-plan-task" href="{{ task.href }}">
       <span class="jr-prompt">{{ task.prompt }} <small>· {{ task.minutes }} мин</small></span>
-      <span class="jr-plan-action">{% if task.done %}<span aria-hidden="true">✓</span> Готово{% else %}Решать <span aria-hidden="true">→</span>{% endif %}</span>
+      <span class="jr-plan-action{% if action.available and not task.done %} u2-btn-primary{% set action.available = false %}{% endif %}">{% if task.done %}<span aria-hidden="true">✓</span> Готово{% else %}Решать <span aria-hidden="true">→</span>{% endif %}</span>
     </a>
     {% endfor %}
   </article>
@@ -96,9 +97,10 @@
 {% else %}
 {% for it in plan %}
 <a class="u2-card u2-link jr-card{% if it.over %} jr-over{% endif %}" href="{{ it.href or ('/u2/p/' ~ it.subject ~ '/' ~ it.id) }}">
-  <div class="u2-card-head"><h2 class="u2-title" title="{{ it.emoji }} {{ it.subject_title }}">{{ subject_icon(it.subject) }} <span>{{ it.subject_title }}</span></h2>
+  <div class="u2-card-head"><h2 class="u2-title">{{ subject_icon(it.subject) }} <span>{{ it.subject_title }}</span></h2>
     <span class="u2-chip">{{ 'готово' if it.done else it.why }}{% if it.minutes %} · {{ it.minutes }} мин{% endif %}</span></div>
   <p class="jr-prompt">{% if it.done %}<span class="jr-ok" aria-hidden="true">✓</span> {% endif %}{{ it.prompt }}</p>
+  {% if not it.done %}<span class="jr-plan-action u2-btn-primary">Решать →</span>{% endif %}
 </a>
 {% endfor %}
 {% endif %}
@@ -160,9 +162,10 @@
 <div class="side-box jr-goal{% if day.finished %} is-done{% endif %}">
   <p class="jr-lead"><span class="goal-kicker">Цель дня:</span> <span class="goal-count">{{ day.done }} из {{ day.goal }}</span><span class="goal-dot">.</span></p>
   {% if mins_line %}<p class="jr-mins">{{ mins_line }}</p>{% endif %}
-  <div class="jr-dots" role="img" aria-label="{{ day.done }} из {{ day.goal }}">
+  <div class="jr-dots" role="progressbar" aria-label="Цель дня" aria-valuenow="{{ day.done }}" aria-valuemin="0" aria-valuemax="{{ day.goal }}">
     {% for i in range(day.goal) %}<i class="{{ 'on' if i < day.done else '' }}"></i>{% endfor %}
   </div>
+  {% if day.minutes_total %}<span class="goal-time">≈ {{ day.minutes_total }} мин</span>{% endif %}
   {% if side %}
   <p class="side-note desk-only">{% if day.finished %}План на сегодня выполнен{% if can_more %} — можно взять ещё задание, кнопка «Ещё» слева{% endif %}.{% else %}Осталось {{ side.left }} {{ side.left_word }}{% if side.minutes %} · около {{ side.minutes }} мин{% endif %}.{% endif %}</p>
   {% endif %}

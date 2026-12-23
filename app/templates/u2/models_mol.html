@@ -5,7 +5,7 @@
 {% block content %}
 <a class="u2-back" href="/u2/models">← Интерактивные модели</a>
 <h1 class="u2-h1">Молекулы в 3D</h1>
-<p class="u2-hint model-lead">Крути мышью или пальцем. Колёсико и щипок — крупнее или мельче. Двойное нажатие ставит модель в центр.</p>
+<p class="u2-hint model-lead">Крути мышью или пальцем. Колёсико и щипок меняют масштаб. Двойное нажатие ставит модель в центр.</p>
 <div class="model-pick" role="group" aria-label="Молекулы">
   {% for item in items %}
   <button type="button" data-mol="{{ item.id }}" data-url="{{ item.src }}" data-fmt="{{ item.fmt }}" data-style="{{ item.style }}" data-note="{{ item.text }} {{ item.topic }}">{{ item.title }}</button>

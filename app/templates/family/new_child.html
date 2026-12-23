@@ -9,7 +9,7 @@
   {% if error %}<div class="alert bad">{{ error }}</div>{% endif %}
   <form method="post" action="/family/new-child" class="stack">
     {% if fam %}{{ fam_csrf(fam) }}
-    <p>Вы вошли как <b>{{ fam.display_name }}</b> — ребёнок появится в вашем кабинете.</p>
+    <p>Вы вошли как <b>{{ fam.display_name }}</b>. Ребёнок появится в вашем кабинете.</p>
     {% else %}
     <h2>Вы</h2>
     <label>Как к вам обращаться<input name="pname" value="{{ form.pname or '' }}" maxlength="60" required placeholder="Например, Анна Сергеевна"></label>
@@ -25,10 +25,10 @@
       <label class="check"><input type="radio" name="grade" value="{{ g }}" required {{ 'checked' if form.grade == g }}> {{ title }}</label>
       {% endfor %}
     </fieldset>
-    <label>Логин ребёнка — латиницей<input name="login" value="{{ form.login or '' }}" required pattern="[a-zA-Z0-9_.\-]{2,32}" autocomplete="off" autocapitalize="off"></label>
-    <label>Пароль ребёнка — не короче 6 символов<input id="join-password" name="password" type="password" value="{{ suggested }}" required minlength="6" autocomplete="new-password" autocapitalize="off"></label>
+    <label>Логин ребёнка: латиницей<input name="login" value="{{ form.login or '' }}" required pattern="[a-zA-Z0-9_.\-]{2,32}" autocomplete="off" autocapitalize="off"></label>
+    <label>Пароль ребёнка: не короче 6 символов<input id="join-password" name="password" type="password" value="{{ suggested }}" required minlength="6" autocomplete="new-password" autocapitalize="off"></label>
     {% include "_password_actions.html" %}
-    <p class="small muted">Запишите логин и пароль ребёнка — он будет входить с ними.</p>
+    <p class="small muted">Запишите логин и пароль ребёнка: он будет входить с ними.</p>
     <label class="hp" aria-hidden="true">Сайт<input name="website" tabindex="-1" autocomplete="off"></label>
     <label class="check"><input type="checkbox" name="consent" value="1" required>
       <span>Я родитель или законный представитель ребёнка и даю <a href="/consent#parent" target="_blank" rel="noopener">согласие на обработку моих данных и данных ребёнка</a>.</span></label>

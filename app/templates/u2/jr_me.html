@@ -23,7 +23,7 @@
 {% include "u2/_badges.html" %}
 <section class="u2-card" id="design">
   <h2>Оформление</h2>
-  <p class="{{ 'jr-lead' if junior else 'u2-hint' }}">Тема — для этого аккаунта на любом устройстве. Пока не выбрал: с 15 декабря по 14 января — новогодняя, в другое время — как в системе.</p>
+  <p class="{{ 'jr-lead' if junior else 'u2-hint' }}">Тема сохраняется для этого аккаунта на любом устройстве. Если тему не выбирать: с 15 декабря по 14 января будет новогодняя, в остальное время как в системе.</p>
   {% include "u2/_themes.html" %}
 </section>
 {% if user.role == 'student' and subject.minor %}

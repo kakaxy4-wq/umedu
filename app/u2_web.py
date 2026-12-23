@@ -635,7 +635,7 @@ async def u2_me_theme(request: Request, conn=Depends(get_db), user=Depends(auth.
     return back(_local_next(form.get("next")) or "/u2/me")
 
 
-# ------------------------------------------------------------------ выбор экзамена и стартовая самооценка
+# Выбор экзамена и стартовая самооценка
 # даты экзаменов ближайшего года (app/content/schedule-*.json); ключ — id экзамена без года модели: «oge-inf»
 SCHEDULE = json.loads((Path(__file__).parent / "content" / "schedule-2027.json").read_text(encoding="utf-8"))
 MONTHS = ("января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября",
@@ -767,7 +767,7 @@ async def u2_diag_submit(exam_id: str, request: Request, conn=Depends(get_db), u
     return back("/u2/today")
 
 
-# ------------------------------------------------------------------ тренажёр: номер → попытка → запись в модель знаний
+# Тренажёр: номер → попытка → запись в модель знаний
 def _enrolled(conn, sid, exam_id):
     enr = next((e for e in kn.exams_of(conn, sid) if e["exam_id"] == exam_id), None)
     if not enr:
@@ -1054,7 +1054,7 @@ def u2_train_submit(exam_id: str, raw: str, request: Request, seed: int = Form(0
                  theory_offer=th_offer, **ctx)
 
 
-# ------------------------------------------------------------------ входная проверка номера ОГЭ
+# Входная проверка номера ОГЭ
 async def _entry_student(request: Request, conn=Depends(get_db)):
     try:
         user = auth.current_user(request, conn)
@@ -1126,7 +1126,7 @@ def _entry_form_seeds(exam_id, key, raw):
 @router.get("/check/{exam_id}/{raw}", response_class=HTMLResponse)
 def u2_check(exam_id: str, raw: str, request: Request, conn=Depends(get_db), user=Depends(_entry_student)):
     """GET ничего не пишет в entry_check: сиды детерминированы по (ученик, номер, № попытки) и едут
-    в форме скрытым полем — строка появляется только при отправке ответов. Открытые строки заходов
+    в форме скрытым полем. Запись появляется только при отправке ответов. Открытые строки заходов
     до 1.6.8 с 1.6.10 не показываем и не досдаём: это закрытые «хвосты», а не начатая попытка."""
     sid, key = _check_target(conn, user, exam_id, raw)
     attempt = learn_aid.entry_count(conn, sid, exam_id, key)
@@ -1477,7 +1477,7 @@ def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: s
                  **_aid_ctx(conn, user, st, mod, task, closed=reveal))
 
 
-# ------------------------------------------------------------------ входная проверка темы (школа: 4 и 5–8 классы)
+# Входная проверка темы (школа: 4 и 5–8 классы)
 def _entry_target(conn, user, subject_id, n):
     found = _school_student(conn, user)
     if not found:
@@ -1496,7 +1496,7 @@ def _entry_target(conn, user, subject_id, n):
 
 def _entry_form_tasks(mod, grade, subject_id, topic, raw):
     """Задания входной проверки из скрытого поля формы: 5–7 разных id этой темы, класса и предмета.
-    Иначе — пусто: форму подделали или она от другой страницы."""
+    Иначе пусто: форму подделали или она от другой страницы."""
     try:
         ids = json.loads(raw) if isinstance(raw, str) else None
     except ValueError:
@@ -1637,7 +1637,7 @@ async def u2_lab_transfer(lab_id: str, request: Request, conn=Depends(get_db), u
                  transfer=[], lab_json="")
 
 
-# ================================================================== мини-пробник
+# Мини-пробник
 MOCK_MINUTES = 25
 
 
@@ -1735,7 +1735,7 @@ async def u2_mock_submit(exam_id: str, request: Request, conn=Depends(get_db), u
                  result=result, delta=delta)
 
 
-# ================================================================== переводной в 9 класс на младшем пути (связка, 1.6.11)
+# Переводной в 9 класс на младшем пути
 def _linked_student(conn, user):
     """Восьмиклассник на младшем пути: для него школьный план связан с переводным (app/perevod.py). Иначе None."""
     found = _school_student(conn, user)
@@ -1849,7 +1849,7 @@ async def u2_perevod_mock_submit(request: Request, conn=Depends(get_db), user=De
                  minutes=perevod.MOCK_MINUTES, next=perevod.next_when(today))
 
 
-# ================================================================== учитель: класс по экзаменам
+# Учитель: класс по экзаменам
 WEAK_SHOWN = 3
 
 

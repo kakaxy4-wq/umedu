@@ -41,21 +41,21 @@
       <small>{{ a.count }} из 14 дней</small></li>
     {% endfor %}
   </ul>
-  <p class="muted small">Хороший ритм — 4–5 дней в неделю по 10–15 минут.</p>
+  <p class="muted small">Хороший ритм: 4–5 дней в неделю по 10–15 минут.</p>
 </section>
 {% endif %}
 {% if tg and kids %}
 <section class="card family-tg" id="family-tg">
   <div class="eyebrow eyebrow-icon">{{ ui_icon('telegram') }} <span>Отчёт в Telegram</span></div>
   {% if fam.tg_chat_id %}
-  <p>Подключено: по воскресеньям вечером приходит короткий отчёт — дни занятий, решённые задачи, прогноз ОГЭ.</p>
-  {% if tg_sent == 'sent' %}<p class="pill ok">Отчёт отправлен — проверьте Telegram.</p>{% elif tg_sent == 'fail' %}<p class="pill bad">Не получилось отправить. Попробуйте позже.</p>{% endif %}
+  <p>Подключено. По воскресеньям вечером приходит короткий отчёт: дни занятий, решённые задачи, прогноз ОГЭ.</p>
+  {% if tg_sent == 'sent' %}<p class="pill ok">Отчёт отправлен, проверьте Telegram.</p>{% elif tg_sent == 'fail' %}<p class="pill bad">Не получилось отправить. Попробуйте позже.</p>{% endif %}
   <div class="row">
     <form method="post" action="/family/telegram">{{ fam_csrf(fam) }}<input type="hidden" name="action" value="test"><button class="btn btn-small">Прислать отчёт сейчас</button></form>
     <form method="post" action="/family/telegram" data-confirm="Отключить отчёты в Telegram?">{{ fam_csrf(fam) }}<input type="hidden" name="action" value="off"><button class="btn btn-small btn-ghost">Отключить</button></form>
   </div>
   {% else %}
-  <p>Раз в неделю — короткий отчёт о занятиях прямо в Telegram.</p>
+  <p>Раз в неделю приходит короткий отчёт о занятиях прямо в Telegram.</p>
   {% if tg_sent == 'fail' %}<p class="pill bad">Бот сейчас недоступен. Попробуйте позже.</p>{% endif %}
   {% if tg_link %}
   <div class="tg-connect">
@@ -74,7 +74,7 @@
 </section>
 {% endif %}
 {% if open_signup %}<p class="side-add"><a class="btn btn-ghost" href="/family/new-child">{{ ui_icon('plus') }} <span>Завести аккаунт ребёнку</span></a></p>{% endif %}
-{% if has_minor %}<p class="muted small">Ребёнку младше 14 лет ник в галерее включаете вы — на странице ребёнка. Там же можно удалить его аккаунт.</p>{% endif %}
+{% if has_minor %}<p class="muted small">Ребёнку младше 14 лет ник в галерее включаете вы на странице ребёнка. Там же можно удалить его аккаунт.</p>{% endif %}
 <p class="muted small">Ещё один ребёнок занимается здесь же? Откройте его ссылку для родителей и нажмите «Добавить в мой кабинет».
   <a href="/privacy">Как мы обращаемся с данными</a> · <a href="/family/delete">удалить мой кабинет</a>.</p>
 </aside>

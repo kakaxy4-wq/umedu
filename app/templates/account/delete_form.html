@@ -46,8 +46,8 @@
 <p class="small muted"><a href="/privacy">Политика обработки персональных данных</a>
   · <a href="/consent">согласие</a>
   {% if contact %}· <a href="{{ contact }}">написать оператору</a>{% endif %}
-  {% if not need_login %}· запрос без входа в кабинет — <a href="/delete-account">страница удаления</a>{% endif %}
+  {% if not need_login %}· запрос без входа в кабинет, <a href="/delete-account">страница удаления</a>{% endif %}
 </p>
-{% if need_login %}<p class="small">Нет доступа к логину — напишите оператору{% if operator %}: {{ operator }}{% endif %}{% if contact %}, <a href="{{ contact }}">{{ contact }}</a>{% endif %}. Ответим в течение 10 рабочих дней.</p>{% endif %}
+{% if need_login %}<p class="small">Нет доступа к логину? Напишите оператору{% if operator %}: {{ operator }}{% endif %}{% if contact %}, <a href="{{ contact }}">{{ contact }}</a>{% endif %}. Ответим в течение 10 рабочих дней.</p>{% endif %}
 </div>
 {% endblock %}

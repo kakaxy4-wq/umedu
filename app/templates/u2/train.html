@@ -40,11 +40,11 @@
   <span class="th-step-txt">
     <span class="th-kicker">Шаг 1 из 2 · ≈{{ theory.minutes }} мин</span>
     <b>Разобраться: {{ theory.topic }}</b>
-    <small>Правило, разобранный пример и типичные ошибки — потом решать.</small>
+    <small>Правило, разобранный пример и типичные ошибки, потом решать.</small>
   </span>
   <span class="th-step-go" aria-hidden="true">→</span>
 </a>
-<p class="th-skip">Тема знакома? Решай сразу — задание ниже.</p>
+<p class="th-skip">Тема знакома? Решай сразу, задание ниже.</p>
 {% endif %}
 
 {# Задание с кратким ответом (gen) на десктопе (>=1024 px): слева условие и «Разобраться», справа прилипающая панель
@@ -112,7 +112,7 @@
 
 {% if theory %}
 <div class="th-offer" data-th-offer{% if not theory_offer %} hidden{% endif %}>
-  <p><b>Две ошибки подряд.</b> Давай вернёмся к правилу и примеру — это ≈{{ theory.minutes }} мин, потом продолжим.</p>
+  <p><b>Две ошибки подряд.</b> Давай вернёмся к правилу и примеру: это ≈{{ theory.minutes }} мин, потом продолжим.</p>
   <a class="u2-btn" href="{{ theory.url }}">Вернуться к теории</a>
 </div>
 {% endif %}
@@ -121,7 +121,7 @@
 {% if res and res.pending %}
 <section class="u2-card u2-res bad">
   <h2>Пока не то</h2>
-  <p class="u2-hint">Вторая попытка этого варианта. Если снова мимо — разберём полностью, и попытка запишется.</p>
+  <p class="u2-hint">Вторая попытка этого варианта. Если снова мимо, разберём полностью, и попытка запишется.</p>
 </section>
 {% elif res %}
 <section class="u2-card u2-res {{ 'ok' if res.ok else 'bad' }}">

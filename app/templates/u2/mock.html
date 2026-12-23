@@ -29,7 +29,7 @@
   <a class="u2-btn ghost" href="/u2/today">К плану на сегодня</a>
 </div>
 {% else %}
-<p class="u2-hint">{{ items|length }} {{ 'номер' if items|length % 10 == 1 and items|length % 100 != 11 else ('номера' if items|length % 10 in (2, 3, 4) and items|length % 100 not in (12, 13, 14) else 'номеров') }} из разных частей экзамена, как на настоящем: без подсказок, ответ — после всех заданий.
+<p class="u2-hint">{{ items|length }} {{ 'номер' if items|length % 10 == 1 and items|length % 100 != 11 else ('номера' if items|length % 10 in (2, 3, 4) and items|length % 100 not in (12, 13, 14) else 'номеров') }} из разных частей экзамена. Как на экзамене: без подсказок, результат после всех заданий.
   Засеки {{ minutes }} минут. Пропущенное задание считается ошибкой.</p>
 {% if user.role != 'student' %}<p class="u2-hint">Режим просмотра: ответы преподавателя не записываются.</p>{% endif %}
 <form method="post" action="/u2/mock/{{ c.id }}">

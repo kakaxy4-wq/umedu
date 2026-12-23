@@ -29,7 +29,6 @@ def _student(conn, user):
     return dict(row)
 
 
-# ------------------------------------------------------------------ кабинет ученика
 @router.get("/account", response_class=HTMLResponse)
 def account_page(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
     st = _student(conn, user)
@@ -49,7 +48,7 @@ def account_gallery(request: Request, gallery: str = Form(""), next: str = Form(
 def _student_delete_page(request, conn, user, st, error=None):
     blocked = None
     if st["minor"]:
-        blocked = ("Тебе меньше 14 лет. Аккаунт удаляет родитель — из своего кабинета или на странице "
+        blocked = ("Тебе меньше 14 лет. Аккаунт удаляет родитель: из своего кабинета или на странице "
                    "удаления, войдя как родитель.")
     return render(request, "account/delete_form.html", conn, user, fam=None, heading="Удалить аккаунт",
                   lead="Удалим аккаунт, ответы, прогресс, проекты и согласие. Восстановить нельзя.",
@@ -70,7 +69,7 @@ def account_delete(request: Request, password: str = Form(""), confirm: str = Fo
     if st["minor"]:
         return _student_delete_page(request, conn, user, st)
     if confirm != "1":
-        return _student_delete_page(request, conn, user, st, error="Подтверди удаление — поставь галочку.")
+        return _student_delete_page(request, conn, user, st, error="Подтверди удаление: поставь галочку.")
     if not account.password_ok(st["password_hash"], password):
         return _student_delete_page(request, conn, user, st, error="Неверный пароль.")
     account.delete_student(conn, st["id"])
@@ -79,7 +78,6 @@ def account_delete(request: Request, password: str = Form(""), confirm: str = Fo
     return resp
 
 
-# ------------------------------------------------------------------ публичная страница (Google Play и запрос без приложения)
 def _public_page(request, conn, error=None, who="student"):
     return render(request, "account/delete_form.html", conn, None, fam=None,
                   heading="Удаление аккаунта",
@@ -105,7 +103,7 @@ def public_delete(request: Request, who: str = Form("student"), username: str = 
     if auth.too_many_fails(ip):
         return _public_page(request, conn, "Слишком много попыток. Подождите 15 минут.", who)
     if confirm != "1":
-        return _public_page(request, conn, "Подтвердите удаление — поставьте галочку.", who)
+        return _public_page(request, conn, "Подтвердите удаление: поставьте галочку.", who)
     login = username.strip()
     if not login or not password:
         return _public_page(request, conn, "Введите логин и пароль.", who)

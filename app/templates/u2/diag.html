@@ -3,8 +3,8 @@
 {% block main_class %} u2-task-page{% endblock %}   {# декор новогодней темы приглушён (u2-themes.css) #}
 {% block content %}
 <h1 class="u2-h1">{{ c.title }}: с чего начинаем</h1>
-<p class="u2-hint">Минута честных ответов — и первый прогноз будет похож на правду. Это не экзамен: по первым же решённым
-  заданиям прогноз сам поправится.</p>
+<p class="u2-hint">Минута честных ответов, и первый прогноз будет ближе к делу. Это не экзамен: после первых решённых
+  заданий прогноз сам поправится.</p>
 <form method="post" action="/u2/diag/{{ c.id }}">
   <input type="hidden" name="csrf" value="{{ user.csrf }}">
   {% for sec in sections %}
@@ -20,7 +20,7 @@
   </fieldset>
   {% endfor %}
   <div class="u2-actions">
-    <button class="u2-btn">Готово — к плану</button>
+    <button class="u2-btn">Готово, к плану</button>
     <a class="u2-btn ghost" href="/u2/today">Пропустить</a>
   </div>
 </form>

@@ -124,7 +124,7 @@ def test_exam_path_shows_title_and_theme_of_every_number(client, monkeypatch):
     assert "<small>Квадратное неравенство</small>" in subject and " б.</small>" not in subject
     assert "Текстовые задачи и проценты · сейчас" in subject, "тема у номера в пути к цели"
     assert "Рособрнадзор" not in subject and "Регион может" not in subject
-    assert "Отметка — по рабочей шкале umedu: «3» — от 5, «4» — от 10, «5» — от 13 баллов. Это не официальный документ" in subject
+    assert "Отметка по рабочей шкале umedu: «3» — от 5, «4» — от 10, «5» — от 13 баллов. Это не официальный документ" in subject
     assert "лицея.." not in subject, "двойная точка после источника"
 
     train = client.get("/u2/train/perevod-9-2027/1?seed=5").text

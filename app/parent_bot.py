@@ -66,7 +66,6 @@ def bot_username():
     return _me.get("username")
 
 
-# ------------------------------------------------------------------ подключение
 def _link(username, code):
     return {"web": "https://t.me/%s?start=%s" % (username, code),
             "app": "tg://resolve?domain=%s&start=%s" % (username, code),
@@ -117,7 +116,7 @@ def handle(conn, update):
             conn.execute("UPDATE parents SET tg_chat_id = NULL WHERE tg_chat_id = ?", (cid,))
             conn.execute("UPDATE parents SET tg_chat_id = ?, tg_code = NULL WHERE id = ?", (cid, row["id"]))
         return cid, ("Готово, %s! По воскресеньям вечером пришлю короткий отчёт: сколько дней ребёнок занимался, "
-                     "что решил и какой прогноз ОГЭ. Отключить — команда /stop или кнопка в кабинете." % row["display_name"])
+                     "что решил и какой прогноз ОГЭ. Отключить можно командой /stop или кнопкой в кабинете." % row["display_name"])
     if text == "/stop":
         with conn:
             n = conn.execute("UPDATE parents SET tg_chat_id = NULL WHERE tg_chat_id = ?", (cid,)).rowcount
@@ -181,7 +180,6 @@ async def poller():
         await asyncio.sleep(delay)
 
 
-# ------------------------------------------------------------------ отчёт
 def _plural(n, one, few, many):
     return weekly._plural(n, one, few, many)
 
@@ -193,7 +191,7 @@ def child_text(w):
         n, ok = w.get("primary_n") or 0, w.get("primary_ok") or 0
         label = "Младший путь" if students.is_junior_path(st) else "Начальная школа"
         if not n:
-            lines.append("😴 На этой неделе заданий ещё не было. Хватит коротких заданий в день.")
+            lines.append("😴 На этой неделе заданий ещё не было. Пары коротких заданий в день хватит.")
         else:
             lines.append("• %s, %s класс: %s, верно %d." % (
                 label, st["grade"], _plural(n, "задание", "задания", "заданий"), ok))
@@ -201,7 +199,7 @@ def child_text(w):
             lines.append("Подробнее: %s/family/child/%d" % (config.BASE_URL, st["id"]))
         return "\n".join(lines)
     if not w["days"]:
-        lines.append("😴 На этой неделе занятий не было. Хватит 10–15 минут в день — «План на сегодня» в кабинете ученика.")
+        lines.append("😴 На этой неделе занятий не было. 10–15 минут в день хватит: «План на сегодня» в кабинете ученика.")
     else:
         lines.append("• Дней с занятиями: %d из 7" % w["days"])
         if w["tasks"]:

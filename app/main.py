@@ -306,7 +306,6 @@ async def _no_student(request: Request, exc):
     return RedirectResponse("/teacher/students", status_code=303)
 
 
-# ------------------------------------------------------------------ шаблоны
 def inline_md(text):
     """Мини-разметка: `код` и **жирный**. Остальное экранируется."""
     s = str(escape(text or ""))
@@ -396,7 +395,7 @@ def need_sid(conn, user):
 
 
 def target_student(conn, user, student_id=0):
-    """Ученик, над которым преподаватель выполняет действие: явно из формы, иначе — выбранный."""
+    """Ученик, над которым преподаватель выполняет действие: явно из формы, иначе выбранный."""
     auth.teacher_required(user)
     sid = student_id or subject_id(conn, user)
     if not sid or not students.get_student(conn, sid):
@@ -507,7 +506,6 @@ def after_login(user):
     return "/"
 
 
-# ------------------------------------------------------------------ вход
 @app.get("/login", response_class=HTMLResponse)
 def login_page(request: Request, conn=Depends(get_db)):
     user = auth.load_user(request, conn)
@@ -534,7 +532,7 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
             return resp
         auth.register_fail(ip)
         return render(request, "login.html", conn,
-                      error="Неверный логин или пароль. Если вы родитель — откройте вход для родителей (вкладка «Я родитель»).")
+                      error="Неверный логин или пароль. Если вы родитель, откройте вход для родителей (вкладка «Я родитель»).")
     if not row["active"]:
         return render(request, "login.html", conn, error="Аккаунт в архиве. Напиши преподавателю.")
     token = auth.create_session(conn, row["id"])
@@ -609,7 +607,6 @@ def sitemap(request: Request):
     return Response("\n".join(body) + "\n", media_type="application/xml")
 
 
-# ------------------------------------------------------------------ ученик: главная
 def pending_check(conn, sid):
     """Открытая, но ещё не сданная проверка — её показываем ученику на главной."""
     states, results = check_states(conn, sid)
@@ -648,14 +645,12 @@ def home(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)
                       "SELECT 1 FROM parent_children WHERE student_id = ?", (sid,)).fetchone())
 
 
-# ------------------------------------------------------------------ проверки: входной тест, срезы, итоговый
 def check_states(conn, sid):
     states = {r["id"]: r for r in conn.execute("SELECT * FROM check_state WHERE student_id = ?", (sid,))}
     results = {r["check_id"]: r for r in conn.execute("SELECT * FROM check_results WHERE student_id = ?", (sid,))}
     return states, results
 
 
-# ------------------------------------------------------------------ ОГЭ: номера экзамена и прогресс по ним
 def oge_progress(conn, sid):
     """По каждому номеру ОГЭ: решённые задачи в формате номера и верные ответы последнего пробника."""
     solved = game.solved_task_ids(conn, sid)
@@ -693,13 +688,11 @@ def _mock_items(key):
     return out
 
 
-# ------------------------------------------------------------------ ОГЭ №15: исполнитель «Робот»
 def robot_solved(conn, sid):
     return {r[0] for r in conn.execute(
         "SELECT DISTINCT task_id FROM robot_attempts WHERE student_id = ? AND passed = 1", (sid,))}
 
 
-# ------------------------------------------------------------------ сертификаты для печати
 def cert_signer(conn):
     row = conn.execute("SELECT display_name FROM users WHERE role = 'teacher' ORDER BY id LIMIT 1").fetchone()
     return get_setting(conn, "cert_teacher") or (row["display_name"] if row else "")
@@ -714,7 +707,6 @@ async def _family_login_redirect(request: Request, exc):
     return back("/family/login")
 
 
-# ------------------------------------------------------------------ преподаватель: ученики
 def select_student(conn, user, sid):
     if students.get_student(conn, sid):
         with conn:
@@ -722,7 +714,6 @@ def select_student(conn, user, sid):
         user["current_student_id"] = sid
 
 
-# ------------------------------------------------------------------ экземпляр по химии (CQ_SUBJECTS=chemistry)
 # Разделы сайта — в отдельных модулях; им нужны общие функции выше, поэтому подключаем в конце.
 from .student_web import router as student_router  # noqa: E402
 from .oge_web import router as oge_router  # noqa: E402

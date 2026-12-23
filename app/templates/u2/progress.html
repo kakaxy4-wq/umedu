@@ -39,19 +39,19 @@
   {% set m = c.mastery %}
   <h3 class="u2-h3">По номерам</h3>
   {% if m.sagging %}
-  <p class="u2-mlabel"><span class="u2-mark u2-mark-weak" aria-hidden="true"></span>Проседает — начни с них</p>
+  <p class="u2-mlabel"><span class="u2-mark u2-mark-weak" aria-hidden="true"></span>Проседает, начни с них</p>
   <ul class="u2-nums">
     {% for t in m.sagging %}<li><a href="/u2/train/{{ c.id }}/{{ t.key }}" title="{{ t.title }}"><b>{{ t.label }}</b> {{ t.title }}<small>{% if t.theme %}{{ t.theme }} · {% endif %}{{ t.why }}</small></a></li>{% endfor %}
   </ul>
   {% endif %}
   {% if m.working %}
-  <p class="u2-mlabel"><span class="u2-mark u2-mark-mid" aria-hidden="true"></span>В работе — для освоения нужно 3 верных подряд</p>
+  <p class="u2-mlabel"><span class="u2-mark u2-mark-mid" aria-hidden="true"></span>В работе: для освоения нужно 3 верных подряд</p>
   <ul class="u2-nums">
     {% for t in m.working %}<li><a href="/u2/train/{{ c.id }}/{{ t.key }}" title="{{ t.title }}"><b>{{ t.label }}</b> {{ t.title }}<small>{% if t.theme %}{{ t.theme }} · {% endif %}подряд: {{ t.streak }} из 3</small></a></li>{% endfor %}
   </ul>
   {% endif %}
   {% if m.mastered %}
-  <p class="u2-mlabel"><span class="u2-mark u2-mark-good" aria-hidden="true"></span>Освоено — 3 верных подряд</p>
+  <p class="u2-mlabel"><span class="u2-mark u2-mark-good" aria-hidden="true"></span>Освоено: 3 верных подряд</p>
   <ul class="u2-nums u2-nums-done">
     {% for t in m.mastered %}<li><a href="/u2/train/{{ c.id }}/{{ t.key }}" title="{{ t.title }}" aria-label="{{ t.label }}, {{ t.title }}"><b>{{ t.label }}</b></a></li>{% endfor %}
   </ul>
@@ -72,7 +72,7 @@
   <div class="u2-week" role="img" aria-label="На этой неделе {{ a.week_days }} из 7 дней с занятиями">
     {% for d in a.week %}<span class="{{ 'on' if d }}{{ ' now' if loop.index0 == a.weekday }}">{{ ['пн','вт','ср','чт','пт','сб','вс'][loop.index0] }}</span>{% endfor %}
   </div>
-  <p class="side-note">Цель недели — {{ a.goal }} {{ a.goal_word }}: {% if a.week_days >= a.goal %}<b class="u2-ok">выполнена</b>{% else %}{{ a.week_days }} из {{ a.goal }}{% endif %}.</p>
+  <p class="side-note">Цель недели: {{ a.goal }} {{ a.goal_word }}. {% if a.week_days >= a.goal %}<b class="u2-ok">Выполнена</b>{% else %}{{ a.week_days }} из {{ a.goal }}{% endif %}</p>
 </section>
 {% endif %}
 {% if side.hint_stats %}

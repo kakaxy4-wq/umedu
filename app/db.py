@@ -668,6 +668,23 @@ CREATE TABLE IF NOT EXISTS thought_note (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_thought_student ON thought_note(student_id, id);
+-- 1.6.27: код восстановления доступа (app/recovery.py). Ученик с 14 лет, преподаватель или родитель создаёт код
+-- заранее и записывает его; в базе — только хеш (pbkdf2, как у пароля) и даты. Новый код заменяет старый,
+-- после смены пароля по коду он расходуется (used_at). Таблицы две: пользователь и родитель живут в разных
+-- таблицах, внешний ключ удаляет код вместе с аккаунтом. Откат без потери остальных данных:
+-- DROP TABLE IF EXISTS user_recovery_code и parent_recovery_code
+CREATE TABLE IF NOT EXISTS user_recovery_code (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    used_at TEXT                       -- когда по коду сменили пароль; NULL — код ещё действует
+);
+CREATE TABLE IF NOT EXISTS parent_recovery_code (
+    parent_id INTEGER PRIMARY KEY REFERENCES parents(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    used_at TEXT
+);
 """
 
 # Таблицы, которые в v1 были «общими на одного ученика» и в v2 получили student_id.

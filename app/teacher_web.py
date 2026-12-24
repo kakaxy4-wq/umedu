@@ -9,7 +9,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from . import (analytics, auth, config, family, forecast, game, knowledge as kn, levels, notify, russian,
+from . import (analytics, auth, config, family, forecast, game, knowledge as kn, levels, notify, recovery, russian,
              season, students, subjects, teacher_lesson, weekly)
 from .db import get_db, get_setting, set_setting
 from .content.checks import CHECKS, CHECK_BY_ID
@@ -246,7 +246,8 @@ def teacher_students(request: Request, archived: int = 0, conn=Depends(get_db), 
     rows = [students.overview(conn, s["id"]) for s in students.list_students(conn, include_archived=bool(archived), teacher_id=user["id"])]
     return render(request, "teacher/students.html", conn, user, rows=rows, archived=archived,
                   board=students.leaderboard(conn), board_on=students.leaderboard_enabled(conn),
-                  limit=students.MAX_STUDENTS)
+                  limit=students.MAX_STUDENTS,
+                  **recovery.context(conn, request, recovery.USER, user["id"], "/teacher/students", user["csrf"]))
 
 
 def _access_card(request, conn, user, sid, password, created):

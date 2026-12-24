@@ -1173,3 +1173,14 @@ html.u2 :is(a, button, summary, input, select, textarea, [tabindex], [contentedi
 #prizes .ui-ico { width: 1em; height: 1em; vertical-align: middle; }
 #prizes progress { display: block; width: 100%; accent-color: var(--link); margin-bottom: .75rem; }
 #prizes button { color: var(--text); background: var(--card2); }
+
+/* 1.6.27: код восстановления (app/recovery.py, карточка account/_recovery_code.html на «Я»). Тот же блок,
+   что .rc-code в app.css, — на токенах /u2: app.css на страницы /u2 не попадает. Код — крупно, моноширинным шрифтом;
+   user-select: all выделяет весь код одним нажатием. */
+.rc-form { margin: 10px 0 0; }
+.rc-code {
+  margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: var(--color-surface-subtle); color: var(--color-text);
+  font: 600 clamp(18px, 5.6vw, 24px)/1.3 var(--font-mono); letter-spacing: .06em; text-align: center;
+  user-select: all; -webkit-user-select: all; overflow-wrap: anywhere;
+}
+#recovery-code { scroll-margin-top: 80px; }   /* возврат после создания: карточка не прячется под шапку */

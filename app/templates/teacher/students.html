@@ -46,6 +46,12 @@
     <ol class="small-list">{% for r in board[:5] %}<li>{{ r.name }} — +{{ r.week }} 🏆</li>{% endfor %}</ol>
     {% endif %}
   </section>
+  {# код восстановления для входа преподавателя: как у ученика с 14 лет (app/recovery.py) #}
+  {% set rc_card = 'card' %}
+  {% set rc_btn = 'btn' %}
+  {% set rc_ghost = 'btn btn-ghost' %}
+  {% set rc_text = 'muted small' %}
+  {% include "account/_recovery_code.html" %}
   {% endif %}
 </div>
 

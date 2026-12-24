@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from . import (account, auth, certificates, config, family, forecast, game, learn_aid, parent_bot, perevod, primary,
-               russian, students, subjects, theme, u2_gamification, u2_prizes, u2_theme)
+               recovery, russian, students, subjects, theme, u2_gamification, u2_prizes, u2_theme)
 from .db import get_db
 from .content.checks import CHECK_BY_ID
 from .main import FamilyLogin, after_login, back, cert_signer, oge_progress, render
@@ -293,7 +293,16 @@ def family_home(request: Request, conn=Depends(get_db)):
     tg_link = parent_bot.active_link(fam) if parent_bot.enabled() and not fam["tg_chat_id"] else None
     return render(request, "family/home.html", conn, None, fam=fam, kids=kids, tg=parent_bot.enabled(),
                   has_minor=any(k["st"]["minor"] for k in kids), tg_sent=request.query_params.get("tg"), activity=activity,
-                  tg_link=tg_link)
+                  tg_link=tg_link,
+                  **recovery.context(conn, request, recovery.PARENT, fam["id"], "/family", fam["csrf"]))
+
+
+@router.post("/family/recovery-code")
+def family_recovery_code(request: Request, next: str = Form(""), csrf: str = Form(""), conn=Depends(get_db)):
+    """Создать код восстановления для кабинета родителя: покажем один раз на странице, куда возвращаемся."""
+    fam = _family_only(request, conn)
+    family.check_csrf(fam, csrf)
+    return back(recovery.start(conn, recovery.PARENT, fam["id"], next, "/family", ("/family",)))
 
 
 @router.post("/family/telegram")
@@ -395,11 +404,45 @@ def family_child_password(sid: int, request: Request, password: str = Form(""), 
     return back("/family/child/%d?pw=%s" % (sid, "ok" if ok else "short"))
 
 
-@router.get("/forgot", response_class=HTMLResponse)
-def forgot(request: Request, who: str = "", conn=Depends(get_db)):
-    """Что делать, если забыт пароль. Почта не нужна: ребёнку пароль меняет родитель в кабинете."""
-    return render(request, "forgot.html", conn, None, who="parent" if who == "parent" else "student",
+def _forgot_page(request, conn, who, error=None, done=False, typed_login=""):
+    who = "parent" if who == "parent" else "student"
+    return render(request, "forgot.html", conn, None, who=who, error=error, done=done, typed_login=typed_login,
+                  min_length=recovery.MIN_PASSWORD[recovery.PARENT if who == "parent" else recovery.USER],
                   contact=config.CONTACT, student_name="")
+
+
+@router.get("/forgot", response_class=HTMLResponse)
+def forgot(request: Request, who: str = "", done: int = 0, conn=Depends(get_db)):
+    """Что делать, если забыт пароль. Почта не нужна: ребёнку младше 14 лет пароль меняет родитель в кабинете,
+    остальные возвращают доступ по коду восстановления."""
+    return _forgot_page(request, conn, who, done=bool(done))
+
+
+@router.post("/forgot", response_class=HTMLResponse)
+def forgot_recover(request: Request, who: str = Form(""), username: str = Form(""), code: str = Form(""),
+                   password: str = Form(""), password2: str = Form(""), website: str = Form(""), conn=Depends(get_db)):
+    """Сменить пароль по коду восстановления: логин, код и новый пароль. Ошибка одна на все случаи —
+    «Логин или код не подходят»: есть ли такой логин, по ответу не видно. Попытки считаем как на входе."""
+    who = "parent" if who == "parent" else "student"
+    kind = recovery.PARENT if who == "parent" else recovery.USER
+    ip = _client_ip(request)
+    error = None
+    if auth.too_many_fails(ip):
+        error = "Слишком много попыток. Подождите 15 минут."
+    elif website:                                 # скрытое поле заполняет только бот: ответ тот же, что на неверный код
+        error = recovery.MISMATCH
+        auth.register_fail(ip)
+    elif password != password2:
+        error = "Пароли не совпадают."
+    elif not recovery.MIN_PASSWORD[kind] <= len(password) <= 128:
+        error = "Пароль — хотя бы %d символов." % recovery.MIN_PASSWORD[kind]
+    else:
+        error = recovery.reset(conn, kind, username, code, password)
+        if error:
+            auth.register_fail(ip)
+    if error:
+        return _forgot_page(request, conn, who, error, typed_login=username)
+    return back("/forgot?who=%s&done=1" % who)
 
 
 @router.get("/about", response_class=HTMLResponse)
@@ -545,6 +588,15 @@ def family_child_delete(sid: int, request: Request, password: str = Form(""), co
     name = st["display_name"]
     account.delete_student(conn, st["id"])
     return render(request, "account/deleted.html", conn, None, fam=fam, parent=False, child_name=name)
+
+
+@router.get("/family/start", response_class=HTMLResponse)
+def family_start(request: Request, have: int = 0, conn=Depends(get_db)):
+    """Вопрос родителю: есть ли уже аккаунт у ребёнка. «Нет» — форма нового аккаунта, «да» (have=1) — как ребёнок
+    присылает ссылку и как добавить его в свой кабинет. После входа страница работает так же."""
+    if not config.OPEN_SIGNUP:
+        raise HTTPException(404)
+    return render(request, "family/start.html", conn, None, fam=family.load(request, conn), have=bool(have))
 
 
 def _new_child_page(request, conn, fam, error=None, form=None):

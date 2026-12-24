@@ -28,11 +28,24 @@
   <p class="{{ 'jr-lead' if junior else 'u2-hint' }}">Тема сохраняется для этого аккаунта на любом устройстве. Если тему не выбирать: с 15 декабря по 14 января будет новогодняя, в остальное время как в системе.</p>
   {% include "u2/_themes.html" %}
 </section>
-{% if user.role == 'student' and subject.minor %}
+{% if user.role == 'student' %}
+{% if subject.minor %}
 <section class="u2-card">
   <h2>Аккаунт</h2>
-  <p class="jr-lead">Аккаунт заводил родитель. Удалить его может тоже родитель.</p>
+  {% if rc.allowed %}
+  {# младший без привязанного родителя: пароль он возвращает сам по коду восстановления (карточка ниже) #}
+  <p class="jr-lead">Забудешь пароль — восстановишь доступ по коду восстановления. Удалить аккаунт может родитель.</p>
+  {% else %}
+  <p class="jr-lead">Аккаунт заводил родитель. Сменить пароль и удалить аккаунт может тоже родитель.</p>
+  {% endif %}
 </section>
+{% endif %}
+{# код восстановления: ученику с 14 лет и ученику без привязанного родителя (app/recovery.py) #}
+{% set rc_card = 'u2-card' %}
+{% set rc_btn = 'u2-btn' %}
+{% set rc_ghost = 'u2-btn ghost' %}
+{% set rc_text = 'jr-lead' %}
+{% include "account/_recovery_code.html" %}
 {% endif %}
 <form method="post" action="/logout">
   <input type="hidden" name="csrf" value="{{ user.csrf }}">

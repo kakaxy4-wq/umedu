@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "u2/_icons.html" import ui_icon %}
+{% block title %}{{ 'Ребёнок уже на umedu' if have else 'Аккаунт для ребёнка' }}{% endblock %}
+{% set meta_description = ("Как добавить ребёнка в кабинет родителя на umedu: ребёнок присылает ссылку из раздела «Для родителей»." if have else "Аккаунт для ребёнка младше 14 лет на umedu заводит родитель: согласие и логин на одной странице.") %}
+{% block cm_head %}{% endblock %}{% block cm_scripts %}{% endblock %}
+{% block body_class %}login-page{% if umedu2 %} umedu-auth{% endif %}{% endblock %}
+{% block content %}
+{% if fam %}{% include "family/_bar.html" %}{% endif %}
+<div class="login-card card join-card family-start">
+  <div class="login-hero">{% if logo %}<img src="{{ logo }}" alt="" class="login-mark">{% else %}{{ ui_icon('family') }}{% endif %}</div>
+  {% if have %}
+  <h1>У ребёнка уже есть аккаунт</h1>
+  <p class="muted">Ребёнок пришлёт вам ссылку для родителей — по ней вы добавите его в свой кабинет.</p>
+  <ol class="start-steps">
+    <li>Ребёнок входит в свой аккаунт, открывает в меню раздел <a href="/for-parents">«Для родителей»</a> и нажимает «Получить ссылку».</li>
+    <li>Присылает ссылку вам. Ссылка от преподавателя тоже подходит.</li>
+    <li>Вы открываете ссылку: заводите кабинет родителя или, если кабинет уже есть, входите в него и нажимаете «Добавить в мой кабинет».</li>
+  </ol>
+  <div class="row">
+    {% if fam %}<a class="btn btn-big" href="/family">В мой кабинет</a>
+    {% else %}<a class="btn btn-big" href="/family/login">Войти в кабинет родителя</a>{% endif %}
+    <a class="btn btn-ghost btn-big" href="/family/new-child">Аккаунта всё-таки нет</a>
+  </div>
+  <p class="small"><a href="/family/start">← Ответить на вопрос ещё раз</a></p>
+  {% else %}
+  <h1>Аккаунт для ребёнка</h1>
+  <p class="muted">Детям младше 14 лет аккаунт заводит родитель. Если ребёнок уже занимается на umedu, новый аккаунт не нужен.</p>
+  <h2 class="start-question">У ребёнка уже есть аккаунт в umedu?</h2>
+  <div class="start-options">
+    <a class="start-option" href="/family/new-child">
+      <b>Нет, аккаунта ещё нет</b>
+      <span>Заведите аккаунт: согласие и логин ребёнка — на одной странице.</span>
+    </a>
+    <a class="start-option" href="/family/start?have=1">
+      <b>Да, аккаунт уже есть</b>
+      <span>Ребёнок пришлёт ссылку, и вы добавите его в свой кабинет.</span>
+    </a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

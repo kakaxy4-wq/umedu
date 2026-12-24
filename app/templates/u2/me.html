@@ -77,12 +77,21 @@
 </section>
 <section class="u2-card">
   <h2>Аккаунт</h2>
-  {% if subject.minor %}
-  <p class="u2-hint">Удалить аккаунт может родитель. <a href="/account">Подробнее</a></p>
-  {% else %}
+  {% if not subject.minor %}
   <p class="u2-hint"><a href="/account/delete">Удалить аккаунт</a>: вместе с ответами, прогрессом и проектами.</p>
+  {% elif rc.allowed %}
+  {# младший без привязанного родителя: пароль он возвращает сам по коду восстановления (карточка ниже) #}
+  <p class="u2-hint">Забудешь пароль — восстановишь доступ по коду восстановления. Удалить аккаунт может родитель. <a href="/account">Подробнее</a></p>
+  {% else %}
+  <p class="u2-hint">Сменить пароль и удалить аккаунт может родитель. <a href="/account">Подробнее</a></p>
   {% endif %}
 </section>
+{# код восстановления: ученику с 14 лет и ученику без привязанного родителя (app/recovery.py) #}
+{% set rc_card = 'u2-card' %}
+{% set rc_btn = 'u2-btn' %}
+{% set rc_ghost = 'u2-btn ghost' %}
+{% set rc_text = 'u2-hint' %}
+{% include "account/_recovery_code.html" %}
 {% endif %}
 <form method="post" action="/logout">
   <input type="hidden" name="csrf" value="{{ user.csrf }}">

@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse
 
 from . import teacher_lesson
 from . import theory
-from . import account, auth, config, family, junior, labs, learn_aid, oge_drill, perevod, primary, russian
+from . import account, auth, config, family, junior, labs, learn_aid, oge_drill, perevod, primary, recovery, russian
 from . import exam_model as em
 from . import knowledge as kn
 from .content import inf_gen, math_gen, oge_gen, oge_u2, oge16_gen, onsite_extra, phys_gen
@@ -536,11 +536,13 @@ def u2_me(request: Request, conn=Depends(get_db), user=Depends(auth.current_user
     # восьмиклассник сам выбирает путь: и на младшем, и на экзаменационном варианте показываем карточку в u2/me.html
     show_path = bool(user["role"] == "student" and st and st.get("grade") == 8)
     g8_path = "school" if st and students.is_junior_path(st) else "exams"
+    # карточка «Код восстановления»: у ученика своя, преподаватель смотрит страницу ученика — ей не место
+    rc = recovery.context(conn, request, recovery.USER, user["id"], "/u2/me", user["csrf"]) if user["role"] == "student" else {}
     if st and students.is_school_path(st) and not show_path:
         locked = True if students.is_primary_grade(st.get("grade")) else (user["role"] == "student" and locked)
         return _page(request, conn, user, "me", "u2/jr_me.html", grades=grades, grade=st["grade"],
                      grade_locked=locked, how_line=_how_line(st), badges=u2_badges.school_badges(conn, sid),
-                     gamif=u2_gamification.summary(conn, sid, today), prizes=u2_prizes.list_for_student(conn, sid))
+                     gamif=u2_gamification.summary(conn, sid, today), prizes=u2_prizes.list_for_student(conn, sid), **rc)
     if user["role"] == "student":
         u2_badges.sync(conn, sid, today)
     cards = [] if show_path and g8_path == "school" else _cards(conn, sid, today)
@@ -549,7 +551,7 @@ def u2_me(request: Request, conn=Depends(get_db), user=Depends(auth.current_user
                  gallery_on=account.granted(st) if st else False,
                  badges=u2_badges.school_badges(conn, sid) if g8_path == "school" else u2_badges.list_for(conn, sid),
                  grade_locked=locked, g8_path=g8_path, show_path=show_path, how_line=_how_line(st),
-                 gamif=u2_gamification.summary(conn, sid, today), prizes=u2_prizes.list_for_student(conn, sid))
+                 gamif=u2_gamification.summary(conn, sid, today), prizes=u2_prizes.list_for_student(conn, sid), **rc)
 
 
 @router.post("/me/prizes/{prize_id}/claim")

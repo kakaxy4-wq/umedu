@@ -290,7 +290,8 @@ body.umedu-auth .ld-hero h1 {
 }
 body.umedu-auth .ld-hero .lead { max-width: 52ch; margin: 0; font-family: var(--ld-font); font-size: 17px; line-height: 1.5; }
 
-/* кнопки: лаймовая главная и «призрак» с рамкой на фоне страницы; без тени и фильтра .btn из app.css */
+/* кнопки: лаймовая главная и «призрак» с рамкой на фоне страницы; без тени и фильтра .btn из app.css.
+   Когда регистрация закрыта, здесь одна кнопка «Написать» (или ничего). */
 body.umedu-auth .ld-hero .ld-cta { margin: 22px 0 10px; gap: 10px 12px; }
 body.umedu-auth .ld-hero .ld-cta .btn {
   display: inline-flex; align-items: center; justify-content: center; height: 48px; min-height: 48px; padding: 0 20px;
@@ -301,10 +302,29 @@ body.umedu-auth .ld-hero .ld-cta .btn:hover { filter: none; text-decoration: non
 body.umedu-auth .ld-hero .ld-cta .btn:active { transform: translateY(1px); box-shadow: none; }
 body.umedu-auth .ld-hero a.ld-cta-primary { background: #C6FF1A; color: #14112A; }
 body.umedu-auth .ld-hero a.ld-cta-primary:hover { background: #B8F20F; }
-body.umedu-auth .ld-hero a.ld-cta-ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-size: 16px; }
-body.umedu-auth .ld-hero a.ld-cta-ghost:hover { border-color: var(--link); color: var(--link); }
 body.umedu-auth .ld-cta-note { margin: 0; font-family: var(--ld-font); font-size: 13px; line-height: 1.5; color: var(--muted); }
 body.umedu-auth .ld-cta-note a { color: var(--link); font-weight: 600; white-space: nowrap; }
+
+/* 1.6.27: три точки входа — «Я ученик от 14 лет», «Я родитель ребёнка до 14 лет», «Я учитель». Карточки-ссылки
+   друг под другом: крупная подпись и короткая расшифровка (на узком экране переносится под подпись). Ученик —
+   лаймовая карточка, как прежняя главная кнопка; остальные — «призраки» с рамкой. Цвета те же, что у прежних
+   кнопок и подписи (токены темы), поэтому контраст в светлой и тёмной теме страницы не меняется. */
+body.umedu-auth .ld-hero .ld-entries { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+body.umedu-auth .ld-entry {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 4px 16px; row-gap: 2px;
+  min-height: 48px; padding: 10px 18px; border: 1px solid transparent; border-radius: 12px;
+  font-family: var(--ld-font); text-decoration: none;
+}
+body.umedu-auth .ld-entry:hover, body.umedu-auth .ld-entry:active { text-decoration: none; }
+body.umedu-auth .ld-entry:active { transform: translateY(1px); }
+body.umedu-auth .ld-entry b { font-size: 17px; font-weight: 650; line-height: 1.25; }
+body.umedu-auth .ld-entry span { font-size: 14px; line-height: 1.35; }
+body.umedu-auth .ld-hero a.ld-entry.ld-cta-primary { background: #C6FF1A; border-color: #C6FF1A; color: #14112A; }
+body.umedu-auth .ld-hero a.ld-entry.ld-cta-primary:hover { background: #B8F20F; border-color: #B8F20F; color: #14112A; }
+body.umedu-auth .ld-hero a.ld-entry.ld-cta-primary span { color: #14112A; }
+body.umedu-auth .ld-hero a.ld-entry.ld-cta-ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+body.umedu-auth .ld-hero a.ld-entry.ld-cta-ghost:hover { border-color: var(--link); color: var(--text); }
+body.umedu-auth .ld-hero a.ld-entry.ld-cta-ghost span { color: var(--muted); }
 
 /* превью «Сегодня»: тёмная карточка и мягкое ультрамариновое свечение позади неё (пятно больше карточки,
    поэтому виден ореол вокруг краёв; кликов оно не ловит) */

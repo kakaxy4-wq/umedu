@@ -9,8 +9,8 @@
   <p>Тебе меньше 14 лет. Показ ника в галерее включает родитель в своём кабинете. Сам ты эту галочку не ставишь.</p>
 </section>
 <section class="card">
-  <h2>Удаление</h2>
-  <p>Аккаунт удаляет родитель: из своего кабинета или на <a href="/delete-account">странице удаления</a>, войдя как родитель.</p>
+  <h2>Пароль и удаление</h2>
+  <p>Пароль меняет и аккаунт удаляет родитель: из своего кабинета или на <a href="/delete-account">странице удаления</a>, войдя как родитель.</p>
 </section>
 {% else %}
 {% if not chem_site %}
@@ -19,6 +19,11 @@
   {% include "account/_gallery_form.html" %}
 </section>
 {% endif %}
+{% set rc_card = 'card' %}
+{% set rc_btn = 'btn btn-small' %}
+{% set rc_ghost = 'btn btn-ghost btn-small' %}
+{% set rc_text = 'muted small' %}
+{% include "account/_recovery_code.html" %}
 <section class="card">
   <h2>Удаление аккаунта</h2>
   <p>Можно удалить аккаунт самому. Пропадут ответы, прогресс, проекты и согласие. Это нельзя отменить.</p>

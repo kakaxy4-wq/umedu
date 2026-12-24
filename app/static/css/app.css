@@ -982,6 +982,31 @@ body.umedu-auth .jr-school .jr-details summary { color: #3a2bff; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }  /* поле-ловушка для ботов */
 .parent-head { margin-top: 0; }
 
+/* 1.6.27: код восстановления (app/recovery.py, карточка account/_recovery_code.html на «Я», в «Аккаунте и данных»,
+   в кабинете родителя и преподавателя). Код показывается один раз — крупно, моноширинным шрифтом; user-select: all выделяет
+   весь код одним нажатием. Правило для страниц /u2 (другие токены) — в u2.css. */
+.rc-form { margin: 12px 0 0; }
+.rc-code {
+  margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: var(--bg2); color: var(--text);
+  font: 600 clamp(18px, 5.6vw, 24px)/1.3 var(--mono); letter-spacing: .06em; text-align: center;
+  user-select: all; -webkit-user-select: all; overflow-wrap: anywhere;
+}
+#recovery-code { scroll-margin-top: 80px; }   /* возврат после создания: карточка не прячется под шапку */
+/* /forgot: разделы «Есть код восстановления» и «Кода нет» */
+.forgot-h { margin: 1.2em 0 .4em; font-size: 1.1rem; }
+/* /family/start: вопрос родителю — два ответа-карточки */
+.start-question { margin: 18px 0 10px; font-size: 1.15rem; }
+.start-options { display: grid; gap: 10px; margin: 0 0 16px; }
+.start-option {
+  display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 14px;
+  background: var(--card); color: var(--text); text-decoration: none;
+}
+.start-option:hover { border-color: var(--link, var(--accent)); text-decoration: none; }
+.start-option b { font-size: 1.05rem; }
+.start-option span { font-size: .9rem; color: var(--muted); }
+.start-steps { text-align: left; padding-left: 22px; line-height: 1.55; margin: 14px 0; }
+.start-steps li { margin: 8px 0; }
+
 .exam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
 .exam-num { display: flex; gap: 12px; align-items: flex-start; }
 .exam-num .n { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-weight: 900;

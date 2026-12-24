@@ -1557,7 +1557,7 @@ def test_open_signup(client, monkeypatch):
     client.cookies.clear()
     assert "Зарегистрироваться бесплатно" in client.get("/login").text
     page = client.get("/join").text
-    assert 'name="consent"' in page and 'name="age14"' in page and "/consent" in page and "/family/new-child" in page
+    assert 'name="consent"' in page and 'name="age14"' in page and "/consent" in page and "/family/start" in page
     form = {"name": "Аня", "grade": 9, "login": "anya9", "password": "kot-luna-27", "consent": "1", "age14": "1"}
     assert "с 14 лет" in client.post("/join", data=dict(form, age14="")).text   # младше 14 — только через родителя
     r = client.post("/join", data=dict(form, consent=""))

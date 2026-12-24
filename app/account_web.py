@@ -5,7 +5,7 @@
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from . import account, auth, config, family
+from . import account, auth, config, family, recovery
 from .db import get_db
 from .main import back, only_student, render
 
@@ -32,7 +32,19 @@ def _student(conn, user):
 @router.get("/account", response_class=HTMLResponse)
 def account_page(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
     st = _student(conn, user)
-    return render(request, "account/home.html", conn, user, gallery_on=account.granted(st))
+    return render(request, "account/home.html", conn, user, gallery_on=account.granted(st),
+                  **recovery.context(conn, request, recovery.USER, user["id"], "/account", user["csrf"]))
+
+
+@router.post("/account/recovery-code")
+def account_recovery_code(request: Request, next: str = Form(""), conn=Depends(get_db),
+                          user=Depends(auth.check_csrf)):
+    """Создать код восстановления: ученику с 14 лет (или без родителя) и преподавателю. Сам код показываем
+    один раз на странице, куда возвращаемся после перенаправления: в адресе бывает только одноразовый nonce."""
+    if not recovery.allowed(conn, recovery.USER, user["id"]):
+        raise HTTPException(403, "Тебе меньше 14 лет: пароль меняет родитель в своём кабинете.")
+    home = "/teacher/students" if user["role"] == "teacher" else "/u2/me"
+    return back(recovery.start(conn, recovery.USER, user["id"], next, home))
 
 
 @router.post("/account/gallery")

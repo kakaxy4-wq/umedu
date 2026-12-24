@@ -102,17 +102,36 @@ def test_hero_promises_classes_and_exams(client, monkeypatch):
 
 
 def test_hero_cta_with_open_signup(client, monkeypatch):
+    """1.6.27: три точки входа вместо двух кнопок — ученик (лаймовая карточка), родитель (сначала вопрос
+    об аккаунте ребёнка), учитель. Ниже — вход для тех, у кого аккаунт уже есть."""
     copy = _copy(_umedu(client, monkeypatch).text)
-    primary = re.search(r'<a class="btn btn-big ld-cta-primary" href="/join">Начать бесплатно →</a>', copy)
-    ghost = re.search(r'<a class="btn btn-big ld-cta-ghost" href="/family/new-child">Аккаунт для ребёнка</a>', copy)
-    assert primary and ghost and primary.start() < ghost.start()
+    entries = re.findall(r'<a class="ld-entry (ld-cta-\w+)" href="([^"]+)"><b>([^<]+)</b><span>([^<]+)</span></a>', copy)
+    assert entries == [
+        ("ld-cta-primary", "/join", "Я ученик от 14 лет", "Регистрируешься сам →"),
+        ("ld-cta-ghost", "/family/start", "Я родитель ребёнка до 14 лет", "Завести аккаунт ребёнку →"),
+        ("ld-cta-ghost", "/signup-teacher", "Я учитель", "Завести класс и выдавать задания →"),
+    ]
+    assert '<div class="ld-cta ld-entries">' in copy and "Начать бесплатно" not in copy
+    assert 'href="/family/new-child"' not in copy            # родителя сначала спрашиваем про аккаунт ребёнка
     note = re.search(r'<p class="ld-cta-note">(.*?)</p>', copy, re.S)
-    assert _visible(note[1]) == "С 14 лет ученик регистрируется сам, до 14 — через родителя · Как это устроено ↓"
-    assert '<a href="#how">Как это устроено ↓</a>' in copy
+    assert _visible(note[1]) == "Уже есть аккаунт? Войти · Как это устроено ↓"
+    assert '<a href="/login">Войти</a>' in copy and '<a href="#how">Как это устроено ↓</a>' in copy
+
+
+def test_lower_start_block_leads_parent_to_the_question(client, monkeypatch):
+    """«Как начать»: шаг «Аккаунт» называет те же три входа, кнопка под шагами ведёт на страницу-вопрос."""
+    html = _umedu(client, monkeypatch).text
+    steps = html.split('<section class="ld-steps">', 1)[1].split("</section>", 1)[0]
+    step = re.search(r"<li><b>Аккаунт\.</b>(.*?)</li>", steps, re.S)[1]
+    for name in ("«Я ученик от 14 лет»", "«Я родитель ребёнка до 14 лет»", "«Я учитель»"):
+        assert name in _visible(step), name
+    assert '<a class="btn" href="/family/start">Аккаунт для ребёнка →</a>' in steps
+    assert 'href="/family/new-child"' not in html
 
 
 def test_closed_signup_keeps_write_button(client, monkeypatch):
-    """Регистрация закрыта: /join и /family/new-child отвечают 404 — ссылок на них на странице не остаётся."""
+    """Регистрация закрыта: /join, /family/new-child и /family/start отвечают 404 — ссылок на них нет,
+    три входа и ссылка «Войти» из hero тоже пропадают, остаётся кнопка «Написать»."""
     html = _umedu(client, monkeypatch, signup=False, contact=CONTACT).text
     write = re.search(r'<a class="btn btn-big ld-cta-primary" href="%s" target="_blank" rel="noopener">Написать →</a>'
                       % re.escape(CONTACT), _copy(html))
@@ -120,7 +139,10 @@ def test_closed_signup_keeps_write_button(client, monkeypatch):
     assert html.count('<a class="ld-solve" href="%s" target="_blank" rel="noopener">Решать →</a>' % CONTACT) == 3
     html = _umedu(client, monkeypatch, signup=False).text                     # закрыто и без контакта
     assert "ld-cta-primary" not in html and html.count('<span class="ld-solve">Решать →</span>') == 3
-    assert 'href="/join"' not in html and 'href="/family/new-child"' not in html and "ld-cta-ghost" not in html
+    for gone in ('href="/join"', 'href="/family/new-child"', 'href="/family/start"', 'href="/signup-teacher"',
+                 "ld-cta-ghost", "ld-entry", "ld-entries"):
+        assert gone not in html, gone
+    assert client.get("/family/start").status_code == 404
 
 
 def test_lower_blocks_speak_about_class_or_exam(client, monkeypatch):
@@ -182,6 +204,50 @@ def test_tabs_script_is_external_file(client, monkeypatch):
 
 
 # ------------------------------------------------------------------ стили
+def _tokens():
+    """Токены body.umedu-auth по темам: светлая и системная (лендинг), спокойная, новогодняя и ночная
+    (кабинет родителя; те же токены — у страницы-вопроса /family/start). Правила применяем по порядку файла."""
+    out = {name: {} for name in ("light", "calm", "system", "ny", "dark")}
+    for media, selector, decls in _rules(CSS):
+        if selector.split(",")[-1].split()[-1:] != ["body.umedu-auth"] or not any(d.startswith("--") for d in decls):
+            continue
+        themes = (["calm"] if 'data-bg="calm"' in selector else ["ny", "dark"] if 'data-bg="ny"' in selector
+                  else ["dark"] if 'data-bg="dark"' in selector else ["system"] if "prefers-color-scheme" in media
+                  else ["light"])
+        for decl in decls:
+            name, value = decl.split(":", 1)
+            for theme in themes:
+                out[theme][name.strip()] = value.strip()
+    return out
+
+
+def test_entries_and_start_cards_contrast_in_all_themes():
+    """Три входа на лендинге и карточки-ответы /family/start берут цвета токенами темы (--text, --muted, --card,
+    --line): контраст в ny / calm / dark / system не ниже, чем был у кнопок и подписи, и не ниже 4.5:1."""
+    tokens = _tokens()
+    assert {k: v["--text"] for k, v in tokens.items()} == {
+        "light": "#14112A", "system": "#F1EFFF", "ny": "#F4F6FF", "dark": "#F4F6FF", "calm": "#14112A"}
+
+    def over(top, base):
+        return [top[3] * c + (1 - top[3]) * b for c, b in zip(top, base)] + [1.0]
+
+    def rgb(value):                                   # как _color, но понимает короткую запись #fff
+        return _color("#" + "".join(ch * 2 for ch in value[1:]) if re.fullmatch(r"#[0-9a-fA-F]{3}", value) else value)
+
+    for theme, t in tokens.items():
+        bg, card = rgb(t["--bg"]), over(rgb(t["--card"]), rgb(t["--bg"]))
+        text, muted = rgb(t["--text"]), rgb(t["--muted"])
+        assert _contrast(text, bg) >= 4.5, theme            # «призрак»-карточка входа на фоне страницы
+        assert _contrast(muted, bg) >= 4.5, theme           # её расшифровка и подпись «Уже есть аккаунт?»
+        assert _contrast(text, card) >= 4.5, theme          # ответ-карточка /family/start
+        assert _contrast(muted, card) >= 4.5, theme
+    assert _contrast(_color("#14112A"), _color("#C6FF1A")) >= 7    # лаймовая карточка ученика: тёмный текст
+    # у прежних элементов те же пары: кнопка-«призрак» была var(--text) на фоне страницы, подпись — var(--muted)
+    for selector in ("body.umedu-auth .ld-hero a.ld-entry.ld-cta-ghost",
+                     "body.umedu-auth .ld-hero a.ld-entry.ld-cta-ghost span", "body.umedu-auth .ld-cta-note"):
+        assert _style(selector)["color"] in ("var(--text)", "var(--muted)"), selector
+
+
 def test_hero_typography_and_buttons_in_css():
     fonts = _style("body.umedu-auth .landing")
     assert fonts["--ld-font"] == '"Allo", var(--font)' and "OpenMono" in fonts["--ld-mono"]
@@ -197,9 +263,35 @@ def test_hero_typography_and_buttons_in_css():
     assert (button["height"], button["border-radius"], button["font-weight"]) == ("48px", "12px", "650")
     primary = _style("body.umedu-auth .ld-hero a.ld-cta-primary")
     assert (primary["background"], primary["color"]) == ("#C6FF1A", "#14112A")
-    ghost = _style("body.umedu-auth .ld-hero a.ld-cta-ghost")
-    assert ghost["background"] == "transparent" and ghost["border"] == "1px solid var(--line)"
     assert _style("body.umedu-auth .ld-cta-note")["font-size"] == "13px"
+
+
+def test_entries_in_css():
+    """Три входа — карточки не ниже 48 px в одну колонку: подпись и расшифровка переносятся, ничего не обрезается.
+    Цвета — те же, что у прежних кнопок и подписи: лайм с тёмным текстом и «призрак» на токенах темы."""
+    def has(media, selector, declaration):
+        return any(m == media and s == selector and declaration in d for m, s, d in _rules(CSS))
+
+    assert has("", "body.umedu-auth .ld-hero .ld-entries", "grid-template-columns: minmax(0, 1fr)")
+    card = _style("body.umedu-auth .ld-entry")
+    assert (card["min-height"], card["border-radius"], card["font-family"], card["text-decoration"]) == (
+        "48px", "12px", "var(--ld-font)", "none")
+    assert card["display"] == "flex" and card["flex-wrap"] == "wrap" and card["justify-content"] == "space-between"
+    title = _style("body.umedu-auth .ld-entry b")
+    assert (title["font-size"], title["font-weight"]) == ("17px", "650")
+    primary = _style("body.umedu-auth .ld-hero a.ld-entry.ld-cta-primary")
+    assert (primary["background"], primary["color"]) == ("#C6FF1A", "#14112A")
+    assert _style("body.umedu-auth .ld-hero a.ld-entry.ld-cta-primary span")["color"] == "#14112A"
+    ghost = _style("body.umedu-auth .ld-hero a.ld-entry.ld-cta-ghost")
+    assert ghost["background"] == "transparent" and ghost["border"] == "1px solid var(--line)"
+    assert ghost["color"] == "var(--text)"
+    assert _style("body.umedu-auth .ld-hero a.ld-entry.ld-cta-ghost span")["color"] == "var(--muted)"
+    hover = _style("body.umedu-auth .ld-hero a.ld-entry.ld-cta-ghost:hover")
+    assert hover["color"] == "var(--text)" and hover["border-color"] == "var(--link)"   # наведение контраст не меняет
+    # ни одна карточка не выходит за колонку: нет фиксированной ширины и запрета переносов
+    for _, selector, decls in _rules(CSS):
+        if ".ld-entry" in selector:
+            assert not [d for d in decls if d.startswith("width:") or "nowrap" in d], selector
 
 
 def test_preview_card_look_in_css():
@@ -294,6 +386,7 @@ def test_narrow_screen_rules():
     assert has("@media (max-width: 1023.98px)", "body.umedu-auth .ld-hero", "grid-template-columns: minmax(0, 1fr)")
     assert has("@media (max-width: 1023.98px)", "body.umedu-auth .ld-hero", "gap: 24px")
     assert has("@media (max-width: 480px)", "body.umedu-auth .ld-hero .ld-cta .btn", "width: 100%")
+    assert has("", "body.umedu-auth .ld-hero .ld-entries", "grid-template-columns: minmax(0, 1fr)")
 
 
 def test_landing_fonts_are_declared_and_present():
@@ -355,8 +448,11 @@ def test_landing_layout_in_browser(client, monkeypatch):
         assert hero == {"columns": 1, "gap": "24px"}
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         full = page.locator(".ld-hero-copy").evaluate("el => Math.round(el.getBoundingClientRect().width)")
-        widths = page.locator(".ld-cta .btn").evaluate_all("els => els.map(el => Math.round(el.getBoundingClientRect().width))")
-        assert widths == [full] * 2
+        widths = page.locator(".ld-entry").evaluate_all("els => els.map(el => Math.round(el.getBoundingClientRect().width))")
+        assert widths == [full] * 3                                  # три входа во всю ширину колонки
+        heights = page.locator(".ld-entry").evaluate_all("els => els.map(el => Math.round(el.getBoundingClientRect().height))")
+        assert min(heights) >= 48
+        assert page.locator(".ld-entry").evaluate_all("els => els.every(el => el.scrollWidth <= el.clientWidth)")
         assert page.locator(".ld-hero h1").evaluate("el => getComputedStyle(el).fontSize") == "28px"
         for width in (375, 360, 320):
             page.set_viewport_size({"width": width, "height": 812})
@@ -378,6 +474,10 @@ def test_landing_layout_in_browser(client, monkeypatch):
 
         page.set_viewport_size({"width": 1280, "height": 800})
         assert page.locator(".ld-hero h1").evaluate("el => getComputedStyle(el).fontSize") == "42px"
-        assert page.locator(".ld-cta-primary").bounding_box()["height"] == 48
+        assert page.locator(".ld-entry.ld-cta-primary").bounding_box()["height"] == 48
         assert page.locator(".ld-preview").bounding_box()["width"] == 440
+        # подпись и расшифровка в одной строке на широком экране, в двух — на телефоне
+        rows = page.locator(".ld-entry").first.evaluate(
+            "el => new Set([el.querySelector('b'), el.querySelector('span')].map(x => Math.round(x.getBoundingClientRect().top))).size")
+        assert rows == 1
         browser.close()

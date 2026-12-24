@@ -172,7 +172,7 @@ def test_public_landing_explains_umedu2(client, monkeypatch):  # noqa: F811
     monkeypatch.setattr(config, "CONTACT", "https://t.me/example")
     page = client.get("/welcome").text
     assert "Подготовка к ОГЭ" in page and "ЕГЭ" in page and "Прогноз балла" in page
-    assert "15" in page and "30" in page and 'href="/join"' in page and 'href="/family/new-child"' in page
+    assert "15" in page and "30" in page and 'href="/join"' in page and 'href="/family/start"' in page
     assert "/login" in page and "t.me/example" in page
     text = re.sub(r"<[^>]+>", " ", page)
     assert "Python" not in text and "Арена" not in text and "сундук" not in text and "отзыв" not in text.lower()

@@ -149,6 +149,6 @@ def test_join_hides_password_and_parent_can_sign_up(client, monkeypatch):
     join = client.get("/join").text
     assert 'type="password"' in join and "Мы придумали пароль" in join and 'id="join-show"' in join
     login_page = client.get("/family/login").text
-    assert 'href="/family/new-child"' in login_page and "Создать кабинет" in login_page
+    assert 'href="/family/start"' in login_page and "Создать кабинет" in login_page
     monkeypatch.setattr(config, "OPEN_SIGNUP", False)
     assert "от преподавателя" in client.get("/family/login").text

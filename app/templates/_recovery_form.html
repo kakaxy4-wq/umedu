@@ -1,0 +1,11 @@
+{# Форма «Восстановить по коду» на /forgot (вкладки ученика и родителя): логин, код, новый пароль.
+   Код вводят как угодно — с дефисами или без, строчными или заглавными: сервер нормализует. #}
+<form method="post" action="/forgot" class="stack recovery-form">
+  <input type="hidden" name="who" value="{{ who }}">
+  <label>Логин<input name="username" value="{{ typed_login or '' }}" autocomplete="username" autocapitalize="off" required></label>
+  <label>Код восстановления<input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="32" required></label>
+  <label>Новый пароль: не меньше {{ min_length }} символов<input name="password" type="password" autocomplete="new-password" minlength="{{ min_length }}" maxlength="128" required></label>
+  <label>Ещё раз новый пароль<input name="password2" type="password" autocomplete="new-password" minlength="{{ min_length }}" maxlength="128" required></label>
+  <label class="hp" aria-hidden="true">Сайт<input name="website" tabindex="-1" autocomplete="off"></label>
+  <button class="btn btn-big">Сменить пароль</button>
+</form>

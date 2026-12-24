@@ -1,0 +1,30 @@
+{# Карточка «Код восстановления»: страница «Я», «Аккаунт и данные», кабинет преподавателя и родителя.
+   Данные — recovery.context (app/recovery.py). Классы оформления задаёт страница перед включением:
+   rc_card, rc_btn, rc_ghost, rc_text. Ребёнку младше 14 лет с родителем карточки нет: пароль меняет родитель. #}
+{% if rc.allowed %}
+<section class="{{ rc_card }}" id="recovery-code" aria-labelledby="recovery-code-title">
+  <h2 id="recovery-code-title">Код восстановления</h2>
+  {% if rc.fresh %}
+  {# код показываем один раз: в базе остаётся только хеш, после обновления страницы его уже не будет #}
+  <p class="{{ rc_text }}">Запишите код — он показывается только один раз. С ним можно вернуть аккаунт, если пароль забыт.</p>
+  <p class="rc-code">{{ rc.fresh }}</p>
+  <p class="{{ rc_text }}">Храните его не рядом с паролем: на странице <a href="{{ rc_forgot|default('/forgot') }}">«Забыли пароль?»</a> он и заменяет пароль.</p>
+  {% elif rc.created_at %}
+  <p class="{{ rc_text }}">Код создан {{ rc.created_at|dt(False) }}. Если он не записан или потерялся — создайте новый.</p>
+  <form method="post" action="{{ rc_action }}" class="rc-form">
+    <input type="hidden" name="csrf" value="{{ rc_csrf }}">
+    <input type="hidden" name="next" value="{{ rc_next }}">
+    <button class="{{ rc_ghost }}">Создать новый</button>
+  </form>
+  <p class="{{ rc_text }}">Новый код отменит старый.</p>
+  {% else %}
+  <p class="{{ rc_text }}">Если пароль забыт, код вернёт аккаунт: на странице <a href="{{ rc_forgot|default('/forgot') }}">«Забыли пароль?»</a>
+    нужны логин, код и новый пароль. Без почты и телефона.</p>
+  <form method="post" action="{{ rc_action }}" class="rc-form">
+    <input type="hidden" name="csrf" value="{{ rc_csrf }}">
+    <input type="hidden" name="next" value="{{ rc_next }}">
+    <button class="{{ rc_btn }}">Создать код восстановления</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}

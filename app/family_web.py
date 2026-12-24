@@ -302,7 +302,7 @@ def family_recovery_code(request: Request, next: str = Form(""), csrf: str = For
     """Создать код восстановления для кабинета родителя: покажем один раз на странице, куда возвращаемся."""
     fam = _family_only(request, conn)
     family.check_csrf(fam, csrf)
-    return back(recovery.start(conn, recovery.PARENT, fam["id"], next, "/family"))
+    return back(recovery.start(conn, recovery.PARENT, fam["id"], next, "/family", ("/family",)))
 
 
 @router.post("/family/telegram")

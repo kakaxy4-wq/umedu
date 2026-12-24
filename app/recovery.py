@@ -22,8 +22,8 @@ MISMATCH = "Логин или код не подходят."          # един
 _fresh = {}                                      # nonce → (kind, id, код, до какого момента): в адресе страницы только nonce
 _DUMMY = auth.hash_password("no-such-code")      # нет аккаунта или кода — сверяем с ним: ответ одинаков и по времени
 # кодированные разделители и якорь в next не нужны: прокси/браузер может развернуть их в «//чужой-сайт»,
-# а «?rc=» после «#» уже не станет параметром
-_BAD_NEXT = re.compile(r"(?i)%2f|%5c|%0[ad09]|#")
+# а «?rc=» после «#» уже не станет параметром; %25 — двойное кодирование (%252f и друзья)
+_BAD_NEXT = re.compile(r"(?i)%2f|%5c|%0[ad09]|%25|#")
 
 
 def normalize(code):
@@ -99,21 +99,24 @@ def context(conn, request, kind, owner_id, next_path, csrf):
             "rc_csrf": csrf}
 
 
-def local_next(raw, default):
+def local_next(raw, default, allowed=()):
     """Адрес возврата — только свой сайт: путь начинается с «/», но не с «//чужой-сайт» (как u2_web._local_next).
-    Кодированные разделители, управляющие символы и якорь тоже отвергаем. Возвращаем с «?» или «&» в конце —
-    осталось дописать параметр."""
+    Кодированные разделители, двойное кодирование, управляющие символы и якорь тоже отвергаем.
+    allowed — страницы, где есть карточка кода: свой путь мимо них не покажет одноразовый код, поэтому
+    ведём на страницу по умолчанию. Возвращаем с «?» или «&» в конце — осталось дописать параметр."""
     raw = str(raw or "").strip()
     if (not raw.startswith("/") or raw.startswith("//") or "\\" in raw
-            or any(ord(ch) < 33 for ch in raw) or _BAD_NEXT.search(raw)):
+            or any(ord(ch) < 33 for ch in raw) or _BAD_NEXT.search(raw)
+            or (allowed and raw.split("?", 1)[0] not in allowed)):
         raw = default
     return raw + ("&" if "?" in raw else "?")
 
 
-def start(conn, kind, owner_id, next_path, default):
-    """POST «Создать код»: создаёт код и возвращает адрес возврата — на ту же страницу, к карточке с кодом."""
+def start(conn, kind, owner_id, next_path, default, allowed=()):
+    """POST «Создать код»: создаёт код и возвращает адрес возврата — на ту же страницу, к карточке с кодом.
+    default и allowed — куда идти без next и какие страницы с карточкой разрешены (local_next)."""
     _, nonce = issue(conn, kind, owner_id)
-    return local_next(next_path, default) + "rc=" + nonce + "#recovery-code"
+    return local_next(next_path, default, allowed) + "rc=" + nonce + "#recovery-code"
 
 
 def _owner(conn, kind, login):

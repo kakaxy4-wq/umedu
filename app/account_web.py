@@ -40,11 +40,21 @@ def account_page(request: Request, conn=Depends(get_db), user=Depends(auth.curre
 def account_recovery_code(request: Request, next: str = Form(""), conn=Depends(get_db),
                           user=Depends(auth.check_csrf)):
     """Создать код восстановления: ученику с 14 лет (или без родителя) и преподавателю. Сам код показываем
-    один раз на странице, куда возвращаемся после перенаправления: в адресе бывает только одноразовый nonce."""
+    один раз на странице, куда возвращаемся после перенаправления: в адресе бывает только одноразовый nonce.
+    Возврат — на страницу, где карточка точно откроется: у ученика /u2/me только с включённым umedu 2.0,
+    иначе /account; у преподавателя — «Ученики». На сайте химии у преподавателя карточки нет — там код
+    не создаём: созданный показывать было бы некуда."""
     if not recovery.allowed(conn, recovery.USER, user["id"]):
         raise HTTPException(403, "Тебе меньше 14 лет: пароль меняет родитель в своём кабинете.")
-    home = "/teacher/students" if user["role"] == "teacher" else "/u2/me"
-    return back(recovery.start(conn, recovery.USER, user["id"], next, home))
+    if user["role"] == "teacher":
+        if config.CHEM_SITE:
+            raise HTTPException(404)
+        default, allowed = "/teacher/students", ("/teacher/students",)
+    elif config.UMEDU2:
+        default, allowed = "/u2/me", ("/account", "/u2/me")
+    else:
+        default, allowed = "/account", ("/account",)
+    return back(recovery.start(conn, recovery.USER, user["id"], next, default, allowed))
 
 
 @router.post("/account/gallery")

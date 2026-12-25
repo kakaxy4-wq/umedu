@@ -135,8 +135,8 @@
     <input type="hidden" name="csrf" value="{{ user.csrf }}">
     <input type="hidden" name="subject" value="{{ view.subject.id }}">
     <div class="jr-quarter">
-      <h3>{{ q.title }}{% if q.current %} <span class="u2-chip">сейчас проходим</span>{% endif %}</h3>
-      <div class="jr-chips" role="group" aria-label="Темы четверти">
+      {% if q.title %}<h3>{{ q.title }}{% if q.current %} <span class="u2-chip">сейчас проходим</span>{% endif %}</h3>{% endif %}
+      <div class="jr-chips" role="group" aria-label="{{ 'Темы четверти' if q.title else 'Темы предмета' }}">
         {% for t in q.topics %}
         <button class="jr-chip{{ ' on' if view.focus == t.id else '' }}" name="topic" value="{{ t.id }}"
           aria-pressed="{{ 'true' if view.focus == t.id else 'false' }}">{{ t.title }}{% if t.done %}<small>{{ t.done }} из {{ t.total }}</small>{% endif %}</button>

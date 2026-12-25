@@ -108,7 +108,7 @@ def _parent_ctx(conn, st):
         jr = primary_mod.summary(conn, sid, st["grade"])
         school_lead = primary_mod.subjects_line(st["grade"]) + ". ОГЭ, программирование и модели этому классу не показываются."
         if config.UMEDU2 and not config.CHEM_SITE:
-            school = primary_mod.school_view(conn, sid, st["grade"])   # 3 классу — None, блок не показываем
+            school = primary_mod.school_view(conn, sid, st["grade"])   # классу без программы — None, блок не показываем
     elif is_junior:
         from . import junior as junior_mod
         jr = junior_mod.summary(conn, sid, st["grade"])
@@ -497,7 +497,7 @@ def family_child_grade(sid: int, request: Request, grade: int = Form(0), csrf: s
 @router.post("/family/child/{sid}/topic")
 def family_child_topic(sid: int, request: Request, subject: str = Form(""), topic: str = Form(""),
                        csrf: str = Form(""), conn=Depends(get_db)):
-    """Родитель выбирает тему 4 класса — в ту же primary_pref, что и ученик."""
+    """Родитель выбирает тему программы ребёнка (3 и 4 классы) — в ту же primary_pref, что и ученик."""
     fam = _family_only(request, conn)
     family.check_csrf(fam, csrf)
     st = family.child(conn, fam["id"], sid)

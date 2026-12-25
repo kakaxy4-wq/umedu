@@ -158,34 +158,35 @@ def test_grade4_foreign_topic_csrf_and_no_raw_input(client, monkeypatch):  # noq
     assert client.get("/u2/p/no-such-subject/practice").status_code == 404
 
 
-def test_grade3_has_no_program_block(client, monkeypatch):  # noqa: F811
+def test_grade3_has_program_block_and_rejects_grade4_topics(client, monkeypatch):  # noqa: F811
     from app import primary
     from app.db import connect
     _umedu(monkeypatch)
     sid = _student(client, "yaromir3", grade=3)
     today = client.get("/u2/today").text
     assert "Сегодня, 3 класс" in today
-    assert "Что сейчас проходим в школе?" not in today
-    assert "Другие четверти" not in today
+    assert "Что сейчас проходим в школе?" in today                 # 3 класс идёт по программе, как 4 класс
+    assert "Школа России</p>" in today                             # без четверти: у 3 класса их нет
+    assert "четверть" not in today and "Другие четверти" not in today
     with connect() as conn:
-        assert primary.school_view(conn, sid, 3) is None
+        school = primary.school_view(conn, sid, 3)
         plan = primary.today_plan(conn, sid, 3)
+    assert [s["id"] for s in school["subjects"]] == ["math", "russian", "world"]
+    assert school["quarter"] is None and school["quarter_title"] == ""
     assert len(plan["items"]) == 3 and plan["goal"] == 3
     assert [it["subject"] for it in plan["items"]] == ["math", "russian", "world"]
     csrf = _csrf(today)
     assert client.post("/u2/today/focus", data={"csrf": csrf, "subject": "math",
                                                 "topic": "m4muldiv"}).status_code in (400, 404)
-    # 3 классу не показываем программу 4 класса; практика даёт обычное задание 3 класса (статика или генератор)
+    # тема 4 класса ученику 3 класса не записывается; практика даёт задание 3 класса (статика или генератор)
     redirect = client.get("/u2/p/math/practice", follow_redirects=False)
     assert redirect.status_code == 303
     loc = redirect.headers["location"]
     assert loc.startswith("/u2/p/math/")
-    tid = loc.rsplit("/", 1)[-1]
-    task = primary.get_task(tid)
+    task = primary.get_task(loc.rsplit("/", 1)[-1])
     assert task and task["grade"] == 3 and task["subject"] == "math"
-    assert "Тренировать эту тему" not in client.get("/u2/p/math").text
-    assert "Что сейчас проходим" not in client.get("/u2/p/math").text
     assert connect().execute("SELECT COUNT(*) FROM primary_pref WHERE student_id = ?", (sid,)).fetchone()[0] == 0
+    assert client.get("/u2/p/reading").status_code == 404
 
 
 def test_chips_styles_are_large_and_contrasty():
@@ -219,4 +220,4 @@ def test_grade4_set_pref_and_switch_program(client, monkeypatch):  # noqa: F811
         primary.set_pref(conn, sid, "topic_math", "m4frac", grade=4, program="school_russia")
         assert primary.switch_program(conn, sid, 4, "school_russia") is True
         assert primary.get_pref(conn, sid, "topic_math") == "m4frac"
-        assert primary.switch_program(conn, sid, 3, "school_russia") is False
+        assert primary.switch_program(conn, sid, 2, "school_russia") is False    # класс без программы

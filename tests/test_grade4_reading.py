@@ -88,7 +88,7 @@ def test_reading_focus_rejects_foreign_topics(client, monkeypatch):  # noqa: F81
         assert primary.set_focus(conn, sid, 3, "reading", own) is False                       # чтения в 3 классе нет
         assert primary.get_pref(conn, sid, "topic_reading") is None
         assert primary.get_focus_topic(conn, sid, 3, "reading", TODAY) is None
-        assert primary.school_view(conn, sid, 3) is None
+        assert [s["id"] for s in primary.school_view(conn, sid, 3)["subjects"]] == ["math", "russian", "world"]
         # своя тема выбирается, чужому классу не записывается
         assert primary.set_focus(conn, sid, 4, "reading", own) is True
         assert primary.get_focus_topic(conn, sid, 4, "reading", TODAY)["id"] == own
@@ -133,7 +133,7 @@ def test_grade4_day_plan_has_four_slots_with_reading_and_grade3_three(client, mo
     assert _kind(reading["id"]) in curriculum.kinds_for(focus)       # базовый слот — по теме, которую сейчас проходим
     page = client.get("/u2/today").text
     assert "Цель дня: 0 из 4" in _text(page) and 'class="u2-sub-ico reading"' in page and "Литературное чтение" in page
-    # 3 класс — как раньше: три слота, без литературного чтения
+    # 3 класс: три слота, без литературного чтения — и в плане, и в блоке программы
     sid3 = _student(client, "yaromir3plan", grade=3)
     with connect() as conn:
         plan3 = primary.today_plan(conn, sid3, 3)
@@ -141,7 +141,8 @@ def test_grade4_day_plan_has_four_slots_with_reading_and_grade3_three(client, mo
         school = primary.school_view(conn, sid3, 3)
     assert plan3["goal"] == 3 and len(plan3["items"]) == 3
     assert [it["subject"] for it in plan3["items"]] == ["math", "russian", "world"]
-    assert subjects == ["math", "russian", "world"] and school is None
+    assert subjects == ["math", "russian", "world"]
+    assert [s["id"] for s in school["subjects"]] == ["math", "russian", "world"] and school["quarter_title"] == ""
     page3 = client.get("/u2/today").text
     assert "Цель дня: 0 из 3" in _text(page3) and "Литературное чтение" not in page3
 

@@ -9,7 +9,7 @@
 <div class="parent-page">
 {% if fam %}{% include "family/_bar.html" %}{% endif %}
 {# Десктоп (>=1024 px): слева сводка ребёнка, занятия, заметки «как думал» и успехи; справа прилипающая панель
-   настроек — тема в школе (4 класс), пароль ребёнка, класс (каркас layout.css). В DOM порядок прежний — настройки
+   настроек — тема в школе (3 и 4 классы), пароль ребёнка, класс (каркас layout.css). В DOM порядок прежний — настройки
    идут между сводкой и остальным, как на телефоне (.side-middle: основной контент до и после панели). #}
 {% set has_side = in_family or (school and fam) %}
 <div class="{% if has_side %}two-col side-middle{% endif %}">
@@ -87,7 +87,7 @@
 {% if school and fam %}
 <section class="card jr-school">
   <h2>Что сейчас проходим в школе?</h2>
-  <p class="muted">{{ school.program.title }} · {{ school.quarter_title }}. Выбери тему, и задания в кабинете ребёнка будут по ней.</p>
+  <p class="muted">{{ school.program.title }}{% if school.quarter_title %} · {{ school.quarter_title }}{% endif %}. Выбери тему, и задания в кабинете ребёнка будут по ней.</p>
   {% for s in school.subjects %}
   <form method="post" action="/family/child/{{ st.id }}/topic" class="jr-focus">
     {{ fam_csrf(fam) }}

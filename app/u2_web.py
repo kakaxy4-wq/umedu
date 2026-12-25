@@ -301,7 +301,7 @@ def u2_today_more(conn=Depends(get_db), user=Depends(auth.check_csrf)):
 @router.post("/today/focus")
 def u2_today_focus(subject: str = Form(""), topic: str = Form(""), practice: str = Form(""),
                    conn=Depends(get_db), user=Depends(auth.check_csrf)):
-    """Что сейчас проходим в школе: ученик выбирает тему своей программы (только 4 класс)."""
+    """Что сейчас проходим в школе: ученик выбирает тему своей программы (3 и 4 классы)."""
     only_student(user)
     found = _school_student(conn, user)
     if not found or found[2] is not primary:

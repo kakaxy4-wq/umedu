@@ -528,7 +528,7 @@ CREATE TABLE IF NOT EXISTS primary_day (
     task_id TEXT NOT NULL,
     PRIMARY KEY (student_id, day, slot)
 );
--- «Что сейчас проходим в школе» (4 класс): программа и выбранная тема по предмету. Значения — только id
+-- «Что сейчас проходим в школе» (3–4 классы): программа и выбранная тема по предмету. Значения — только id
 -- из реестра app/content/curriculum.py (allowlist в primary.set_pref), сырого ввода здесь не бывает.
 -- Откат без потери остальных данных: DROP TABLE IF EXISTS primary_pref;
 CREATE TABLE IF NOT EXISTS primary_pref (

@@ -125,7 +125,7 @@
 {% if school %}
 <section class="u2-card jr-school">
   <h2>Что сейчас проходим в школе?</h2>
-  <p class="jr-lead">{{ school.program.title }} · {{ school.quarter_title }}</p>
+  <p class="jr-lead">{{ school.program.title }}{% if school.quarter_title %} · {{ school.quarter_title }}{% endif %}</p>
   {% for s in school.subjects %}
   <form method="post" action="/u2/today/focus" class="jr-focus">
     <input type="hidden" name="csrf" value="{{ user.csrf }}">

@@ -3,9 +3,12 @@
 Работает только при CQ_UMEDU2 и не на сайте химии. ОГЭ, Python, игры и модели
 этому ученику не показываем. Ответы лежат в primary_attempt и не входят в прогноз экзамена.
 
-4 класс идёт по программе (curriculum: «Школа России», темы по четвертям). Ученик и родитель
-выбирают, что сейчас проходят в школе (primary_pref); план дня, «Ещё», «Тренировать эту тему»
-и «Дальше» после ответа берут задания этой темы у генератора. 3 класс живет как раньше.
+Оба класса идут по программе (curriculum: «Школа России»). Ученик и родитель выбирают,
+что сейчас проходят в школе (primary_pref); план дня, «Ещё», «Тренировать эту тему»
+и «Дальше» после ответа берут задания этой темы — у генератора её видов, а у темы
+только из статики (окружающий мир 3 класса) — у её статических заданий. Пока тему
+не выбрали, идёт тема по умолчанию: у 4 класса — первой темы текущей четверти,
+у 3 класса, где темы без четвертей, — первая в списке.
 
 Литературное чтение есть только у 4 класса, статических заданий у него нет — только карточки
 генератора-банка (primary_lit_banks): поэтому цель дня 4 класса — 4 задания, а пустой статический
@@ -144,7 +147,10 @@ def split_quote(prompt):
 
 
 # ------------------------------------------------------------------ предпочтения ученика: что проходят в школе
-TOPIC_SUBJECTS = ("math", "russian", "reading")   # темы программы есть только по этим предметам
+# Предметы, по которым бывают темы программы: им соответствует ключ topic_<предмет> (окружающий мир —
+# только в 3 классе, литературное чтение — только в 4 классе). В блоке «Что сейчас проходим» остаются
+# предметы, у которых в этом классе есть темы (school_view).
+TOPIC_SUBJECTS = ("math", "russian", "reading", "world")
 _TOPIC_KEYS = tuple("topic_" + s for s in TOPIC_SUBJECTS)
 PREF_KEYS = ("program",) + _TOPIC_KEYS
 RECENT_LIMIT = 6                                  # столько последних попыток не повторяем, если есть другое
@@ -190,8 +196,9 @@ def get_program(conn, sid, grade):
 
 
 def get_focus_topic(conn, sid, grade, subject, today=None):
-    """Тема, которую сейчас проходим: выбранная учеником/родителем или первая тема текущей четверти.
-    Для класса без программы (3 класс) и для предмета без тем — None."""
+    """Тема, которую сейчас проходим: выбранная учеником/родителем или тема по умолчанию
+    (curriculum.default_topic). Для предмета без тем в этом классе (окружающий мир у 4 класса,
+    литературное чтение у 3 класса) — None."""
     if subject not in TOPIC_SUBJECTS:
         return None
     program = get_program(conn, sid, grade)
@@ -279,8 +286,8 @@ def _due_review(conn, sid, grade):
 
 
 DAY_GOAL = 3                                   # цель дня 3 класса; у 4 класса — day_goal(4), по числу его предметов
-# слоты «Ещё» чередуют предметы с темами программы, окружающий мир остаётся одним; у 4 класса третьим
-# идёт литературное чтение
+# слоты «Ещё» чередуют математику и русский (у 4 класса ещё литературное чтение), окружающий мир
+# остаётся одним базовым слотом
 EXTRA_ORDER = {3: ("math", "russian"), 4: ("math", "russian", "reading")}
 
 
@@ -300,9 +307,10 @@ def _slot_subject(slot, grade):
 
 
 def _topic_titles(topic):
-    """Названия статических тем под тему программы: её заголовок и темы видов её генератора
-    («Задачи на движение» → статические «Задачи», «Падежи существительных» → «Падежи»)."""
-    titles = {topic["title"]}
+    """Названия статических тем под тему программы: её static_topics и темы видов её генератора
+    («Задачи на движение» → статические «Задачи», «Падежи существительных» → «Падежи»; у темы только
+    из статики видов нет, и её задания — static_topics)."""
+    titles = set(topic["static_topics"])
     titles.update(_GEN_TOPICS[k] for k in curriculum.kinds_for(topic) if k in _GEN_TOPICS)
     return titles
 
@@ -318,10 +326,20 @@ def _first_fresh(groups, done):
     return None
 
 
+def _topic_repeat(tasks, blocked):
+    """Повтор, когда в теме всё решено: задание не из последних попыток, если выбор есть."""
+    return next((t for t in tasks if t["id"] not in blocked), tasks[0] if tasks else None)
+
+
 def _repeat_card(grade, subject, recent):
     """Повтор, когда нового в генераторе нет (всё решено): любая карточка предмета — не из последних
     попыток, если выбор есть. У предмета без видов генератора — None."""
     return _gen_random(grade, subject, recent, tries=30) or _gen_random(grade, subject, ())
+
+
+# 3 класс: тема по умолчанию — просто первая в списке (четвертей нет), поэтому без явного выбора план дня
+# идёт как раньше — сначала пробел входной проверки, потом чередование генератора и статики с предпочтением темы
+GAP_FIRST_GRADES = (3,)
 
 
 def _pick_subject(conn, sid, grade, subj, done, due, focus=None, strict=False):
@@ -329,7 +347,8 @@ def _pick_subject(conn, sid, grade, subj, done, due, focus=None, strict=False):
 
     focus — тема, которую сейчас проходим: генератор берёт её виды, статика — её темы.
     strict — сначала генератор темы, потом её статика (явно выбранная тема, «Ещё», «Тренировать
-    эту тему»); без него генератор и статика чередуются как раньше, просто с предпочтением темы.
+    эту тему»); теме только из статики, где всё решено, повтор остаётся внутри темы, а не уходит
+    в другие. Без strict генератор и статика чередуются как раньше, просто с предпочтением темы.
     Последние RECENT_LIMIT попыток не повторяем, пока есть альтернатива: у генератора вариантов
     много, у статики — когда всё решено и берём повтор.
     Предмет без статики (литературное чтение) — только генератор: сначала виды темы, потом весь
@@ -360,9 +379,11 @@ def _pick_subject(conn, sid, grade, subj, done, due, focus=None, strict=False):
         fresh = _first_fresh([topic_static], done)
         if fresh:
             return fresh, "новое"
+        if topic_static and not kinds:
+            return _topic_repeat(topic_static, blocked), "повтори"
     status = learn_aid.status_map(conn, sid, learn_aid.school_scope(grade, subj["id"], True))
     fresh_all = learn_aid.order_by_status([t for t in pool if t["id"] not in done], status)
-    if not focus:
+    if not focus or grade in GAP_FIRST_GRADES:
         gap = learn_aid.gap_first(fresh_all, status)   # входная проверка: тема с пробелом идёт раньше остальных
         if gap:
             return gap, "новое"
@@ -477,8 +498,9 @@ def day_extra(conn, sid, today=None, grade=None):
 
 
 def practice_task(conn, sid, grade, subject_id, today=None):
-    """Задание для «Тренировать эту тему»: из темы, которую сейчас проходим (генератор её видов),
-    без ожидания повторения — оно приходит планом дня. Классу без программы — обычное новое задание."""
+    """Задание для «Тренировать эту тему»: из темы, которую сейчас проходим (генератор её видов,
+    у темы только из статики — её задания), без ожидания повторения — оно приходит планом дня.
+    Предмету без тем в этом классе — обычное новое задание."""
     subj = SUBJECT_BY_ID.get(subject_id)
     if not subj:
         return None
@@ -714,7 +736,8 @@ def summary(conn, sid, grade):
 
 
 def _quarter_title(quarter):
-    return "%d-я четверть" % quarter
+    """«2-я четверть»; без четверти (3 класс) — пусто."""
+    return "%d-я четверть" % quarter if quarter else ""
 
 
 def _topic_progress(grade, topic, solved):
@@ -729,7 +752,8 @@ def _topic_progress(grade, topic, solved):
 
 def _quarters(program, grade, subject, focus, today, solved=()):
     """Темы предмета по четвертям: current — текущая четверть, focus — тему сейчас проходим.
-    solved — решённые id: теме-банку добавляем done/total (для списка тем предмета)."""
+    solved — решённые id: теме-банку добавляем done/total (для списка тем предмета).
+    Без четвертей (3 класс) все темы идут одной группой — без заголовка и текущей четверти."""
     current = curriculum.current_quarter(today)
     out = []
     for t in curriculum.topics_for(program, grade, subject):
@@ -745,7 +769,8 @@ def _quarters(program, grade, subject, focus, today, solved=()):
 def _chips_quarter(quarters, focus):
     """Четверть, чьи темы показываем чипами сверху: текущая; если в ней тем предмета нет (у литературного
     чтения раздел четверти появляется вместе с банком карточек) — четверть темы по умолчанию, чтобы
-    выбранная тема не пряталась в «Других четвертях», а ряд чипов не оставался пустым."""
+    выбранная тема не пряталась в «Других четвертях», а ряд чипов не оставался пустым. Без четвертей
+    группа одна — в ней и есть выбранная тема."""
     shown = next((q for q in quarters if q["current"] and q["topics"]), None)
     if shown is None and focus:
         shown = next((q for q in quarters if any(t["id"] == focus["id"] for t in q["topics"])), None)
@@ -753,16 +778,17 @@ def _chips_quarter(quarters, focus):
 
 
 def school_view(conn, sid, grade, today=None):
-    """«Что сейчас проходим в школе?»: программа, четверть и темы по предметам — для класса
-    без программы (3 класс) None, блок не показываем. В шаблон попадают только названия из реестра."""
+    """«Что сейчас проходим в школе?»: программа, четверть (у 3 класса её нет — темы одним списком)
+    и темы предметов, у которых они есть в этом классе. Классу без программы — None, блок не показываем.
+    В шаблон попадают только названия из реестра."""
     program = curriculum.PROGRAMS.get(get_program(conn, sid, grade))
     if not program or grade not in program["grades"]:
         return None
     today = today or config.today()
-    quarter = curriculum.current_quarter(today)
+    quarter = None if grade in curriculum.NO_QUARTER_GRADES else curriculum.current_quarter(today)
     subjects = []
     for subj in subjects_for(grade):
-        if subj["id"] not in TOPIC_SUBJECTS:
+        if not curriculum.topics_for(program["id"], grade, subj["id"]):
             continue
         focus = get_focus_topic(conn, sid, grade, subj["id"], today)
         quarters = _quarters(program["id"], grade, subj["id"], focus, today)
@@ -846,16 +872,30 @@ def record(conn, sid, task, ok, given, *, scope=None, why=""):
     return None
 
 
+def _topic_next(topic_pool, current_id, solved, blocked):
+    """Следующее задание темы только из статики: после текущего — первое нерешённое (дойдя до конца
+    списка, с начала); всё решено — повтор не из последних попыток, если выбор есть."""
+    order = [t["id"] for t in topic_pool]
+    start = order.index(current_id) + 1 if current_id in order else 0
+    rotated = topic_pool[start:] + topic_pool[:start]
+    return next((t for t in rotated if t["id"] not in solved), None) or _topic_repeat(rotated, blocked)
+
+
 def next_open(grade, subject, current_id, solved, focus=None, exclude=()):
-    """Следующее задание после ответа. Есть тема, которую сейчас проходим, — следующее тоже из неё
-    (генератор её видов); иначе как раньше: после генератора — снова генератор, после статики —
-    следующее нерешённое из статики. exclude — последние попытки: их не повторяем, если есть другое.
+    """Следующее задание после ответа. Есть тема, которую сейчас проходим, — следующее тоже из неё:
+    у темы с генератором — задание её видов (исчерпаны — общий генератор предмета), у темы только
+    из статики — следующее её задание, а когда всё решено — повтор внутри темы. Темы нет — как раньше:
+    после генератора — снова генератор, после статики — следующее нерешённое из статики.
+    exclude — последние попытки: их не повторяем, если есть другое.
     У предмета без статики (литературное чтение) нового нет — повторим любую карточку предмета,
     кроме последних попыток."""
     solved = set(solved) | {current_id}
     skip = solved | set(exclude or ())
     kinds = curriculum.kinds_for(focus) if focus else ()
     pool = tasks_for(grade, subject)
+    if focus and not kinds:
+        topic_pool = [t for t in pool if t["topic"] in _topic_titles(focus)]
+        return _topic_next(topic_pool, current_id, solved, set(exclude or ()))
     if current_id.startswith("gen-") or kinds:
         nxt = _gen_random(grade, subject, skip, tries=6, kinds=kinds or None)
         if not nxt and kinds:

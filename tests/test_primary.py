@@ -98,11 +98,13 @@ def test_primary_student_path(client, monkeypatch):  # noqa: F811
             assert "Not Found" not in miss.text and "Этого раздела нет" in miss.text
     csrf = re.search(r'name="csrf" content="([^"]+)"', today).group(1)
     task = client.get("/u2/p/math/m3-01").text
-    assert "42" not in task.split("<body", 1)[1] and "6 × 7" in task
+    # ответа в странице нет; CSRF-токен из скрытых полей тела вырезаем — строка случайная, и в ней бывает «42»
+    assert "42" not in task.split("<body", 1)[1].replace(csrf, "") and "6 × 7" in task
+    assert "6 × 7 = 42" not in task
     assert 'action="/u2/p/math/m3-01"' in task
     assert client.get("/u2/p/math/m4-01").status_code == 404
     bad = client.post("/u2/p/math/m3-01", data={"csrf": csrf, "answer": "41"}).text
-    assert "Почти" in bad and "42" not in bad.split("<body", 1)[-1]
+    assert "Почти" in bad and "42" not in bad.split("<body", 1)[-1].replace(csrf, "")
     again = client.post("/u2/p/math/m3-01", data={"csrf": csrf, "answer": "40"}).text
     assert "Пока не так" in again and "42" in again
     good = client.post("/u2/p/math/m3-01", data={"csrf": csrf, "answer": "42"}).text

@@ -5,8 +5,8 @@
 схема базы не меняется. Обучение: у каждого задания короткая подсказка `hint`
 (до решения, без ответа) и полный разбор `explain` (после ответа, с ответом).
 
-Виды 4 класса и темы, к которым они относятся, — в curriculum.TOPICS: там реестр
-тем по четвертям, здесь — как собрать задание по id. Словарные слова — в RU_WORDS,
+Виды 3 и 4 классов и темы, к которым они относятся, — в curriculum.TOPICS: там реестр
+тем, здесь — как собрать задание по id. Словарные слова — в RU_WORDS,
 остальные банки русского языка (падежи, прилагательные, глаголы, местоимения,
 синтаксис) — в primary_ru_banks: формы там прописаны заранее, индексы входят в id.
 Литературное чтение 4 класса — только генератор-банк, без статики: раздел учебника
@@ -840,12 +840,15 @@ def make_random(grade, subject="math", exclude=(), tries=12, kinds=None, rng=Non
 
 
 def _check_curriculum_kinds():
-    """Каждый вид из реестра тем должен собираться и уметь выпадать случайно."""
+    """Каждый вид темы из реестра должен собираться, уметь выпадать случайно и принадлежать генератору
+    класса и предмета этой темы — виды 4 класса в 3 класс не попадают. Тема только из статики (kinds
+    пустые) проверяется в curriculum._validate."""
     from . import curriculum
     missing = []
     for topic in curriculum.TOPICS:
+        avail = KINDS_BY_SUBJECT.get((topic["grade"], topic["subject"]), ())
         for kind in topic["kinds"]:
-            if kind not in GEN or kind not in _RANDOM:
+            if kind not in GEN or kind not in _RANDOM or kind not in avail:
                 missing.append("%s:%s" % (topic["id"], kind))
     if missing:
         raise RuntimeError("вид темы нет в генераторе: " + ", ".join(missing))

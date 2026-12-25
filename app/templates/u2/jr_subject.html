@@ -9,7 +9,7 @@
   <span class="jr-subject-entry"><a class="u2-btn ghost" href="/u2/entry/{{ view.subject.id }}/{{ info.n }}" aria-label="Входная проверка: {{ topic }}">Входная проверка</a> {% if info.status %}{{ status_chip(info.status) }}{% endif %}</span>
   {% endif %}
 {% endmacro %}
-{# «Разобраться» темы начальной школы (4 класс): теория темы, как у 5–8 классов #}
+{# «Разобраться» темы начальной школы (3 и 4 классы): теория темы, как у 5–8 классов #}
 {% macro theory_link(g) %}
   {% if g.theory %}
   <a class="u2-btn{{ ' ghost' if g.theory.seen else '' }} jr-theory-link" href="{{ g.theory.href }}"

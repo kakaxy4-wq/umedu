@@ -1211,7 +1211,7 @@ def u2_learn(exam_id: str, raw: str, request: Request, conn=Depends(get_db), use
         if not found or found[2] not in (junior, primary):
             raise HTTPException(404)
         sid, st, mod = found
-        # теория младшего пути — 5–8 классы; у начальной школы — 4 класс (primary.THEORY_GRADES)
+        # теория младшего пути — 5–8 классы; у начальной школы — 3 и 4 классы (primary.THEORY_GRADES)
         slugs = junior._SUBJECT_BY_SLUG if mod is junior else primary.THEORY_SUBJECT_BY_SLUG
         parts = str(exam_id).split("-")
         try:
@@ -1421,7 +1421,7 @@ def u2_primary_practice(subject_id: str, request: Request, conn=Depends(get_db),
 
 
 def _jr_theory_url(mod, task):
-    """Ссылка «Открыть теорию» по теме задания: младший путь 5–8 классов и 4 класс, если теория по теме есть."""
+    """Ссылка «Открыть теорию» по теме задания: младший путь 5–8 классов и 3–4 классы, если теория по теме есть."""
     if mod is primary:
         return primary.theory_url(task)
     if mod is not junior:
@@ -1480,7 +1480,7 @@ def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: s
         ok, nxt, note = result[:3]
         offer = result[3] if len(result) > 3 else False
         if mod is primary:
-            # 4 класс: две ошибки подряд по теме с теорией — «Разобраться», как у 5–8 классов
+            # 3 и 4 классы: две ошибки подряд по теме с теорией — «Разобраться», как у 5–8 классов
             offer = primary.theory_offer(conn, sid, task, ok)
         reveal = ok or mod.trailing_misses(conn, sid, task["id"]) >= 2
         u2_gamification.record_school_attempt(conn, sid, task, ok, today=config.today())

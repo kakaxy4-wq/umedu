@@ -31,7 +31,7 @@ WRONG_IN_A_ROW = 2
 WORDS_PER_MINUTE = 130            # спокойное чтение с формулами; «Углубиться» в оценку не входит
 
 _SLUG = re.compile(r"^((?:oge|ege)-[a-z]+(?:-[a-z]+)?)-(\d{2})$")
-_JR_SLUG = re.compile(r"^jr-(math|rus|world|geom|chem|phys|inf)([4-8])-(\d{2})$")
+_JR_SLUG = re.compile(r"^jr-(math|rus|world|geom|chem|phys|inf)([3-8])-(\d{2})$")
 
 
 # ---------------------------------------------------------------- markdown → безопасный HTML
@@ -315,11 +315,12 @@ def keys_for(exam_id):
 def valid_for_exam(item):
     """Номер из файла есть в модели экзамена (иначе на страницу не попасть).
 
-    Для младшего пути проверяем, что тема есть в банке заданий 5–8 класса (4 класс — в банке начальной школы).
+    Для младшего пути проверяем, что тема есть в банке заданий 5–8 класса (3 и 4 классы — в банке начальной
+    школы: класс в конце exam_id — из primary.THEORY_GRADES).
     """
     if str(item.get("exam_id") or "").startswith("jr-"):
         from . import junior, primary
-        if str(item["exam_id"]).endswith("-4"):
+        if str(item["exam_id"]).rsplit("-", 1)[-1] in {str(g) for g in primary.THEORY_GRADES}:
             return primary.theory_key_exists(item["exam_id"], item["key"])
         return junior.theory_key_exists(item["exam_id"], item["key"])
     try:

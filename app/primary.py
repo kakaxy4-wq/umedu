@@ -575,7 +575,7 @@ def hint_for(task):
 
 def groups(grade, subject, solved, seen=()):
     """Темы предмета: задания, счёт «решено из всего» (у 4 класса с заданиями генератора темы) и
-    «Разобраться» — если у темы есть теория (4 класс; seen — номера уже открытой теории)."""
+    «Разобраться» — если у темы есть теория (3 и 4 классы; seen — номера уже открытой теории)."""
     out = []
     for t in tasks_for(grade, subject):
         item = {**public(t), "done": t["id"] in solved}
@@ -595,16 +595,17 @@ def groups(grade, subject, solved, seen=()):
     return out
 
 
-# ------------------------------------------------------------------ «Разобраться» 4 класса
-# Тот же механизм, что у младшего пути 5–8 (app/theory.py): файлы jr-math4-NN.md, jr-rus4-NN.md,
-# jr-world4-NN.md, номер — порядок темы в банке; две ошибки подряд по теме — предложить теорию.
-THEORY_GRADES = (4,)
+# ------------------------------------------------------------------ «Разобраться» 3 и 4 классов
+# Тот же механизм, что у младшего пути 5–8 (app/theory.py): файлы jr-math3-NN.md, jr-rus3-NN.md,
+# jr-world3-NN.md (4 класс — jr-math4-NN.md и т. д.), номер — порядок темы в банке; две ошибки подряд
+# по теме — предложить теорию.
+THEORY_GRADES = (3, 4)
 _THEORY_SLUG = {"math": "math", "russian": "rus", "world": "world"}
 THEORY_SUBJECT_BY_SLUG = {v: k for k, v in _THEORY_SLUG.items()}
 
 
 def exam_id_of(grade, subject):
-    """Ключ теории предмета (jr-math-4, jr-rus-4, jr-world-4); у класса или предмета без теории — None."""
+    """Ключ теории предмета (jr-math-3, jr-rus-4, jr-world-3); у класса или предмета без теории — None."""
     if grade not in THEORY_GRADES or subject not in _THEORY_SLUG:
         return None
     return "jr-%s-%s" % (_THEORY_SLUG[subject], grade)
@@ -612,7 +613,8 @@ def exam_id_of(grade, subject):
 
 def topic_keys(grade, subject):
     """Тема → номер теории: темы статики в порядке банка, затем темы генератора, которых в статике нет
-    (у русского 4 класса: словарные слова, окончания прилагательных, спряжение, местоимения, синтаксис)."""
+    (3 класс: порядок действий, словарные слова; у русского 4 класса: словарные слова, окончания прилагательных,
+    спряжение, местоимения, синтаксис)."""
     if not exam_id_of(grade, subject):
         return {}
     out = {}
@@ -953,8 +955,8 @@ def _validate():
             raise RuntimeError("проверка ответа сломана: " + t["id"])
         if "expr" in t and str(_arith(t["expr"])) != t["accept"][0]:
             raise RuntimeError("пример не сходится: %s (%s)" % (t["id"], t["expr"]))
-        # 4 класс: вторая подсказка — своя у каждого задания и без ответа (иначе ученик видит общую фразу)
-        if t["grade"] == 4 and t["subject"] in ("math", "russian", "world") and (
+        # 3 и 4 классы: вторая подсказка — своя у каждого задания и без ответа (иначе ученик видит общую фразу)
+        if t["grade"] in THEORY_GRADES and t["subject"] in ("math", "russian", "world") and (
                 not t.get("hint") or hint_leaks(t["hint"], t)):
             raise RuntimeError("нет подсказки без ответа: " + t["id"])
     for grade in (3, 4):

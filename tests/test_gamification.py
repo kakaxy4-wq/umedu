@@ -204,5 +204,5 @@ def test_junior_today_and_me_show_gamification(client, monkeypatch):
 
 def test_version_and_gallery_consent_invariant():
     from app import account, config
-    assert config.VERSION == "1.6.29"
+    assert config.VERSION == "1.6.30"
     assert account.GALLERY_CONSENT_VERSION == "2026-10-30"

@@ -196,7 +196,7 @@
 
 {% for c in u2 %}{% set k = c.kind %}
 <section class="card">
-  <div class="eyebrow">🎯 {{ c.title }}{% if c.days is not none and c.days > 0 %} · до экзамена {{ c.days }} дн.{% endif %}</div>
+  <div class="eyebrow">{{ c.title }}{% if c.days is not none and c.days > 0 %} · до экзамена {{ c.days }} дн.{% endif %}</div>
   {% if c.attempts == 0 and not c.fc.self_based.count %}<p>Прогноза пока нет: заданий по этому экзамену ещё не решено.</p>{% else %}
   <p>Прогноз: <b>{% if not c.fc.show_point %}вилка {% if k == 'grade' %}«{{ c.fc.grade_low }}»–«{{ c.fc.grade_high }}»{% else %}{{ c.fc.test_low }}–{{ c.fc.test_high }}{% endif %}{% elif k == 'grade' %}«{{ c.fc.grade }}»{% else %}{{ c.fc.test }} баллов{% endif %}</b>
     {% if c.fc.show_point %}<span class="small muted">(от {% if k == 'grade' %}«{{ c.fc.grade_low }}» до «{{ c.fc.grade_high }}»{% else %}{{ c.fc.test_low }} до {{ c.fc.test_high }}{% endif %})</span>{% endif %}

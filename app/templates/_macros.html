@@ -61,7 +61,7 @@
 
 {% macro oge_forecast(fc, more=True) -%}
 <section class="card fc-card">
-  <div class="eyebrow">🎯 Прогноз ОГЭ по информатике</div>
+  <div class="eyebrow">Прогноз ОГЭ по информатике</div>
   {% if fc.known %}
   <div class="fc-row">
     <div class="fc-big">{{ fc.points }}<small> из {{ fc.max }}</small></div>
@@ -85,7 +85,7 @@
   восьмиклассника на младшем пути, поэтому родителю ученика 4 класса и девятиклассника с ОГЭ эта карточка не видна. -#}
 {% set fc = p.c.fc %}
 <section class="card fc-card perevod-card" aria-labelledby="perevod-h">
-  <div class="eyebrow">🎯 Переводной в 9 класс · математика</div>
+  <div class="eyebrow">Переводной в 9 класс · математика</div>
   {% if fc.attempts %}
   <div class="fc-row">
     <div class="fc-big">{{ fc.primary|round|int }}<small> из {{ p.max }}</small></div>

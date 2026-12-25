@@ -1322,8 +1322,18 @@ form > .card + .card, main > section + section { margin-top: 18px; }
 .family-offer { border: 2px dashed var(--accent); }
 .family-offer form { display: inline; }
 .family-kid { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; margin-bottom: 12px; }
-.family-kid .check-body { display: flex; flex-direction: column; gap: 2px; flex: 1; }
-.family-kid-rank { font-size: 2rem; }
+.family-kid .check-body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.family-kid-rank { font-size: 2rem; flex: none; }
+@media (max-width: 480px) {
+  /* на телефоне кнопка уходит под текст во всю ширину, а не сжимает колонку до пары слов */
+  .family-kid { flex-wrap: wrap; gap: 10px 14px; }
+  .family-kid > .btn { flex: 1 0 100%; width: 100%; justify-content: center; text-align: center; white-space: normal; }
+  /* шапка: логотип отдельной строкой, имя, тема и «Выйти» аккуратно в один ряд под ним */
+  .family-bar { gap: 8px 10px; }
+  .family-bar .logo { flex: 1 1 100%; margin-right: 0; }
+  .family-bar > .muted.small { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .family-bar .u2-tmenu { margin: 0; }
+}
 .family-parent { display: inline-flex; align-items: center; gap: 6px; margin-right: 10px; }
 form.inline { display: inline; }
 .privacy { max-width: 760px; margin: 0 auto; }

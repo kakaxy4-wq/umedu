@@ -128,6 +128,19 @@ html:not(.u2)[data-bg="calm"] body.umedu-auth {
 /* 1.6.9: «Верно» в успехах ребёнка было #10a36b на белом — 3.24:1; ошибки в плашках — 4.4:1. Теперь токены --ok-fg / --bad-fg. */
 body.umedu-auth :is(.plus, .pill.ok) { color: var(--ok-fg); }
 body.umedu-auth :is(.pill.bad, .alert.bad) { color: var(--bad-fg); }
+/* призы на странице ребёнка: активный приз лежит на подложке, кнопка «Приз вручён» — второстепенная,
+   пока цель не достигнута (после «Цель достигнута» остаётся основной) */
+body.umedu-auth #prizes article.prize-active {
+  padding: 12px 14px; background: var(--card2); border: 1px solid var(--line); border-radius: 14px;
+}
+body.umedu-auth #prizes .prize-status {
+  display: inline-block; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--card); color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap;
+}
+body.umedu-auth #prizes button.btn-ghost {
+  background: var(--card); color: var(--link); border: 1.5px solid var(--line); box-shadow: none;
+}
+body.umedu-auth #prizes button.btn-ghost:hover { border-color: var(--link); }
 body.umedu-auth.login-page {
   background: var(--bg);
 }
@@ -378,7 +391,7 @@ body.umedu-auth .ld-streak .badge-num { fill: currentColor; stroke: none; }
 body.umedu-auth .ld-goal { margin-top: 14px; }
 body.umedu-auth .ld-goal-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; color: #B8C3E6; }
 body.umedu-auth .ld-count { font: 500 14px/1.3 var(--ld-mono); font-variant-numeric: tabular-nums; color: #F4F6FF; }
-body.umedu-auth .ld-segs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
+body.umedu-auth .ld-segs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; margin-top: 8px; }
 body.umedu-auth .ld-segs i { display: block; height: 8px; border-radius: 999px; background: rgba(148, 173, 255, .18); }
 body.umedu-auth .ld-segs i.on { background: #C6FF1A; }
 
@@ -443,8 +456,19 @@ body.umedu-auth .ld-preview-foot { margin-top: 14px; font-size: 12px; line-heigh
 
 /* ---------- кабинет родителя: панель, карточки и переключатель темы в ny / dark / system ----------
    Токены уже переопределены выше; здесь явно закрепляем фон панели и карточек, чтобы на тёмном
-   фоне не было белых пятен, и убираем лишний отступ у меню тем (.logo уже прижал его вправо). */
+   фоне не было белых пятен, и убираем лишний отступ у меню тем (.logo уже прижал его вправо).
+   Шрифты кабинета родителя — те же Allo/OpenMono, что в /u2 и на лендинге; на КодКвест и ХимЛаб
+   этот файл не подключается, их Golos Text / Unbounded остаются нетронутыми. */
+body.umedu-auth .parent-page,
+body.umedu-auth .family-bar {
+  --font: "Allo", system-ui, -apple-system, sans-serif;
+  --mono: "OpenMono", ui-monospace, "Cascadia Mono", "Courier New", monospace;
+  --head: var(--font);
+  font-family: var(--font);
+}
 .family-bar .u2-tmenu { margin: 0; }
+.family-kid-rank { display: inline-grid; place-items: center; }
+.family-kid-rank .ui-ico { width: 34px; height: 34px; color: var(--link); }
 .family-bar .u2-theme-btn { width: 36px; height: 36px; }
 html:not(.u2)[data-bg="ny"] .family-bar,
 html:not(.u2)[data-bg="dark"] .family-bar {
@@ -576,3 +600,9 @@ body.umedu-auth .try-cta {
 }
 body.umedu-auth .try-cta p { margin: 0; font-family: var(--ld-font); font-size: 16px; line-height: 1.5; }
 body.umedu-auth .try-cta .try-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+
+@media (max-width: 480px) {
+  body.umedu-auth .try-answer { flex-direction: column; align-items: stretch; }
+  body.umedu-auth .try-answer input { flex: none; width: 100%; max-width: none; }
+  body.umedu-auth .try-answer .btn { width: 100%; }
+}

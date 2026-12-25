@@ -119,7 +119,10 @@ def _picker(request, conn):
     grades = []
     for row in offer.by_grades():
         trials = [s["title"] for s in try_pool.subjects(row["grade"])]
-        grades.append({"grade": row["grade"], "title": row["title"], "text": row["text"], "trials": _notes(row, trials)[0]})
+        text = row["text"]
+        if not row["exam"]:
+            text = offer.join_ru([s for s in row["subjects"] if s != "переводной в 9 класс"])
+        grades.append({"grade": row["grade"], "title": row["title"], "text": text, "trials": _notes(row, trials)[0]})
     return _render(request, conn, task=None, grades=grades, senior_note=offer.SENIOR_NOTE, viewer=_viewer(request, conn))
 
 

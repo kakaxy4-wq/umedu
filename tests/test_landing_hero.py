@@ -23,14 +23,15 @@ STUB = "Следующий шаг: номер, который решается �
 CONTACT = "https://t.me/example"
 # пиктограммы и «разные символы» (🔢📖📚 и подобные); стрелки → ↓, тире и кавычки в этот диапазон не входят
 PICTOGRAPH = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF]")
-# id трека, подпись таба, заголовок, предмет, тема, подпись у книги, чипы, выполненный предмет
+# id трека, подпись таба, заголовок, предмет, тема, подпись у книги, чипы, выполненный предмет,
+# серия (дней и значок), цель дня (выполнено из всего)
 TRACKS = [
     ("g34", "3–4 класс", "4 класс · План на день", "Математика", "Доли и дроби", "Разобраться за 2 мин", ["5 мин"],
-     "Русский язык"),
+     "Русский язык", (3, "streak_3"), (2, 4)),
     ("g58", "5–8 класс", "8 класс · План на день", "Физика", "Волна и частота · λ = v / ν", "Разобраться", ["5 мин"],
-     "Геометрия"),
+     "Геометрия", (7, "streak_7"), (4, 6)),
     ("g911", "9–10 · ОГЭ/ЕГЭ", "10 и старше · ЕГЭ", "Информатика ЕГЭ", "№ 15", "Разобраться", ["10 мин", "Прогноз: 78 б."],
-     "Математика профиль"),
+     "Математика профиль", (30, "streak_30"), (5, 8)),
 ]
 # всё, что относится к превью «Сегодня»: у этих правил не должно быть токенов темы страницы
 PREVIEW = re.compile(r"\.ld-(preview|tracks|track|panel|today|kicker|streak|goal|count|segs|task|chip|topic|formula|"
@@ -169,15 +170,20 @@ def test_preview_shows_three_tracks(client, monkeypatch):
     panels = re.split(r'<div class="ld-panel" ', preview)[1:]
     assert len(panels) == len(TRACKS)
     for index, (panel, track) in enumerate(zip(panels, TRACKS)):
-        key, _, title, name, topic, theory, chips, done = track
+        key, _, title, name, topic, theory, chips, done, (streak, badge), (now, total) = track
         assert panel.startswith('id="ld-panel-%s" role="tabpanel" aria-labelledby="ld-tab-%s"%s>'
                                 % (key, key, "" if index == 0 else " hidden")), key
         text = _visible(panel)
-        for expected in ("Сегодня", title, name, topic, theory, *chips, done, "Готово · 3/3", "Цель дня", "4 из 6", "7 дн."):
+        for expected in ("Сегодня", title, name, topic, theory, *chips, done, "Готово · 3/3",
+                         "Цель дня", "%d из %d" % (now, total), "%d дн." % streak):
             assert expected in text, (key, expected)
         assert '<a class="ld-solve" href="/join">Решать →</a>' in panel
-        assert 'role="progressbar" aria-label="Цель дня" aria-valuemin="0" aria-valuemax="6" aria-valuenow="4"' in panel
-        assert panel.count('<i class="on"></i>') == 4 and panel.count('<i class=""></i>') == 2
+        assert '<span class="u2-badge-ico %s on">' % badge in panel
+        assert ('role="progressbar" aria-label="Цель дня" aria-valuemin="0" aria-valuemax="%d" aria-valuenow="%d"'
+                % (total, now)) in panel
+        assert panel.count('<i class="on"></i>') == now and panel.count('<i class=""></i>') == total - now
+    # у каждой вкладки свои цифры серии и цели дня
+    assert len({(t[8][0], t[9]) for t in TRACKS}) == 3
     assert '<p class="ld-preview-foot">Без рекламы · без монет · на телефоне и ПК</p>' in html
 
 
@@ -188,7 +194,8 @@ def test_hero_uses_svg_icons_from_macro_library(client, monkeypatch):
     assert re.findall(r'<span class="u2-sub-ico ([a-z]+)"><svg class="ui-ico"', hero) == [
         "math", "ru", "phys", "geom", "inf", "math"]
     assert hero.count('<path d="M12 6.9C10.6 5.6') == 3                 # раскрытая книга у «Разобраться»
-    assert hero.count('<span class="u2-badge-ico streak_7 on">') == 3    # значок «Неделя подряд» у серии
+    for _, _, _, _, _, _, _, _, (_, badge), _ in TRACKS:
+        assert hero.count('<span class="u2-badge-ico %s on">' % badge) == 1   # значок серии под её число
     assert hero.count("<svg") == 6 + 3 + 3                              # других иконок в hero нет
 
 

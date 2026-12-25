@@ -354,8 +354,14 @@ def test_class_picker_opens_without_login(client, monkeypatch):
     assert [r["grade"] for r in rows] == list(GRADES) == list(students.signup_grades())
     cards = re.findall(r'<a class="try-grade" href="/try\?grade=(\d+)">\s*<b>([^<]+)</b>\s*<span>([^<]+)</span>(.*?)</a>',
                        html, re.S)
+    # текст карточки — как в app/try_web._picker: у класса с экзаменом row["text"], у класса без экзамена —
+    # предметы без «переводной в 9 класс» (на /welcome и в row["text"] этот предмет остаётся)
+    def card_text(row):
+        if row["exam"]:
+            return row["text"]
+        return offer.join_ru([s for s in row["subjects"] if s != "переводной в 9 класс"])
     assert [(int(g), title, unescape(text)) for g, title, text, _extra in cards] == [
-        (r["grade"], r["title"], r["text"]) for r in rows]
+        (r["grade"], r["title"], card_text(r)) for r in rows]
     for (_g, _title, _text, extra), row in zip(cards, rows):
         trials = [s["title"] for s in try_pool.subjects(row["grade"])]
         note = "Пробные задания: %s" % offer.join_ru(trials) if row["exam"] else ""

@@ -22,11 +22,14 @@
    Классы названы как в регистрации (/join): 3–9 и «10 и старше» — там 10 и 11 классы вместе, отдельного «11 класса» нет. #}
 {% set tracks = [
   {"id": "g34", "tab": "3–4 класс", "grade": "4 класс", "plan": "План на день", "icon": "math", "name": "Математика", "topic": "Доли и дроби",
-   "minutes": "5 мин", "theory": "Разобраться за 2 мин", "done_icon": "russian", "done_name": "Русский язык"},
+   "minutes": "5 мин", "theory": "Разобраться за 2 мин", "done_icon": "russian", "done_name": "Русский язык",
+   "streak": 3, "badge": "streak_3", "goal_now": 2, "goal_max": 4},
   {"id": "g58", "tab": "5–8 класс", "grade": "8 класс", "plan": "План на день", "icon": "phys", "name": "Физика", "topic": "Волна и частота",
-   "formula": "λ = v / ν", "minutes": "5 мин", "theory": "Разобраться", "done_icon": "geom", "done_name": "Геометрия"},
+   "formula": "λ = v / ν", "minutes": "5 мин", "theory": "Разобраться", "done_icon": "geom", "done_name": "Геометрия",
+   "streak": 7, "badge": "streak_7", "goal_now": 4, "goal_max": 6},
   {"id": "g911", "tab": "9–10 · ОГЭ/ЕГЭ", "grade": "10 и старше", "plan": "ЕГЭ", "icon": "ege-inf-2026", "name": "Информатика ЕГЭ", "topic": "№ 15",
-   "minutes": "10 мин", "forecast": "Прогноз: 78 б.", "theory": "Разобраться", "done_icon": "ege-math-profile-2026", "done_name": "Математика профиль"},
+   "minutes": "10 мин", "forecast": "Прогноз: 78 б.", "theory": "Разобраться", "done_icon": "ege-math-profile-2026", "done_name": "Математика профиль",
+   "streak": 30, "badge": "streak_30", "goal_now": 5, "goal_max": 8},
 ] %}
 {# «Решать» в превью ведёт на регистрацию; когда она закрыта, /join отвечает 404 — тогда ведём туда же, куда и кнопка «Написать» #}
 {% set solve_href = "/join" if open_signup else contact %}
@@ -55,7 +58,7 @@
     {% endif %}
     {# 1.6.28: пробное задание без регистрации (/try) — строкой под входами: посмотреть, как сайт проверяет ответ, можно до аккаунта.
        Страница открыта и при закрытой регистрации: она ничего не создаёт #}
-    <p class="ld-cta-try">Хочешь просто посмотреть? <a href="/try">Решить пробное задание без регистрации →</a></p>
+    <p class="ld-cta-try">Хочешь просто посмотреть? <a href="/try">Решить пробное задание без регистрации&nbsp;→</a></p>
   </div>
   <div class="ld-preview-wrap">
     <section class="ld-preview" aria-label="Пример плана на день">
@@ -71,11 +74,11 @@
             <p class="ld-kicker">Сегодня</p>
             <p class="ld-track-title"><span class="ld-keep">{{ t.grade }} ·</span> {{ t.plan }}</p>
           </div>
-          <span class="ld-streak">{{ badge_icon('streak_7') }}<span>7 дн.</span></span>
+          <span class="ld-streak">{{ badge_icon(t.badge) }}<span>{{ t.streak }} дн.</span></span>
         </div>
         <div class="ld-goal">
-          <div class="ld-goal-row"><span>Цель дня</span><b class="ld-count">4 из 6</b></div>
-          <div class="ld-segs" role="progressbar" aria-label="Цель дня" aria-valuemin="0" aria-valuemax="6" aria-valuenow="4">{% for i in range(6) %}<i class="{{ 'on' if i < 4 }}"></i>{% endfor %}</div>
+          <div class="ld-goal-row"><span>Цель дня</span><b class="ld-count">{{ t.goal_now }} из {{ t.goal_max }}</b></div>
+          <div class="ld-segs" role="progressbar" aria-label="Цель дня" aria-valuemin="0" aria-valuemax="{{ t.goal_max }}" aria-valuenow="{{ t.goal_now }}">{% for i in range(t.goal_max) %}<i class="{{ 'on' if i < t.goal_now }}"></i>{% endfor %}</div>
         </div>
         <div class="ld-tasks">
           <div class="ld-task">

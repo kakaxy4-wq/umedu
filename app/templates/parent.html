@@ -34,13 +34,13 @@
   <h2>{{ ui_icon('gift') }} Призы за звёзды</h2>
   <p>Звёзд у ребёнка: {{ prize_stars }}</p>
   {% for prize in prizes %}
-  <article>
+  <article class="prize-item{{ ' prize-active' if prize.status == 'active' }}">
     <h3>{{ prize.title }}</h3>
     <p>Звёзды: {{ prize.current_stars }} / {{ prize.target_stars }} ·
-      {% if prize.status == 'claimed' %}Цель достигнута — ждёт вручения{% elif prize.status == 'fulfilled' %}Вручён{% else %}Активен{% endif %}</p>
+      {% if prize.status == 'claimed' %}Цель достигнута — ждёт вручения{% elif prize.status == 'fulfilled' %}Вручён{% else %}<span class="prize-status">Активен</span>{% endif %}</p>
     {% if prize.status in ('active', 'claimed') %}
     <div class="row">
-      <form method="post" action="/family/child/{{ st.id }}/prizes/{{ prize.id }}/fulfill">{{ fam_csrf(fam) }}<button class="btn btn-small">Приз вручён</button></form>
+      <form method="post" action="/family/child/{{ st.id }}/prizes/{{ prize.id }}/fulfill">{{ fam_csrf(fam) }}<button class="btn btn-small{{ ' btn-ghost' if prize.status == 'active' }}">Приз вручён</button></form>
       <form method="post" action="/family/child/{{ st.id }}/prizes/{{ prize.id }}/cancel">{{ fam_csrf(fam) }}<button class="btn btn-small btn-ghost">Убрать</button></form>
     </div>
     {% endif %}

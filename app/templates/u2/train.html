@@ -126,13 +126,13 @@
 {% elif res %}
 <section class="u2-card u2-res {{ 'ok' if res.ok else 'bad' }}">
   {% if mode == 'gen' %}
-  <h2>{{ 'Верно' if res.ok else 'Неверно' }}</h2>
+  <h2>Результат попытки: {{ 'Верно' if res.ok else 'Неверно' }}</h2>
   <p>Твой ответ: <b>{{ given or '—' }}</b>{% if not res.ok %} · верный: <b>{{ res.answer }}</b>{% endif %}</p>
   {% if res.steps %}<ol class="u2-steps">{% for step in res.steps %}<li>{% for para in step %}{{ para }}{% endfor %}</li>{% endfor %}</ol>{% endif %}
   {% else %}
-  <h2>Записано: {{ res.score }} из {{ res.max }}</h2>
+  <h2>Результат попытки: {{ res.score }} из {{ res.max }}</h2>
   {% endif %}
-  <p class="u2-delta">Прогноз: {% if c.kind == 'grade' %}«{{ delta.from }}» → «{{ delta.to }}»{% else %}{{ delta.from }} → {{ delta.to }}{% endif %}
+  <p class="u2-delta">Прогноз на весь экзамен: {% if c.kind == 'grade' %}«{{ delta.from }}» → «{{ delta.to }}»{% else %}{{ delta.from }} → {{ delta.to }}{% endif %}
     · первичный {{ '+' if delta.primary >= 0 }}{{ delta.primary|string|replace('.', ',')|replace('-', '−') }}</p>
   {{ self_note(c.fc, "u2-hint") }}
   <div class="u2-actions">

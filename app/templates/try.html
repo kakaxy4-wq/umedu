@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "u2/_icons.html" import subject_icon %}
+{# Пробное задание для гостя (app/try_web.py): публичная страница, ничего не пишет в базу. В task лежит только условие
+   (try_pool.public): правильного ответа и разбора в HTML нет, пока гость не отправил ответ. Форма несёт лишь класс,
+   предмет и номер в наборе пробных заданий. Скрипты и стили странице не нужны — поэтому инлайн здесь ничего нет. #}
+{% block cm_head %}{% endblock %}{% block cm_scripts %}{% endblock %}
+{% block title %}{{ 'Пробное задание' if task else 'Попробовать задание без регистрации' }}{% endblock %}
+{% set meta_description = "Одно короткое задание своего класса без регистрации: 3–10 классы, ОГЭ и ЕГЭ. Сайт сразу проверит ответ и покажет разбор." %}
+{% block body_class %}login-page{% if umedu2 %} umedu-auth{% endif %}{% endblock %}
+{% block main_class %} try-page{% endblock %}
+{% block content %}
+<div class="landing">
+<header class="ld-top">
+  <a class="logo" href="/welcome">{% if logo %}<img src="{{ logo }}" alt="" class="logo-mark"> {{ wordmark(site_name) }}{% else %}{{ brand }} {{ site_name }}{% endif %}</a>
+  {% if viewer %}<a class="btn btn-small btn-ghost" href="{{ viewer.href }}">В мой кабинет</a>
+  {% else %}<a class="btn btn-small btn-ghost" href="/login">Войти</a>{% endif %}
+</header>
+
+{% if not task %}
+<h1 class="try-h1">Попробовать задание без регистрации</h1>
+<p class="try-lead">Выбери класс — покажем одно короткое задание. Сайт сразу проверит ответ и разберёт решение.
+  Аккаунт не нужен, ответ нигде не сохраняется.</p>
+{% if viewer %}
+<p class="try-box">{{ 'Вы вошли' if viewer.formal else 'Ты вошёл' }} как {{ viewer.name }}. Пробное задание можно решить
+  и здесь, но ответ не попадёт в журнал. <a href="{{ viewer.href }}">Открыть кабинет →</a></p>
+{% endif %}
+<nav class="try-grades" aria-label="Класс">
+  {% for g in grades %}
+  <a class="try-grade" href="/try?grade={{ g.grade }}">
+    <b>{{ g.title }}</b>
+    <span>{{ g.text }}</span>
+    {% if g.trials %}<small>{{ g.trials }}</small>{% endif %}
+  </a>
+  {% endfor %}
+</nav>
+<p class="try-note">{{ senior_note }}.</p>
+
+{% else %}
+<p class="try-back"><a href="/try">← Другой класс</a></p>
+<nav class="try-chips" aria-label="Класс">
+  {% for g in grades %}<a class="try-chip{{ ' on' if g.grade == grade }}" href="/try?grade={{ g.grade }}"{% if g.grade == grade %} aria-current="true"{% endif %}>{{ g.title }}</a>{% endfor %}
+</nav>
+<nav class="try-chips" aria-label="Предмет">
+  {% for s in subjects %}<a class="try-chip{{ ' on' if s.id == subject }}" href="/try?grade={{ grade }}&amp;subject={{ s.id }}&amp;n=0"{% if s.id == subject %} aria-current="true"{% endif %}>{{ s.title }}</a>{% endfor %}
+</nav>
+{% if rest_note %}<p class="try-note">{{ rest_note }}</p>{% endif %}
+
+<section class="card try-task" aria-labelledby="try-task-h">
+  <p class="try-meta">{{ subject_icon(subject) }}<span>{{ grade_title }}{% if exam %} · {{ exam }}{% endif %} · {{ subject_title }}{% if task.topic and not task.label %} · {{ task.topic }}{% endif %}</span>
+    {% if task.points %}<span class="try-points">{{ task.points }} {{ 'балл' if task.points == 1 else 'балла' }}</span>{% endif %}
+    <span class="try-count">задание {{ index + 1 }} из {{ count }}</span></p>
+  {% if task.label %}<h1 class="try-h1" id="try-task-h">{{ task.heading }}</h1>
+  {% else %}<h1 class="try-h1" id="try-task-h">{% for line in task.lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</h1>{% endif %}
+  {% for para in task.paragraphs %}<p class="try-p">{{ para }}</p>{% endfor %}
+
+  {% if res %}
+  <section class="try-res {{ 'ok' if res.ok else 'bad' }}">
+    <h2>{{ 'Верно!' if res.ok else 'Пока не так' }}</h2>
+    {% if not res.ok %}<p>Твой ответ: <b>{{ res.given }}</b></p>{% endif %}
+    <p>Правильный ответ: <b>{{ res.answer }}</b></p>
+    {% if res.steps %}<ol class="try-steps">{% for step in res.steps %}<li>{% for para in step %}{{ para }}{% endfor %}</li>{% endfor %}</ol>{% endif %}
+    {% for para in res.explain %}<p>{{ para }}</p>{% endfor %}
+  </section>
+  <div class="try-actions">
+    <a class="btn" href="{{ next_url }}">Другое задание</a>
+    <a class="btn btn-ghost" href="/try">Другой класс</a>
+  </div>
+  {% else %}
+  <form method="post" action="/try" class="try-form">
+    <input type="hidden" name="grade" value="{{ grade }}">
+    <input type="hidden" name="subject" value="{{ subject }}">
+    <input type="hidden" name="n" value="{{ index }}">
+    {% if task.choices %}
+    <div class="try-choices">
+      {% for c in task.choices %}<button class="try-choice" name="answer" value="{{ c }}">{{ c }}</button>{% endfor %}
+    </div>
+    {% else %}
+    <div class="try-answer">
+      <label for="try-answer">Ответ</label>
+      <input id="try-answer" name="answer" maxlength="{{ max_answer }}" autocomplete="off" autocapitalize="off" spellcheck="false" required
+        {% if task.numeric %}inputmode="numeric"{% endif %} placeholder="{{ 'Число' if task.numeric else ('Буква' if task.letter else 'Ответ') }}">
+      <button class="btn">Проверить</button>
+    </div>
+    {% endif %}
+  </form>
+  {% endif %}
+</section>
+
+{% if res %}
+  {% if viewer %}
+  <div class="try-cta">
+    <p>Это проба: в журнал ответ не записан.{% if not viewer.formal %} В кабинете задания идут в счёт, а по экзаменам
+      считается прогноз.{% endif %}</p>
+    <p class="try-btns"><a class="btn" href="{{ viewer.href }}">Открыть кабинет →</a></p>
+  </div>
+  {% elif open_signup %}
+  <div class="try-cta">
+    <p>Понравилось? В кабинете — план на каждый день по классу, разбор тем и прогноз по экзаменам.</p>
+    <p class="try-btns"><a class="btn" href="/join">Создать аккаунт →</a><a class="btn btn-ghost" href="/family/start">Аккаунт для ребёнка →</a></p>
+  </div>
+  {% elif contact %}
+  <div class="try-cta">
+    <p>Регистрация сейчас закрыта. Напиши нам — подскажем, как попасть на занятия.</p>
+    <p class="try-btns"><a class="btn" href="{{ contact }}" target="_blank" rel="noopener">Написать →</a></p>
+  </div>
+  {% endif %}
+{% else %}
+<p class="try-note">Это проба: без регистрации ответ нигде не сохраняется.</p>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

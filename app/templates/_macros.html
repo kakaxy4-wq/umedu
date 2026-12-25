@@ -55,7 +55,7 @@
 
 {% macro self_note(fc, css="small muted") -%}
   {% if fc.self_based and fc.self_based.count %}
-  <small class="{{ css }}">Часть прогноза основана на {% if fc.self_based.know_count == fc.self_based.count %}отметке «знаю»{% elif fc.self_based.know_count %}отметке «знаю» и самооценке по разделам{% else %}самооценке по разделам{% endif %}. Номеров без попыток в этой части прогноза — {{ fc.self_based.count }}. Первая попытка по номеру заменит оценку.</small>
+  <small class="{{ css }}">{% if not fc.attempts %}<b>Стартовая оценка</b>: это не результат попытки, а прогноз до решённых заданий. {% endif %}Часть прогноза основана на {% if fc.self_based.know_count == fc.self_based.count %}отметке «знаю»{% elif fc.self_based.know_count %}отметке «знаю» и самооценке по разделам{% else %}самооценке по разделам{% endif %}. Номеров без попыток в этой части прогноза — {{ fc.self_based.count }}. Первая попытка по номеру заменит оценку.</small>
   {% endif %}
 {%- endmacro %}
 

@@ -83,7 +83,7 @@
 <p class="u2-hint"><a href="/u2/lab">Лаборатория опытов</a>: вопрос, измерение, закон. <a href="/u2/models">Интерактивные модели</a>: покрутить.</p>
 </div>
 <aside class="col-side" aria-label="Прогноз">
-<h2 class="u2-h2">Прогноз</h2>
+<h2 class="u2-h2">Прогноз на весь экзамен</h2>
 {% for c in cards %}
 <a class="u2-card u2-link" href="/u2/subject/{{ c.id }}">
   <div class="u2-card-head"><h2 class="u2-title">{{ subject_icon(c.id) }} <span>{{ c.title }}</span></h2>{% if c.days is not none %}<span class="u2-chip">{{ c.days }} дн. до экзамена</span>{% endif %}</div>

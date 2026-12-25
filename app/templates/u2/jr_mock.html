@@ -13,7 +13,7 @@
 {% if not result %}<p class="u2-timer" id="u2-timer" data-minutes="{{ minutes }}">Осталось {{ minutes }}:00</p>{% endif %}
 {% if result %}
 <section class="u2-card u2-res {{ 'ok' if result.right == result.total else 'bad' }}">
-  <h2>{{ result.right }} из {{ result.total }} верно</h2>
+  <h2>Результат попытки: {{ result.right }} из {{ result.total }} верно</h2>
   {# Прогноз до и после: те же слова, что на странице переводного (fc_line). Пока данных мало, показываем вилку,
      а не «отметку». Если прогноза «до» ещё не было, пишем, что прогноз появился. #}
   {% if c.fc.show_point %}<p class="u2-delta">Прогноз: «{{ delta.from }}» → «{{ delta.to }}»</p>

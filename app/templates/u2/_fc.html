@@ -10,13 +10,13 @@
   {% elif not c.fc.show_point %}
   <div class="u2-fc-main">
     <span class="u2-big">{% if k == 'grade' %}«{{ c.fc.grade_low }}»–«{{ c.fc.grade_high }}»{% else %}{{ c.fc.test_low }}–{{ c.fc.test_high }}{% endif %}</span>
-    <span class="u2-fc-band">{{ band }}</span>
+    <span class="u2-fc-band">{% if c.attempts == 0 and c.fc.self_based.count %}стартовая оценка · {% endif %}{{ band }}</span>
   </div>
   {% else %}
   <div class="u2-fc-main">
     {% if k == 'grade' %}<span class="u2-grade g{{ c.fc.grade }}">{{ c.fc.grade }}</span>
     {% else %}<span class="u2-big">{{ c.fc.test }}</span>{% endif %}
-    <span class="u2-fc-band">{% if k == 'grade' %}{% if c.fc.grade_low != c.fc.grade_high %}от «{{ c.fc.grade_low }}» до «{{ c.fc.grade_high }}»{% else %}уверенно{% endif %}{% else %}{{ c.fc.test_low }}–{{ c.fc.test_high }} баллов{% endif %}
+    <span class="u2-fc-band">{% if c.attempts == 0 and c.fc.self_based.count %}стартовая оценка · {% endif %}{% if k == 'grade' %}{% if c.fc.grade_low != c.fc.grade_high %}от «{{ c.fc.grade_low }}» до «{{ c.fc.grade_high }}»{% else %}уверенно{% endif %}{% else %}{{ c.fc.test_low }}–{{ c.fc.test_high }} баллов{% endif %}
       · первичный {{ c.fc.low }}–{{ c.fc.high }} из {{ c.exam.max_points }} · доверие {{ conf }}%</span>
   </div>
   {% if c.attempts < 20 %}<p class="u2-hint">{{ rough }}</p>{% endif %}

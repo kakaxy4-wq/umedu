@@ -14,7 +14,7 @@ def _text(html):
 
 
 # ------------------------------------------------------------------ 1. теория и «Разобраться»
-def test_every_grade4_topic_has_verified_theory_and_grade3_has_none():
+def test_every_grade4_topic_has_verified_theory_and_its_own_keys():
     for subject in ("math", "russian", "world"):
         eid = primary.exam_id_of(4, subject)
         keys = primary.topic_keys(4, subject)
@@ -27,9 +27,10 @@ def test_every_grade4_topic_has_verified_theory_and_grade3_has_none():
             task = primary_gen.make_random(4, subject, kinds=(kind,))
             assert task and primary.theory_url(task).startswith("/u2/learn/%s/" % eid), kind
     assert set(primary.topic_keys(4, "russian")) >= {"Словарные слова", "Спряжение глаголов", "Синтаксис"}
-    assert primary.exam_id_of(3, "math") is None and primary.topic_keys(3, "russian") == {}
     assert primary.exam_id_of(4, "reading") is None
-    assert primary.theory_url(primary.get_task("m3-01")) == ""
+    # теория начальной школы — только у 3 и 4 классов, у каждого свои файлы (3 класс — tests/test_grade3_theory.py)
+    assert primary.THEORY_GRADES == (3, 4) and primary.exam_id_of(5, "math") is None
+    assert primary.exam_id_of(3, "math") == "jr-math-3" and "Порядок действий" not in primary.topic_keys(4, "math")
     assert not primary.theory_key_exists("jr-math-4", 99) and not primary.theory_key_exists("jr-math-x", 1)
 
 
@@ -53,11 +54,13 @@ def test_grade4_subject_page_learn_page_and_next_task(client, monkeypatch):  # n
         assert client.get(bad).status_code == 404, bad
 
 
-def test_grade3_has_no_learn_pages(client, monkeypatch):  # noqa: F811
+def test_grade3_learn_pages_are_grade3_only(client, monkeypatch):  # noqa: F811
+    """Теория 3 класса есть (1.6.32), но чужого класса она не открывает: третьекласснику — 404 на 4 класс."""
     _umedu(monkeypatch)
     _student(client, "th3page", grade=3)
     assert client.get("/u2/learn/jr-math-4/1").status_code == 404
-    assert 'aria-label="Разобраться: ' not in client.get("/u2/p/math").text
+    assert client.get("/u2/learn/jr-math-3/1").status_code == 200
+    assert 'aria-label="Разобраться: ' in client.get("/u2/p/math").text
 
 
 def test_two_wrong_in_a_row_offers_theory_static_and_generated(client, monkeypatch):  # noqa: F811

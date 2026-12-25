@@ -512,7 +512,7 @@ def test_nonce_does_not_let_a_stranger_see_the_code(client, household):
 
 
 def test_version_and_new_template_hygiene():
-    assert config.VERSION == "1.6.31"
+    assert config.VERSION == "1.6.32"
     assert account.GALLERY_CONSENT_VERSION == "2026-10-30"
     for name in ("family/start.html", "_recovery_form.html", "account/_recovery_code.html",
                  "account/home.html", "u2/me.html", "u2/jr_me.html"):   # страницы с карточкой кода ученика

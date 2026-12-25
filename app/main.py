@@ -603,7 +603,7 @@ def sitemap(request: Request):
     base = (config.BASE_URL or str(request.base_url)).rstrip("/")
     paths = []
     if config.UMEDU2 and not config.CHEM_SITE:
-        paths = ["/", "/welcome", "/login", "/about", "/terms", "/privacy", "/consent", "/gallery"]
+        paths = ["/", "/welcome", "/try", "/login", "/about", "/terms", "/privacy", "/consent", "/gallery"]
         if config.OPEN_SIGNUP:
             paths += ["/join"]
     body = ["<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
@@ -734,6 +734,7 @@ from .models_web import router as models_router  # noqa: E402
 from .api_v1 import router as api_v1_router  # noqa: E402
 from .account_web import router as account_router  # noqa: E402
 from .oauth_web import router as oauth_router  # noqa: E402
+from .try_web import router as try_router  # noqa: E402
 app.include_router(student_router)
 app.include_router(oge_router)
 app.include_router(russian_router)
@@ -746,6 +747,7 @@ app.include_router(models_router)
 app.include_router(api_v1_router)
 app.include_router(account_router)
 app.include_router(oauth_router)
+app.include_router(try_router)
 from .chem_web import router as chem_router  # noqa: E402 — после всех общих функций, которыми он пользуется
 
 app.include_router(chem_router)

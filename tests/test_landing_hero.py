@@ -1,6 +1,6 @@
 """Главный экран лендинга umedu (ветка umedu2 в landing.html).
 
-Сервис — не только про экзамены: заголовок и превью «Сегодня» показывают три трека (3–4, 5–8 и 9–11 классы).
+Сервис — не только про экзамены: заголовок и превью «Сегодня» показывают три трека (3–4, 5–8 и 9–10 классы).
 КодКвест и ХимЛаб (без флага CQ_UMEDU2) остаются на прежнем лендинге — это тоже проверяем.
 """
 import re
@@ -15,7 +15,7 @@ from test_app import client  # noqa: F401
 ROOT = Path(__file__).resolve().parent.parent
 CSS = (ROOT / "app/static/css/umedu-auth.css").read_text(encoding="utf-8")
 APP_CSS = (ROOT / "app/static/css/app.css").read_text(encoding="utf-8")
-TITLE = "Занятия на каждый день: 3–11 классы, ОГЭ и ЕГЭ"
+TITLE = "Занятия на каждый день: 3–10 классы, ОГЭ и ЕГЭ"
 HEADLINE = "Учёба без зубрёжки — с 3 класса до ОГЭ и ЕГЭ"
 DESCRIPTION = ("Школьная программа с 3 класса и подготовка к ОГЭ и ЕГЭ за 15–30 минут в день: план на сегодня, "
                "понятный разбор тем и проверка ответов. Бесплатно и без рекламы.")
@@ -29,7 +29,7 @@ TRACKS = [
      "Русский язык"),
     ("g58", "5–8 класс", "8 класс · План на день", "Физика", "Волна и частота · λ = v / ν", "Разобраться", ["5 мин"],
      "Геометрия"),
-    ("g911", "9–11 · ОГЭ/ЕГЭ", "11 класс · ЕГЭ", "Информатика ЕГЭ", "№ 15", "Разобраться", ["10 мин", "Прогноз: 78 б."],
+    ("g911", "9–10 · ОГЭ/ЕГЭ", "10 и старше · ЕГЭ", "Информатика ЕГЭ", "№ 15", "Разобраться", ["10 мин", "Прогноз: 78 б."],
      "Математика профиль"),
 ]
 # всё, что относится к превью «Сегодня»: у этих правил не должно быть токенов темы страницы
@@ -97,7 +97,7 @@ def test_hero_promises_classes_and_exams(client, monkeypatch):
     h1 = re.search(r"<h1>(.*?)</h1>", copy, re.S)
     assert h1 and _visible(h1[1]) == HEADLINE
     eyebrow = re.search(r'<div class="eyebrow ld-eyebrow">(.*?)</div>', copy, re.S)
-    assert _visible(eyebrow[1]) == "3–11 классы · ОГЭ и ЕГЭ · 15–30 мин в день"
+    assert _visible(eyebrow[1]) == "3–10 классы · ОГЭ и ЕГЭ · 15–30 мин в день"
     assert "Каждый день — короткий план по классу или экзамену" in copy and "Бесплатно и без рекламы." in copy
 
 
@@ -147,8 +147,8 @@ def test_closed_signup_keeps_write_button(client, monkeypatch):
 
 def test_lower_blocks_speak_about_class_or_exam(client, monkeypatch):
     text = _visible(_umedu(client, monkeypatch).text)
-    for phrase in ("Класс (3–11) или экзамен (ОГЭ/ЕГЭ):", "Класс (3–11) или экзамен (ОГЭ/ЕГЭ).",
-                   "по какому классу (3–11) или экзамену (ОГЭ/ЕГЭ)"):
+    for phrase in ("Класс (3–10) или экзамен (ОГЭ/ЕГЭ):", "Класс (3–10) или экзамен (ОГЭ/ЕГЭ).",
+                   "по какому классу (3–10) или экзамену (ОГЭ/ЕГЭ)"):
         assert phrase in text, phrase
     for old in ("выбранные экзамены", "ОГЭ или ЕГЭ и предметы", "выбираешь предметы"):
         assert old not in text, old
@@ -466,7 +466,7 @@ def test_landing_layout_in_browser(client, monkeypatch):
                                    "rgb(20, 17, 42) на rgb(198, 255, 26)")
 
         # табы работают под CSP: клик и стрелки
-        page.get_by_role("tab", name="9–11 · ОГЭ/ЕГЭ").click()
+        page.get_by_role("tab", name="9–10 · ОГЭ/ЕГЭ").click()
         assert page.locator("#ld-panel-g911").is_visible() and not page.locator("#ld-panel-g34").is_visible()
         page.keyboard.press("ArrowLeft")
         assert page.locator("#ld-panel-g58").is_visible()

@@ -9,8 +9,8 @@
 {% if not result %}<p class="u2-timer" id="u2-timer" data-minutes="{{ minutes }}">Осталось {{ minutes }}:00</p>{% endif %}
 {% if result %}
 <section class="u2-card u2-res {{ 'ok' if result.right == result.total else 'bad' }}">
-  <h2>{{ result.right }} из {{ result.total }} верно · {{ result.points }} из {{ result.max_points }} {{ 'балла' if result.max_points % 10 in (2, 3, 4) and result.max_points % 100 not in (12, 13, 14) else ('балл' if result.max_points % 10 == 1 and result.max_points % 100 != 11 else 'баллов') }}</h2>
-  <p class="u2-delta">Прогноз: {% if c.kind == 'grade' %}«{{ delta.from }}» → «{{ delta.to }}»{% else %}{{ delta.from }} → {{ delta.to }}{% endif %}
+  <h2>Результат попытки: {{ result.right }} из {{ result.total }} верно · {{ result.points }} из {{ result.max_points }} {{ 'балла' if result.max_points % 10 in (2, 3, 4) and result.max_points % 100 not in (12, 13, 14) else ('балл' if result.max_points % 10 == 1 and result.max_points % 100 != 11 else 'баллов') }}</h2>
+  <p class="u2-delta">Прогноз на весь экзамен: {% if c.kind == 'grade' %}«{{ delta.from }}» → «{{ delta.to }}»{% else %}{{ delta.from }} → {{ delta.to }}{% endif %}
     · первичный {{ '+' if delta.primary >= 0 }}{{ delta.primary|string|replace('.', ',')|replace('-', '−') }}</p>
   {{ self_note(c.fc, "u2-hint") }}
   {% if result.right < result.total %}<p class="u2-hint">Ниже — разбор ошибок. Прогноз и план на «Сегодня» уже их учли.</p>{% endif %}

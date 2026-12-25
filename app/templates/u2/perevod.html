@@ -31,7 +31,7 @@
 </div>
 <aside class="col-side" aria-label="Прогноз и мини-пробник">
 <section class="u2-card jr-perevod-fc">
-  <h2>Прогноз</h2>
+  <h2>Прогноз на весь экзамен</h2>
   {{ forecast(p.c, how=False, junior=True) }}
   <form method="post" action="/u2/perevod/goal" class="jr-perevod-goal">
     <input type="hidden" name="csrf" value="{{ user.csrf }}">

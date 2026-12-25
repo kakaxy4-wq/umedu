@@ -21,7 +21,11 @@ def welcome(request: Request, conn=Depends(get_db)):
     """Лендинг публичного сайта: что это, для кого, как устроено. На семейном сайте не нужен."""
     if theme.THEME != "public":
         return back("/login")
-    return render(request, "landing.html", conn, None, contact=config.CONTACT, student_name="")
+    ctx = {"contact": config.CONTACT, "student_name": ""}
+    if config.UMEDU2 and not config.CHEM_SITE:
+        from . import offer
+        ctx.update(offer_rows=offer.landing_rows(), offer_transfer=offer.transfer_line(), senior_note=offer.SENIOR_NOTE)
+    return render(request, "landing.html", conn, None, **ctx)
 
 
 def _parent_student(conn, token):

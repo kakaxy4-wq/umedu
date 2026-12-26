@@ -231,60 +231,124 @@ def update_day_after_gap(conn, sid, grade, subject, topic):
 
 
 def _day_rows(conn, sid, grade, today, extra=0):
-    """Задания дня фиксируются при первом заходе. extra — дополнительные слоты по кнопке «Ещё»."""
+    """Задания дня фиксируются при первом заходе. extra — дополнительные слоты по кнопке «Ещё».
+
+    Если после сохранения плана у класса появился новый предмет (например, физика у 7 класса),
+    недостающий предмет добавляется новым слотом и не заменяет уже сохранённые задания.
+    """
     day = today.isoformat()
     subjects = subjects_for(grade)
     if not subjects:
         return []
     base = len(subjects)
-    want = base + max(0, int(extra))
-    kept, stale = {}, {}
-    for slot, task_id in conn.execute(
-            "SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ? AND slot < ? ORDER BY slot",
-            (sid, day, want)):
+    extra = max(0, int(extra))
+    want = base + extra
+    rows = conn.execute(
+        "SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ? ORDER BY slot",
+        (sid, day)).fetchall()
+    kept = {}
+    stale = {}
+    for slot, task_id in rows:
         task = get_task(task_id)
         if task and task["grade"] == grade:
             kept[slot] = task
-        else:
+        elif slot < want:
             stale[slot] = task_id
-    if all(slot in kept for slot in range(want)):
-        return [kept[slot] for slot in range(want)]
+
+    main_ids = [s["id"] for s in subjects]
+    present_main = {t["subject"] for t in kept.values() if t["subject"] in main_ids}
+    # Добираем только уже начатый план: пустой план собираем обычной ротацией.
+    missing_main = [s for s in subjects if s["id"] not in present_main] if kept else []
+
+    # Недостающие основные предметы ставим в свободные слоты основной части, а если их нет — в новые слоты после уже сохранённых.
+    missing_slots = []
+    free_main = [s for s in range(base) if s not in kept]
+    next_slot = max(list(kept.keys()) + [want - 1], default=-1) + 1
+    for subj in missing_main:
+        if free_main:
+            slot = free_main.pop(0)
+        else:
+            while next_slot in kept or any(ms == next_slot for ms, _ in missing_slots):
+                next_slot += 1
+            slot = next_slot
+            next_slot += 1
+        missing_slots.append((slot, subj))
+
+    fill_slots = [s for s in range(want) if s not in kept and s not in {ms for ms, _ in missing_slots}]
+    if not fill_slots and not missing_slots:
+        return [kept[slot] for slot in sorted(kept) if slot < want]
 
     offset = today.toordinal() % base
-    # Продолжаем также план, начатый до появления ротации.
-    for slot, task in kept.items():
-        if slot < base:
-            offset = (subjects.index(SUBJECT_BY_ID[task["subject"]]) - slot) % base
+    for slot, task in sorted(kept.items()):
+        if slot < base and task["subject"] in main_ids:
+            offset = (main_ids.index(task["subject"]) - slot) % base
             break
-    subjects = subjects[offset:] + subjects[:offset]
+    rot = subjects[offset:] + subjects[:offset]
     done = _solved(conn, sid)
     due = _due_review(conn, sid, grade)
     planned = {task["id"] for task in kept.values()}
-    picks = []
-    for slot in range(want):
-        task = kept.get(slot)
-        if task is None:
-            # У «Ещё» пробуем следующий предмет по кругу, если в этом кончились задания.
-            available_due = [t for t in due if t["id"] not in planned]
-            for k in range(base if slot >= base else 1):
-                subj = subjects[(slot + k) % base]
+    picks = dict(kept)
+
+    def _store(slot, task):
+        if slot in stale:
+            conn.execute("DELETE FROM primary_day WHERE student_id = ? AND day = ? AND slot = ? AND task_id = ?",
+                         (sid, day, slot, stale[slot]))
+        cur = conn.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, ?, ?) "
+                           "ON CONFLICT(student_id, day, slot) DO NOTHING", (sid, day, slot, task["id"]))
+        if cur.rowcount == 0:
+            row = conn.execute("SELECT task_id FROM primary_day WHERE student_id = ? AND day = ? AND slot = ?",
+                               (sid, day, slot)).fetchone()
+            task = get_task(row[0])
+        planned.add(task["id"])
+        picks[slot] = task
+
+    # Сначала добираем предметы класса, которых в старом плане не было.
+    for slot, subj in missing_slots:
+        if slot in picks:
+            continue
+        available_due = [t for t in due if t["id"] not in planned]
+        task, _ = _pick_subject(conn, sid, grade, subj, done | planned, available_due)
+        if task and task["id"] not in planned:
+            _store(slot, task)
+
+    # Дозаполняем обычные дыры окна плана (в том числе если недостающий основной предмет подобрать не удалось).
+    fill_slots = [s for s in range(want) if s not in picks]
+    for slot in fill_slots:
+        if slot in picks:
+            continue
+        available_due = [t for t in due if t["id"] not in planned]
+        task = None
+        for k in range(base if slot >= base else 1):
+            subj = rot[(slot + k) % base]
+            # Не даём обычной дозаполненной дыре занять предмет, который ещё добираем как основной.
+            if any(s["id"] == subj["id"] and ms not in picks for ms, s in missing_slots):
+                continue
+            task, _ = _pick_subject(conn, sid, grade, subj, done | planned, available_due)
+            if task and task["id"] not in planned:
+                break
+            task = None
+        else:
+            if slot >= base:
+                continue
+            # Для основной дыры лучше взять любой свободный предмет, чем оставить пустоту.
+            for subj in rot:
+                if any(s["id"] == subj["id"] and ms not in picks for ms, s in missing_slots):
+                    continue
                 task, _ = _pick_subject(conn, sid, grade, subj, done | planned, available_due)
                 if task and task["id"] not in planned:
                     break
+                task = None
             else:
-                break
-            if slot in stale:
-                conn.execute("DELETE FROM primary_day WHERE student_id = ? AND day = ? AND slot = ? AND task_id = ?",
-                             (sid, day, slot, stale[slot]))
-            cur = conn.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, ?, ?) "
-                               "ON CONFLICT(student_id, day, slot) DO NOTHING", (sid, day, slot, task["id"]))
-            if cur.rowcount == 0:
-                row = conn.execute("SELECT task_id FROM primary_day WHERE student_id = ? AND day = ? AND slot = ?",
-                                   (sid, day, slot)).fetchone()
-                task = get_task(row[0])
-            planned.add(task["id"])
-        picks.append(task)
-    return picks
+                continue
+        if task is None:
+            continue
+        _store(slot, task)
+
+    result_slots = [s for s in range(want) if s in picks]
+    for slot, _ in missing_slots:
+        if slot >= want and slot in picks:
+            result_slots.append(slot)
+    return [picks[s] for s in result_slots]
 
 
 def _solved_on(conn, sid, today):
@@ -315,10 +379,15 @@ def today_plan(conn, sid, grade, today=None, extra=0):
     groups = {}
     extra_groups = {}
     rows = _day_rows(conn, sid, grade, today, extra=extra)
+    main_seen = set()
+    main_ids = {s["id"] for s in subjects}
     for slot, task in enumerate(rows):
         subject = task["subject"]
         subj = SUBJECT_BY_ID[subject]
-        over = slot >= len(subjects)
+        is_main = subject in main_ids and subject not in main_seen
+        if is_main:
+            main_seen.add(subject)
+        over = not is_main
         section = extra_groups if over else groups
         if subject not in section:
             section[subject] = {"subject": subject, "subject_title": subj["title"], "emoji": subj["emoji"],

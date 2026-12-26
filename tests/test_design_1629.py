@@ -71,7 +71,7 @@ def parent_login(client, username="mama"):
 
 # ------------------------------------------------------------------ версия
 def test_version_and_consent_invariant():
-    assert config.VERSION == "1.6.37"
+    assert config.VERSION == "1.6.38"
     assert account.GALLERY_CONSENT_VERSION == "2026-10-30"
 
 

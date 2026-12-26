@@ -115,7 +115,14 @@ def _parent_ctx(conn, st, parent_id=None):
         from . import junior as junior_mod
         jr = junior_mod.summary(conn, sid, st["grade"])
         school_title = "Младший путь"
-        school_lead = "Математика и русский, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»."
+        short = {"math": "математика", "geom": "геометрия", "phys": "физика", "chem": "химия",
+                 "russian": "русский", "inf": "информатика"}
+        names = [short.get(s["id"], s["title"].lower()) for s in junior_mod.subjects_for(st["grade"])]
+        if names:
+            line = names[0].capitalize() + (", ".join([""] + names[1:-1]) + " и " + names[-1] if len(names) > 1 else "")
+        else:
+            line = "Математика и русский"
+        school_lead = line + ", без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»."
     return dict(st=st, aid=learn_aid.parent_block(conn, sid), me=game.stats(conn, sid), lessons=lessons, states=states,
                 u2=_u2_cards(conn, sid, st),
                 # переводной в 9 класс (связка 1.6.11): карточка у восьмиклассника на младшем пути, остальным None

@@ -1395,7 +1395,9 @@ def _primary_subject_ok(mod, st, subject_id):
     """Предмет есть у модуля и в этом классе: литературного чтения в 3 классе нет — 404, как и чужой предмет."""
     if subject_id not in mod.SUBJECT_BY_ID:
         return False
-    return primary.has_subject(st["grade"], subject_id) if mod is primary else True
+    if mod is primary:
+        return primary.has_subject(st["grade"], subject_id)
+    return any(s["id"] == subject_id for s in mod.subjects_for(st["grade"]))
 
 
 @router.get("/p/{subject_id}", response_class=HTMLResponse)

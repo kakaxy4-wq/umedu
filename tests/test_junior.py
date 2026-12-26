@@ -42,6 +42,7 @@ def test_tasks_and_punctuation():
     expected[(7, "math")] = 88  # 24 старых + 4×16 новых заданий (jm7st, jm7mn, jm7fs, jm7lf)
     expected[(7, "russian")] = 88  # 24 старых задания + 4 новые темы по 16 заданий
     expected[(8, "math")] = 144  # 24 старых + 24 «Рациональные дроби» (jm8rd) + 24 «Квадратные корни» (jm8sr) + 24 «Квадратные уравнения» (jm8qe) + 24 «Неравенства» (jm8in) + 24 «Степень с целым показателем» (jm8pw)
+    expected[(7, "phys")] = 40   # «Плотность вещества» (jp7dn) + «Сила упругости. Закон Гука» (jp7hk)
     expected[(8, "geom")] = 72  # «Четырёхугольники» (jg8qd) + «Подобие треугольников» (jg8sm) + «Окружность» (jg8cr)
     expected[(8, "inf")] = 120
     expected[(8, "chem")] = 120  # «Строение атома и периодическая система» (jc8at) + «Формулы, валентность, Mr и массовая доля» (jc8fm) + «Уравнения реакций и типы реакций» (jc8eq) + «Количество вещества и моль» (jc8mo) + «Кислород, водород, вода, растворы» (jc8ow) + «Классы неорганических соединений» (jc8cl)
@@ -638,9 +639,10 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
     assert not junior.theory_key_exists("jr-foo-8", 1) and not junior.theory_key_exists("jr-geom-9", 1)
     assert junior.theory_key_exists("jr-math-8", 1) and junior.theory_key_exists("jr-rus-8", 1)
     assert junior.theory_key_exists("jr-geom-8", 1)
-    # в 5–7 геометрии нет; в 8 она появляется, когда есть задания
-    for grade in (5, 6, 7):
+    # в 5–6 геометрии нет; в 7 — физика дополнительно; в 8 геометрия появляется, когда есть задания
+    for grade in (5, 6):
         assert [s["id"] for s in junior.subjects_for(grade)] == ["math", "russian"], grade
+    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian"]
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
 
     # figure_ok: только статический SVG — белый список тегов, без скриптов, обработчиков и ссылок
@@ -690,9 +692,10 @@ def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
     assert junior.exam_id_of(8, "chem") == "jr-chem-8"
     assert junior.exam_id_of(8, "phys") == "jr-phys-8"
 
-    # в 5–7 новых предметов нет; в 8 они в плане, когда есть задания
-    for grade in (5, 6, 7):
+    # в 5–6 новых предметов нет; физика — в 7–8, химия/геометрия/информатика — в 8
+    for grade in (5, 6):
         assert [s["id"] for s in junior.subjects_for(grade)] == ["math", "russian"], grade
+    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian"]
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
 
     # подсказка-заглушка для chem/phys, у math и russian прежние
@@ -725,7 +728,7 @@ def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         theory.parse(tmp_path / "jr-bio8-01.md")
 
-    # _validate: chem/phys — только 8 класс и целые темы по 20; пусто — норма
+    # _validate: chem/inf — только 8 класс, phys — 7–8 класс, и целые темы по 20; пусто — норма
     original = junior.TASKS
     base = junior.BY_ID["jm5-01"]
     bad = {**base, "id": "jc8zz-01", "grade": 5, "subject": "chem",
@@ -733,6 +736,14 @@ def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
     monkeypatch.setattr(junior, "TASKS", original + [bad])
     with pytest.raises(RuntimeError, match="только в 8 классе"):
         junior._validate()
+    bad_phys = {**base, "id": "jp7zz-01", "grade": 5, "subject": "phys", "topic": "Тестовая тема"}
+    monkeypatch.setattr(junior, "TASKS", original + [bad_phys])
+    with pytest.raises(RuntimeError, match="только в 7–8 классах"):
+        junior._validate()
+    phys7_tasks = [{**base, "id": "jp7zz-%02d" % n, "grade": 7, "subject": "phys",
+                    "topic": "Тестовая тема"} for n in range(1, 21)]
+    monkeypatch.setattr(junior, "TASKS", original + phys7_tasks)
+    junior._validate()
     chem_tasks = [{**base, "id": "jc8zz-%02d" % n, "grade": 8, "subject": "chem",
                    "topic": "Тестовая тема"} for n in range(1, 21)]
     monkeypatch.setattr(junior, "TASKS", original + chem_tasks)
@@ -1090,11 +1101,13 @@ def test_grade8_phys_block(n):
 
 
 def test_grade8_phys_in_plan():
-    """Физика есть в предметах 8 класса и только в нём; порядок SUBJECTS: math, geom, phys, chem, russian."""
+    """Физика есть в предметах 7–8 классов (и только в них); порядок SUBJECTS: math, geom, phys, chem, russian, inf."""
     from app import junior
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
-    for g in (5, 6, 7):
+    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian"]
+    for g in (5, 6):
         assert "phys" not in [s["id"] for s in junior.subjects_for(g)]
+    assert junior.exam_id_of(7, "phys") == "jr-phys-7"
     assert junior.exam_id_of(8, "phys") == "jr-phys-8"
 
 

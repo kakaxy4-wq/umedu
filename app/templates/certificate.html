@@ -54,24 +54,24 @@
 <body>
 <div class="cert-tools">
   <button class="btn" data-print>🖨️ Печать / сохранить PDF</button>
-  <a class="btn btn-ghost" href="{{ back_url or '/certificates' }}">← Все сертификаты</a>
+  <a class="btn btn-ghost" href="{{ back_url or ('/u2/challenge' if cert.kind == 'challenge' else '/certificates') }}">{% if cert.kind == 'challenge' %}← К вызову недели{% else %}← Все сертификаты{% endif %}</a>
   <span class="muted">В настройках печати: альбомная ориентация, поля — «нет», включить фон.</span>
 </div>
 <div class="sheet-wrap">
   <div class="sheet sheet-fit">
     <div class="frame">
       <div class="c-main">
-      <div class="c-site">🐍 {{ site_name }} · курс Python</div>
+      <div class="c-site">{% if cert.kind == 'challenge' %}{{ site_name }}{% else %}🐍 {{ site_name }} · курс Python{% endif %}</div>
       <div class="c-emoji">{{ cert.emoji }}</div>
       <h1 class="c-heading">{{ cert.heading }}</h1>
-      <div class="c-given">{{ 'награждается' if cert.kind == 'custom' else 'выдан' }}</div>
+      <div class="c-given">{{ 'награждается' if cert.kind in ('custom', 'challenge') else 'выдан' }}</div>
       <p class="c-name">{{ holder }}</p>
       <p class="c-reason">{{ cert.reason }}</p>
       {% if cert.details %}<p class="c-details">{{ cert.details }}</p>{% endif %}
       </div>
       <div class="c-foot">
         <div class="sign"><div class="who">{{ cert.date|dt(False) }} {{ year }} г.</div><div class="line">дата</div></div>
-        <div class="sign"><div class="who">{{ teacher_name }}</div><div class="line">преподаватель</div></div>
+        <div class="sign"><div class="who">{% if cert.kind == 'challenge' %}команда umedu{% else %}{{ teacher_name }}{% endif %}</div><div class="line">{% if cert.kind == 'challenge' %}{{ site_name }}{% else %}преподаватель{% endif %}</div></div>
       </div>
     </div>
   </div>

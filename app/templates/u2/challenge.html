@@ -1,0 +1,45 @@
+{% extends "u2/base.html" %}
+{% block title %}{{ p.title }}{% endblock %}
+{% block content %}
+<p class="u2-back"><a href="/u2/today">← Сегодня</a></p>
+<h1 class="u2-h1">{{ p.title }}</h1>
+<p class="jr-mins">{% if p.theme %}Тема этой недели: <b>{{ p.theme }}</b>. {% endif %}{% if p.open %}{{ p.lead }}{% else %}Задания по одной теме, без подсказок.{% endif %}</p>
+
+<section class="u2-card jr-weekly{% if p.open %} is-open{% endif %}">
+  <h2>Вызов этой недели</h2>
+  {% if p.open %}
+  <p>{{ p.count }} {% if p.count % 10 == 1 and p.count % 100 != 11 %}задание{% elif p.count % 10 in (2,3,4) and p.count % 100 not in (12,13,14) %}задания{% else %}заданий{% endif %} по теме «{{ p.theme }}». Без подсказок, результат после всех заданий.</p>
+  {% if user.role == 'student' %}<a class="u2-btn" href="/u2/challenge/run">Начать вызов</a>{% endif %}
+  {% else %}
+  <p class="jr-weekly-done">На этой неделе: <b>{{ p.last.right }} из {{ p.last.total }}</b> · {{ p.last.when }}</p>
+  {% if p.last.passed %}
+  <p>Вызов пройден. Грамоту можно распечатать.</p>
+  <p><a class="u2-btn" href="/u2/challenge/gramota/{{ p.last.week }}">Открыть грамоту</a></p>
+  {% else %}
+  <p>Грамота даётся за {{ p.last.need }} верных из {{ p.last.total }}. Следующий вызов — {{ p.next }}.</p>
+  {% endif %}
+  {% endif %}
+</section>
+
+{% if p.last %}
+<section class="u2-card">
+  <h2>Твой результат</h2>
+  <p><b>{{ p.last.right }} из {{ p.last.total }}</b> верно · тема «{{ p.last.theme }}» · {{ p.last.when }}</p>
+  {% if p.last.passed %}<p>Грамота за этот вызов уже готова.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if p.past %}
+<section class="u2-card">
+  <h2>Прошлые вызовы</h2>
+  <ul class="jr-mock-history" aria-label="Прошлые вызовы">
+    {% for h in p.past %}
+    <li>
+      <span>{{ h.when }} · {{ h.theme }}</span>
+      <b>{{ h.right }} из {{ h.total }}{% if h.passed %} · грамота{% endif %}</b>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

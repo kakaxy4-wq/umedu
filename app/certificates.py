@@ -52,8 +52,30 @@ def _custom_certs(conn, sid):
             for r in conn.execute("SELECT * FROM certificates WHERE student_id = ? ORDER BY issued_at, id", (sid,))]
 
 
+def _challenge_certs(conn, sid):
+    rows = conn.execute(
+        "SELECT week, grade, theme, right_count, total, passed, created_at FROM school_challenge "
+        "WHERE student_id = ? AND passed = 1 ORDER BY week", (sid,)).fetchall()
+    certs = []
+    for r in rows:
+        theme = r["theme"] or "задание недели"
+        grade = r["grade"]
+        certs.append({
+            "kind": "challenge",
+            "ref": r["week"],
+            "emoji": "🏅",
+            "title": "Вызов недели пройден",
+            "heading": "Грамота",
+            "reason": "за пройденный вызов недели «%s» в %s классе: %s из %s верно" % (
+                theme, grade, r["right_count"], r["total"]),
+            "details": "",
+            "date": r["created_at"],
+        })
+    return certs
+
+
 def earned(conn, sid):
-    certs = _world_certs(conn, sid) + _rank_certs(conn, sid) + _custom_certs(conn, sid)
+    certs = _world_certs(conn, sid) + _rank_certs(conn, sid) + _custom_certs(conn, sid) + _challenge_certs(conn, sid)
     return sorted(certs, key=lambda c: c["date"] or "", reverse=True)
 
 

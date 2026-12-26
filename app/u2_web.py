@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse
 
 from . import teacher_lesson
 from . import theory
-from . import account, auth, config, family, junior, labs, learn_aid, oge_drill, perevod, primary, recovery, russian, weekly_check
+from . import account, auth, certificates, challenge, config, family, junior, labs, learn_aid, oge_drill, perevod, primary, recovery, russian, weekly_check
 from . import exam_model as em
 from . import knowledge as kn
 from .content import inf_gen, math_gen, oge_gen, oge_u2, oge16_gen, onsite_extra, phys_gen
@@ -260,7 +260,8 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
                      side=u2_side.today_side(conn, sid, st, mod, day),
                      gamif=u2_gamification.summary(conn, sid, config.today()),
                      perevod=perevod.overview(conn, sid, config.today()) if _linked(st, mod) else None,
-                     weekly=(weekly_check.overview(conn, sid, st, config.today()) if weekly_check.eligible(st) else None))
+                     weekly=(weekly_check.overview(conn, sid, st, config.today()) if weekly_check.eligible(st) else None),
+                     challenge=(challenge.overview(conn, sid, st, config.today()) if challenge.eligible(st) else None))
     sid, today = need_sid(conn, user), config.today()
     cards = _cards(conn, sid, today)
     if not cards:
@@ -1955,6 +1956,82 @@ async def u2_weekly_check_mock_submit(request: Request, conn=Depends(get_db), us
     good, bad = weekly_check._breakdown(done["items"])
     p["good"], p["bad"] = good, bad
     return _page(request, conn, user, "today", "u2/weekly_check_mock.html", p=p, items=[], result=done)
+
+
+# Вызов недели 3–8 классов (umedu 1.6.45)
+def _challenge_student(conn, user):
+    found = _school_student(conn, user)
+    if not found or not challenge.eligible(found[1]):
+        return None
+    return found
+
+
+@router.get("/challenge", response_class=HTMLResponse)
+def u2_challenge(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
+    found = _challenge_student(conn, user)
+    if not found:
+        raise HTTPException(404)
+    sid, st, _mod = found
+    p = challenge.overview(conn, sid, st, config.today())
+    return _page(request, conn, user, "today", "u2/challenge.html", p=p)
+
+
+@router.get("/challenge/run", response_class=HTMLResponse)
+def u2_challenge_run(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
+    found = _challenge_student(conn, user)
+    if not found:
+        raise HTTPException(404)
+    sid, st, _mod = found
+    today = config.today()
+    if challenge.week_result(conn, sid, today):
+        return back("/u2/challenge")
+    p = challenge.overview(conn, sid, st, today)
+    items, _theme = challenge.pick_items(st["grade"], today)
+    return _page(request, conn, user, "today", "u2/challenge_run.html", p=p, items=items, result=None)
+
+
+@router.post("/challenge/run", response_class=HTMLResponse)
+async def u2_challenge_run_submit(request: Request, conn=Depends(get_db), user=Depends(auth.check_csrf)):
+    sid = only_student(user)
+    found = _challenge_student(conn, user)
+    if not found:
+        raise HTTPException(404)
+    _sid2, st, _mod = found
+    today = config.today()
+    form = await request.form()
+    if str(form.get("week", "")).strip() != challenge.week_of(today):
+        return back("/u2/challenge")
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        done = challenge.week_result(conn, sid, today)
+        if done is None:
+            items, _theme = challenge.pick_items(st["grade"], today)
+            answers = {str(i): str(form.get("a%s" % i, "")).strip()[:100]
+                       for i in range(len(items))}
+            done = challenge.submit(conn, sid, st, today, answers)
+    if done is None:
+        return back("/u2/challenge")
+    p = challenge.overview(conn, sid, st, today)
+    p["last"] = done
+    p["open"] = False
+    return _page(request, conn, user, "today", "u2/challenge_run.html", p=p, items=[], result=done)
+
+
+@router.get("/challenge/gramota/{week}", response_class=HTMLResponse)
+def u2_challenge_gramota(week: str, request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
+    sid = need_sid(conn, user)
+    st = students.get_student(conn, sid)
+    if not st or not challenge.eligible(st):
+        raise HTTPException(404)
+    cert = certificates.find(conn, sid, "challenge", week)
+    if not cert:
+        raise HTTPException(404)
+    from .main import cert_signer
+
+    return render(request, "certificate.html", conn, user, cert=cert,
+                  holder=certificates.holder_name(conn, sid),
+                  teacher_name=cert_signer(conn), year=(cert["date"] or "")[:4],
+                  back_url="/u2/challenge")
 
 
 # Учитель: класс по экзаменам

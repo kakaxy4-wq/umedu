@@ -157,6 +157,21 @@
     <a class="u2-btn ghost" href="/u2/weekly-check">Подробности</a>
   </div>
 </section>{% endif %}
+{% if challenge %}<section class="u2-card jr-weekly{% if challenge.open %} is-open{% endif %}" aria-labelledby="jr-challenge-h">
+  <div class="u2-card-head"><h2 id="jr-challenge-h" class="u2-title">{{ ui_icon('star') }} <span>{{ challenge.title }}</span></h2><span class="u2-chip">{{ 'доступен' if challenge.open else 'сдан' }}</span></div>
+  {% if challenge.open %}
+  <p class="jr-weekly-note">Тема этой недели: {{ challenge.theme }}. {{ challenge.count }} заданий, без подсказок.</p>
+  {% endif %}
+  {% if challenge.last %}
+  <p class="jr-weekly-fc">Твой результат: {{ challenge.last.right }} из {{ challenge.last.total }}</p>
+  {% endif %}
+  <div class="jr-subject-actions">
+    {% if challenge.open and user.role == 'student' %}<a class="u2-btn" href="/u2/challenge/run">Начать вызов</a>
+    {% elif challenge.last and challenge.last.passed %}<a class="u2-btn" href="/u2/challenge/gramota/{{ challenge.last.week }}">Открыть грамоту</a>
+    {% elif challenge.last %}<span class="jr-weekly-done">На этой неделе: {{ challenge.last.right }} из {{ challenge.last.total }} · следующий {{ challenge.next }}</span>{% endif %}
+    <a class="u2-btn ghost" href="/u2/challenge">Подробности</a>
+  </div>
+</section>{% endif %}
 {% if school %}
 <section class="u2-card jr-school">
   <h2>Что сейчас проходим в школе?</h2>

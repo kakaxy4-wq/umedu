@@ -7,7 +7,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
-from . import (account, auth, certificates, config, family, forecast, game, learn_aid, parent_bot, perevod, primary,
+from . import (account, auth, certificates, challenge, config, family, forecast, game, learn_aid, parent_bot, perevod, primary,
                recovery, russian, school_assign, students, subjects, theme, u2_gamification, u2_prizes, u2_theme,
                weak_topics, weekly_check)
 from .db import get_db
@@ -129,6 +129,8 @@ def _parent_ctx(conn, st, parent_id=None):
                 perevod=perevod.parent_view(conn, sid, st, config.today()),
                 # недельная проверка 3–7 классов (1.6.39): 8 классу с переводным и 9–10 классам не показываем
                 weekly=weekly_check.parent_view(conn, sid, st, config.today()),
+                # 1.6.45: вызов недели 3–8 классов школьного пути
+                challenge=challenge.parent_view(conn, sid, st, config.today()),
                 # 1.6.35: слабые темы школьника 3–8 класса (та же функция, что в воскресном отчёте); экзаменационному
                 # пути и ребёнку без ответов — None, блока нет
                 weak=weak_topics.view(conn, st) if primary else None,

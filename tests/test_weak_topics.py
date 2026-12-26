@@ -151,18 +151,22 @@ def test_entry_check_gap_until_retaken_or_worked_through(client, umedu):  # noqa
     block = _block(page)
     assert "Математика · Доли — по входной проверке нужно разобраться" in block
     assert "Падежи" not in block and "Задачи" not in block and "Обыкновенные дроби" not in block
+    assert "Повторы этих тем уже входят в план дня" not in page                 # только входная проверка — в плане дня повторов нет
+    assert block.count("<li>") == 2                                         # обе темы на месте
     assert "Входные проверки" in page                                       # прежний блок входных проверок на месте
 
     for tid in ("m4-18", "m4-19", "m4-20", "m4-21", "m4-22"):               # тема отработана: решены все задания
         _answers(sid, tid, [1])
     assert [t["topic"] for t in weak_topics.view(connect(), _student(sid))["topics"]] == ["Доли"]
+    assert "Повторы этих тем уже входят в план дня" not in client.get("/family/child/%d" % sid).text
 
     _answers(sid, "m4-10", [0, 0])                                         # и повтор: оба признака в одной строке
     view = weak_topics.view(connect(), _student(sid))
     assert [(t["topic"], t["waiting"], t["note"]) for t in view["topics"]] == [
         ("Доли", 1, "1 задание ждёт повторения · по входной проверке нужно разобраться")]
-    assert "Математика · Доли — 1 задание ждёт повторения · по входной проверке нужно разобраться" \
-        in client.get("/family/child/%d" % sid).text
+    page = client.get("/family/child/%d" % sid).text
+    assert "Математика · Доли — 1 задание ждёт повторения · по входной проверке нужно разобраться" in page
+    assert "Повторы этих тем уже входят в план дня" in page                  # у темы есть повтор — строка на месте
 
     _entry(sid, "pr-math-4", "Доли", status="know", day="2026-12-08")       # пересдал входную — остался только повтор
     view = weak_topics.view(connect(), _student(sid))

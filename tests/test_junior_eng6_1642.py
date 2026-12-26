@@ -43,7 +43,7 @@ def test_grade6_english_subject_topics_and_theory(client, monkeypatch):  # noqa:
     assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "eng"]
     assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
     assert "eng" in [s["id"] for s in junior.subjects_for(7)]
-    assert "eng" not in [s["id"] for s in junior.subjects_for(8)]
+    assert "eng" in [s["id"] for s in junior.subjects_for(8)]
 
     eng6 = junior.tasks_for(6, "eng")
     assert len(eng6) == 24
@@ -86,8 +86,10 @@ def test_grade6_english_subject_topics_and_theory(client, monkeypatch):  # noqa:
 def test_grade6_english_lessons_pages_and_answers(client, monkeypatch):  # noqa: F811
     _umedu(monkeypatch)
     _child(client, 6, "eng6a", "Аня")
-    _child(client, 7, "eng7no", "Олег")
-    _child(client, 8, "eng8no", "Паша")
+    _child(client, 7, "eng7ok", "Олег")
+    _child(client, 8, "eng8ok", "Паша")
+    with connect() as conn:
+        conn.execute("UPDATE users SET subjects='junior' WHERE username='eng8ok'")
 
     _login_child(client, "eng6a")
     lessons = client.get("/u2/subjects")
@@ -119,10 +121,10 @@ def test_grade6_english_lessons_pages_and_answers(client, monkeypatch):  # noqa:
             assert junior.check(t, alt), (t["id"], alt)
         assert not junior.check(t, "___нет___"), t["id"]
 
-    _login_child(client, "eng7no")
+    _login_child(client, "eng7ok")
     assert client.get("/u2/p/eng").status_code == 200
-    _login_child(client, "eng8no")
-    assert client.get("/u2/p/eng").status_code == 404
+    _login_child(client, "eng8ok")
+    assert client.get("/u2/p/eng").status_code == 200
 
 
 def test_grade6_day_plan_contains_eng_even_for_old_saved_plan(client, monkeypatch):  # noqa: F811

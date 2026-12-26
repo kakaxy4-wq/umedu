@@ -640,9 +640,9 @@ def _validate():
                     if n:
                         raise RuntimeError("%s есть только в 8 классе: %s заданий в %s классе" % (subj, n, grade))
                     continue
-                if subj == "eng" and grade not in (5, 6, 7):
+                if subj == "eng" and grade not in (5, 6, 7, 8):
                     if n:
-                        raise RuntimeError("%s есть только в 5–7 классах: %s заданий в %s классе" % (subj, n, grade))
+                        raise RuntimeError("%s есть только в 5–8 классах: %s заданий в %s классе" % (subj, n, grade))
                     continue
                 if n == 0:
                     continue

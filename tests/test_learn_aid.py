@@ -105,7 +105,7 @@ def test_migrate_production_schema(tmp_path, monkeypatch):
         after = _tables(conn)
         assert after.keys() - before.keys() == {
             "entry_check", "hint_log", "thought_note", "u2_star_award", "u2_xp_event", "u2_parent_prize", "sqlite_sequence",
-            "user_recovery_code", "parent_recovery_code", "school_assignment", "school_weekly_check",
+            "user_recovery_code", "parent_recovery_code", "school_assignment", "school_weekly_check", "school_challenge",
         }
         assert {k: after[k] for k in before if k != "u2_prefs"} == {k: before[k] for k in before if k != "u2_prefs"}
         assert after["u2_prefs"] == before["u2_prefs"] + [

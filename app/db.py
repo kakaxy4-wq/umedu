@@ -551,6 +551,23 @@ CREATE TABLE IF NOT EXISTS school_weekly_check (
     UNIQUE(student_id, week)
 );
 CREATE INDEX IF NOT EXISTS idx_school_weekly_check_student ON school_weekly_check(student_id, week);
+
+-- Вызов недели 3–8 классов (umedu 1.6.45): один тематический набор на класс в неделю, итог хранится целиком.
+-- Откат без потери остальных данных: DROP TABLE IF EXISTS school_challenge;
+CREATE TABLE IF NOT EXISTS school_challenge (
+    id INTEGER PRIMARY KEY,
+    student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    week TEXT NOT NULL,
+    grade INTEGER NOT NULL,
+    theme TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    items TEXT NOT NULL,
+    right_count INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    passed INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(student_id, week)
+);
+CREATE INDEX IF NOT EXISTS idx_school_challenge_student ON school_challenge(student_id, week);
 -- «К уроку» (issue: путь внешнего репетитора, раз в неделю, Google Meet):
 -- ссылка кабинета (meet_url) и задания, заданные преподавателем, до первой верной попытки, максимум 7 дней.
 -- Откат без потери остальных данных: DROP TABLE IF EXISTS teacher_pref; DROP TABLE IF EXISTS teacher_task;

@@ -1193,34 +1193,6 @@ html.u2 :is(a, button, summary, input, select, textarea, [tabindex], [contentedi
 }
 #recovery-code { scroll-margin-top: 80px; }   /* возврат после создания: карточка не прячется под шапку */
 
-
-/* ===== 1.6.33: на телефоне компактная плашка прогресса и план 5–8 класса помещаются над панелью =====
-   После 1.6.25 .u2-gamif-strip на 375 px складывалась в три строки (186 px), а первая карточка плана
-   уезжала под фиксированную nav.u2-tabs (72 px). Здесь три показателя идут в одну строку, а карточка
-   «Учёба сегодня» и первая карточка плана чуть компактнее — кнопка «Решать» остаётся в строке задания.
-   На >=1024 px правила не действуют. */
-@media (max-width: 720px) {
-  .u2-gamif-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 12px; }
-  .u2-gamif-strip-item { flex-direction: column; align-items: flex-start; gap: 4px; }
-  .u2-gamif-strip-level { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px; }
-  .u2-gamif-strip-level .u2-gamif-bar { grid-column: 1 / -1; }
-  .u2-gamif-strip-copy { gap: 0; }
-  .u2-gamif-ico { width: 28px; height: 28px; border-radius: 9px; }
-  .u2-gamif-ico .ui-ico { width: 18px; height: 18px; }
-  .u2-gamif-num { font-size: 13px; line-height: 1.15; }
-  .u2-gamif-label { font-size: 11px; line-height: 1.2; }
-}
-@media (max-width: 420px) {
-  .u2-gamif-strip { padding: 10px; }
-}
-@media (max-width: 1023.98px) {
-  html.u2.junior .u2-main.jr-today .u2-h1 { margin: 4px 0 10px; }
-  html.u2.junior .u2-main.jr-today .jr-hero { padding: 12px 14px; }
-  html.u2.junior .u2-main.jr-today .jr-hero .u2-hero-main { margin: 8px 0; }
-  html.u2.junior .u2-main.jr-today .jr-plan-task { flex-wrap: nowrap; }
-  html.u2.junior .u2-main.jr-today .jr-plan-task .jr-prompt { flex: 1 1 0; }
-}
-
 /* ===== 1.6.33: после первой ошибки на телефоне «Подсказка 2 · полная» видна целиком =====
    На 375×812 после первой ошибки («Почти! Попробуй ещё раз», main.jr-retry в jr_task.html) всё, что выше
    строки ответа, занимало больше окна: карточка «Почти!» (134 px), две подсказки и прилипшая строка ответа

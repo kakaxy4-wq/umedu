@@ -1384,7 +1384,7 @@ html[data-site="public"] h1 { font-weight: 800; }
 }
 
 /* 1.6.35: «Что стоит повторить» на странице ребёнка — длинные названия тем не рвут карточку */
-.parent-weak { overflow-wrap: anywhere; }
+.parent-weak, .parent-weekly { overflow-wrap: anywhere; }
 
 /* 1.6.36: задания по темам (учитель/родитель, 3–8 классы) */
 .assign-lead { margin-top: -4px; }

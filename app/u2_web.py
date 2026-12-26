@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse
 
 from . import teacher_lesson
 from . import theory
-from . import account, auth, config, family, junior, labs, learn_aid, oge_drill, perevod, primary, recovery, russian
+from . import account, auth, config, family, junior, labs, learn_aid, oge_drill, perevod, primary, recovery, russian, weekly_check
 from . import exam_model as em
 from . import knowledge as kn
 from .content import inf_gen, math_gen, oge_gen, oge_u2, oge16_gen, onsite_extra, phys_gen
@@ -259,7 +259,8 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
                      assignments=school_assign.student_open(conn, st, config.today()),
                      side=u2_side.today_side(conn, sid, st, mod, day),
                      gamif=u2_gamification.summary(conn, sid, config.today()),
-                     perevod=perevod.overview(conn, sid, config.today()) if _linked(st, mod) else None)
+                     perevod=perevod.overview(conn, sid, config.today()) if _linked(st, mod) else None,
+                     weekly=(weekly_check.overview(conn, sid, st, config.today()) if weekly_check.eligible(st) else None))
     sid, today = need_sid(conn, user), config.today()
     cards = _cards(conn, sid, today)
     if not cards:
@@ -1891,6 +1892,69 @@ async def u2_perevod_mock_submit(request: Request, conn=Depends(get_db), user=De
              "first": not before["attempts"] and not before["self_based"]["count"]}
     return _page(request, conn, user, "subjects", "u2/jr_mock.html", items=items, c=after, result=done, delta=delta,
                  minutes=perevod.MOCK_MINUTES, next=perevod.next_when(today))
+
+
+# Недельная проверка 3–7 классов (umedu 1.6.39)
+def _weekly_student(conn, user):
+    found = _school_student(conn, user)
+    if not found or not weekly_check.eligible(found[1]):
+        return None
+    return found
+
+
+@router.get("/weekly-check", response_class=HTMLResponse)
+def u2_weekly_check(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
+    found = _weekly_student(conn, user)
+    if not found:
+        st = students.get_student(conn, need_sid(conn, user))
+        if st and st.get("grade") == perevod.LINK_GRADE and perevod.linked(st):
+            return back("/u2/perevod")
+        raise HTTPException(404)
+    sid, st, _mod = found
+    p = weekly_check.overview(conn, sid, st, config.today())
+    return _page(request, conn, user, "today", "u2/weekly_check.html", p=p)
+
+
+@router.get("/weekly-check/mock", response_class=HTMLResponse)
+def u2_weekly_check_mock(request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
+    found = _weekly_student(conn, user)
+    if not found:
+        raise HTTPException(404)
+    sid, st, _mod = found
+    today = config.today()
+    if weekly_check.week_result(conn, sid, today):
+        return back("/u2/weekly-check")
+    p = weekly_check.overview(conn, sid, st, today)
+    items = weekly_check.pick_items(conn, sid, st, today)
+    return _page(request, conn, user, "today", "u2/weekly_check_mock.html", p=p, items=items, result=None)
+
+
+@router.post("/weekly-check/mock", response_class=HTMLResponse)
+async def u2_weekly_check_mock_submit(request: Request, conn=Depends(get_db), user=Depends(auth.check_csrf)):
+    sid = only_student(user)
+    found = _weekly_student(conn, user)
+    if not found:
+        raise HTTPException(404)
+    _sid2, st, _mod = found
+    today = config.today()
+    form = await request.form()
+    if str(form.get("week", "")).strip() != weekly_check.monday(today).isoformat():
+        return back("/u2/weekly-check")
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        done = weekly_check.week_result(conn, sid, today)
+        if done is None:
+            answers = {str(i): str(form.get("a%s" % i, "")).strip()[:100]
+                       for i in range(len(weekly_check.pick_items(conn, sid, st, today)))}
+            done = weekly_check.submit(conn, sid, st, today, answers)
+    if done is None:
+        return back("/u2/weekly-check")
+    p = weekly_check.overview(conn, sid, st, today)
+    p["last"] = done
+    p["open"] = False
+    good, bad = weekly_check._breakdown(done["items"])
+    p["good"], p["bad"] = good, bad
+    return _page(request, conn, user, "today", "u2/weekly_check_mock.html", p=p, items=[], result=done)
 
 
 # Учитель: класс по экзаменам

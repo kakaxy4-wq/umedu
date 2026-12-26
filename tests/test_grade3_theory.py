@@ -2,6 +2,7 @@
 к теории своей темы, две ошибки подряд предлагают теорию, своя вторая подсказка у каждого задания,
 а 4 класс и 5–8 классы от этого не изменились."""
 import re
+from pathlib import Path
 
 from test_app import client  # noqa: F401
 from test_grade4 import _csrf, _student, _umedu
@@ -231,3 +232,238 @@ def test_grade4_and_junior_grades_are_untouched():
                     if it["exam_id"].startswith("jr-") and it["exam_id"][-1] not in "34"]
     assert all(theory.valid_for_exam(it) for it in junior_items)
     assert not [it for it in theory.all_items().values() if it["exam_id"][-1] == "3" and it["status"] != "verified"]
+
+
+# ------------------------------------------------------------------ 6. QA 1.6.32, P2: телефон после первой ошибки
+# На 375×812 после первой ошибки прилипшая строка ответа (поле + «Проверить» в две строки, 125 px) ложилась
+# на «Подсказку 2 · полная» — та была видна целиком только после прокрутки. Теперь в этом состоянии
+# (main.jr-retry) на телефоне блоки компактнее, а строка ответа в одну строку — подсказка помещается над ней.
+APP = Path(__file__).resolve().parents[1] / "app"
+MAIN_PLAIN = '<main class="u2-main two-col-page u2-task-page">'
+MAIN_RETRY = '<main class="u2-main two-col-page u2-task-page jr-retry">'
+
+
+def test_first_wrong_answer_marks_task_page_as_retry_for_phone_layout(client, monkeypatch):  # noqa: F811
+    _umedu(monkeypatch)
+    _student(client, "th3retry", grade=3)
+    csrf = _csrf(client.get("/u2/today").text)
+    url = "/u2/p/math/m3-03"
+    assert MAIN_PLAIN in client.get(url).text                              # до ответа — как было
+    first = client.post(url, data={"csrf": csrf, "answer": "1"}).text
+    assert "Почти!" in first and MAIN_RETRY in first
+    assert MAIN_RETRY in client.get(url).text                               # перезагрузил — то же состояние
+    second = client.post(url, data={"csrf": csrf, "answer": "2"}).text
+    assert "Пока не так" in second and MAIN_PLAIN in second and MAIN_RETRY not in second   # после второй ошибки строки ответа нет
+    right = client.post("/u2/p/math/m3-02", data={"csrf": csrf, "answer": "72"}).text
+    assert "Верно!" in right and MAIN_RETRY not in right
+    # 4 класс — тот же шаблон задания: состояние отмечается так же, компактные правила общие
+    _student(client, "th4retry")
+    csrf = _csrf(client.get("/u2/today").text)
+    url = "/u2/p/math/m4-02"
+    assert MAIN_PLAIN in client.get(url).text
+    page = client.post(url, data={"csrf": csrf, "answer": "1"}).text
+    assert "Почти!" in page and MAIN_RETRY in page
+
+
+def test_retry_compact_rules_are_phone_only_and_keep_text_size():
+    css = (APP / "static/css/u2.css").read_text(encoding="utf-8")
+    head, sep, tail = css.partition("/* ===== 1.6.33: после первой ошибки на телефоне")
+    assert sep, "нет раздела 1.6.33 в u2.css"
+    assert ".jr-retry" not in head                                   # компактные правила — только в этом разделе
+    # весь раздел — один блок для узкого экрана: на >=1024 px (двухколоночная раскладка) ничего не меняется
+    body = re.sub(r"/\*.*?\*/", "", sep + tail, flags=re.S).strip()
+    media = re.fullmatch(r"@media \(max-width: 1023\.98px\) \{\n(.*)\}", body, flags=re.S)
+    assert media, body[:120]
+    rules = re.findall(r"([^{}]+)\{([^{}]*)\}", media.group(1))
+    by = {" ".join(sel.split()): body for sel, body in rules}
+    assert by and all(sel.startswith("html.u2 .u2-main.jr-retry ") for sel in by), list(by)
+    assert "display: flex" in by["html.u2 .u2-main.jr-retry .jr-answer"]        # поле и «Проверить» в одну строку
+    assert "font-size: 24px" in by["html.u2 .u2-main.jr-retry .jr-input"]
+    assert "line-height: 1.4" in by["html.u2 .u2-main.jr-retry .aid-hint p"]    # текст подсказок тот же, 17 px
+    assert not re.search(r"font-size: (1[0-6]|[0-9])px", media.group(1))          # ничего не уменьшаем до нечитаемого
+    assert "display: none" not in media.group(1) and "visibility" not in media.group(1)   # ничего не прячем
+    # перевешивает правила младших классов с тем же числом классов (html.u2.junior .jr-input)
+    assert len(re.findall(r"[.#][\w-]+", "html.u2 .u2-main.jr-retry .jr-input")) > len(re.findall(r"[.#][\w-]+", "html.u2.junior .jr-input"))
+    # десктопная раскладка строки ответа на месте
+    assert ".jr-answer { display: contents; }" in head
+    assert re.search(r"@media \(min-width: 1024px\) \{[^@]*html\.u2 \.col-side > \.jr-try \{ padding: var\(--side-pad\)", head)
+
+
+def _phone_after_first_error(page, base, subject, tid):
+    """Обе подсказки + неверный ответ: замер страницы после первой ошибки (без прокрутки)."""
+    page.goto("%s/u2/p/%s/%s" % (base, subject, tid))
+    page.click("#hints button.aid-btn")                                        # «Подсказка»
+    page.wait_for_load_state()
+    page.click("#hints button.aid-btn")                                        # «Ещё подсказка»
+    page.wait_for_load_state()
+    page.evaluate("window.scrollTo(0, 0)")
+    page.fill(".jr-input", "1")
+    page.click(".jr-answer .u2-btn")                                           # «Проверить»
+    page.wait_for_load_state()
+    page.evaluate("document.fonts.ready")
+    return page.evaluate("""() => {
+      const r = (el) => el.getBoundingClientRect();
+      const hints = [...document.querySelectorAll('#hints .aid-hint')];
+      const last = hints[hints.length - 1], ans = document.querySelector('.jr-answer'), tabs = document.querySelector('.u2-tabs');
+      const grad = parseFloat(getComputedStyle(ans, '::before').height);
+      const hit = (sel) => { const el = document.querySelector(sel), b = r(el);
+        const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return el === e || el.contains(e); };
+      const input = document.querySelector('.jr-input'), button = document.querySelector('.jr-answer .u2-btn');
+      return { retry: document.querySelector('main').classList.contains('jr-retry'), hints: hints.length,
+               hintBottom: r(last).bottom, answerTop: r(ans).top, answerBottom: r(ans).bottom, grad,
+               tabsTop: r(tabs).top, inputHit: hit('.jr-input'), buttonHit: hit('.jr-answer .u2-btn'),
+               inputBottom: r(input).bottom, buttonBottom: r(button).bottom,
+               inputWidth: r(input).width, buttonWidth: r(button).width,
+               scrollWidth: document.documentElement.scrollWidth, innerWidth,
+               sameRow: Math.abs(r(input).top - r(button).top) < 2, display: getComputedStyle(ans).display,
+               scrollY: window.scrollY };
+    }""")
+
+
+def test_phone_after_first_error_shows_full_hint_above_answer_row(client, monkeypatch):  # noqa: F811
+    """В браузере 375×812: после первой ошибки с обеими подсказками «Подсказка 2 · полная» целиком выше
+    прилипшей строки ответа (с её переходом 12 px); поле и «Проверить» в одну строку, видны и нажимаются,
+    ничего не уезжает под нижнюю панель. На 1280 раскладка прежняя. Нужны playwright и Chrome; без них
+    тест пропускается, остальные проверки — выше."""
+    import socket
+    import threading
+    import time
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        import pytest
+        pytest.skip("playwright не установлен")
+    _umedu(monkeypatch)
+    _student(client, "th3dock", grade=3)
+    import uvicorn
+    from app.main import app
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        deadline = time.time() + 8
+        while not server.started:
+            if time.time() > deadline:
+                import pytest
+                pytest.skip("локальный сервер не поднялся")
+            time.sleep(0.05)
+        base = "http://127.0.0.1:%d" % port
+        token = client.cookies.get("cq_session")
+        with sync_playwright() as pw:
+            try:
+                browser = pw.chromium.launch(channel="chrome", headless=True)
+            except Exception as exc:                                        # нет Chrome — не валит прогон вслепую
+                import pytest
+                pytest.skip("Chrome недоступен: %s" % exc)
+            context = browser.new_context(viewport={"width": 375, "height": 812})
+            context.add_cookies([{"name": "cq_session", "value": token, "url": base}])
+            page = context.new_page()
+            # до ответа на телефоне — как было: поле над кнопкой, в две строки
+            page.goto(base + "/u2/p/math/m3-01")
+            page.evaluate("document.fonts.ready")
+            before = page.evaluate("""() => { const i = document.querySelector('.jr-input'), b = document.querySelector('.jr-answer .u2-btn');
+              return { display: getComputedStyle(document.querySelector('.jr-answer')).display, retry: document.querySelector('main').classList.contains('jr-retry'),
+                       inputFont: getComputedStyle(i).fontSize, inputTop: i.getBoundingClientRect().top, buttonTop: b.getBoundingClientRect().top }; }""")
+            assert before["display"] == "block" and not before["retry"] and before["inputFont"] == "28px"
+            assert before["buttonTop"] >= before["inputTop"] + 60
+            # после первой ошибки: m3-03 (QA), m3-25 (самое высокое: условие в 3 строки, подсказка в 5),
+            # r3-18 (QA, ответ — буква), gen-ord-30-5-4 (генератор)
+            for subject, tid in (("math", "m3-03"), ("math", "m3-25"), ("russian", "r3-18"), ("math", "gen-ord-30-5-4")):
+                m = _phone_after_first_error(page, base, subject, tid)
+                assert m["retry"] and m["hints"] == 2 and m["display"] == "flex" and m["scrollY"] == 0, (tid, m)
+                assert m["hintBottom"] <= m["answerTop"] - m["grad"], (tid, m)       # подсказка 2 целиком над строкой
+                assert m["answerBottom"] <= m["tabsTop"] and m["inputBottom"] <= m["tabsTop"], (tid, m)
+                assert m["inputHit"] and m["buttonHit"], (tid, m)                     # видны и нажимаются
+                assert m["sameRow"] and m["inputWidth"] >= 150 and m["buttonWidth"] >= 100, (tid, m)
+                assert m["scrollWidth"] == m["innerWidth"] == 375, (tid, m)
+            # 1280: двухколоночная раскладка прежняя — строка ответа без рамки, карточки с прежними отступами
+            page.set_viewport_size({"width": 1280, "height": 800})
+            page.evaluate("document.fonts.ready")
+            desk = page.evaluate("""() => { const cs = (sel, p) => getComputedStyle(document.querySelector(sel))[p];
+              return { answer: cs('.jr-answer', 'display'), inputFont: cs('.jr-input', 'fontSize'), tryDisplay: cs('.jr-try', 'display'),
+                       tryPad: cs('.jr-try', 'paddingTop'), tryFont: cs('.jr-try h2', 'fontSize'), hintLine: cs('.aid-hint p', 'lineHeight'),
+                       hintPad: cs('.aid-hint', 'paddingTop'), theoryMin: cs('.jr-try-theory', 'minHeight'),
+                       retry: document.querySelector('main').classList.contains('jr-retry'),
+                       side: document.querySelector('.col-side').contains(document.querySelector('#hints')),
+                       tabs: getComputedStyle(document.querySelector('.u2-tabs')).display }; }""")
+            assert desk == {"answer": "contents", "inputFont": "28px", "tryDisplay": "block", "tryPad": "20px", "tryFont": "22px",
+                            "hintLine": "25.5px", "hintPad": "14px", "theoryMin": "48px", "retry": True, "side": True, "tabs": "none"}, desk
+            browser.close()
+    finally:
+        server.should_exit = True
+        thread.join(timeout=5)
+
+
+# ------------------------------------------------------------------ 7. 1.6.33, P2-2: пример теории не раскрывает ответ задания
+def _all_grade3_generator_tasks():
+    """Все допустимые id генератора 3 класса: mul (2..9 × 2..9), div (b·q, b и q 2..9),
+    ord (a = b·c + d, b и c 2..9, d 1..30), rud (словарные слова 3 класса) — через task_by_id."""
+    ids = ["gen-mul-%d-%d" % (a, b) for a in range(2, 10) for b in range(2, 10)]
+    ids += ["gen-div-%d-%d" % (b * q, b) for b in range(2, 10) for q in range(2, 10)]
+    ids += ["gen-ord-%d-%d-%d" % (b * c + d, b, c)
+            for b in range(2, 10) for c in range(2, 10) for d in range(1, 31)]
+    ids += ["gen-rud-%s" % word for word, _pos, _bad in primary_gen.RU_WORDS[3]]
+    assert len(ids) == len(set(ids)) == 64 + 64 + 1920 + len(primary_gen.RU_WORDS[3])
+    tasks = [primary_gen.task_by_id(tid) for tid in ids]
+    assert all(t and t["id"] == tid and t["grade"] == 3 for t, tid in zip(tasks, ids))
+    assert any(t["id"] == "gen-div-81-9" and t["topic"] == "Деление" for t in tasks)  # делимое бывает > 12
+    return tasks
+
+
+def _task_expr(task):
+    m = re.search(r"Сколько будет (.+?)\?", task["prompt"])
+    return m.group(1) if m else None
+
+
+def test_grade3_theory_example_does_not_reveal_task_answer():
+    """Разобранный пример (jr-math-3/7 — 15 − 7 в скобках, × 4, + 9 = 41) не совпадает с заданиями генератора;
+    на всех 20 страницах теории 3 класса ни одно выражение задания той же темы (статики или генератора)
+    не встречается в разобранном примере вместе с его ответом, а словарные/буквенные задания не повторяют
+    в примере своё слово или пропуск."""
+    gen = _all_grade3_generator_tasks()
+    static = primary.tasks_for(3)
+    items = [it for it in theory.all_items().values() if it["exam_id"].endswith("-3")]
+    assert len(items) == 20
+    subjects = {"math": "math", "rus": "russian", "world": "world"}
+    for it in items:
+        subject = subjects[it["exam_id"].split("-")[1]]
+        ex = re.sub(r"\s+", " ", _text(it["example"]))
+        assert not re.search("[\U0001F000-\U0001FAFF\u2600-\u27BF]", ex), it["slug"]
+        scanned = 0
+        for task in static + gen:
+            if task["subject"] != subject or task["topic"] != it["topic"]:
+                continue
+            scanned += 1
+            expr = _task_expr(task)
+            if expr:
+                answer = str(task["accept"][0])
+                assert not (expr in ex and answer in ex), (it["slug"], task["id"], expr, answer)
+            if subject == "russian":
+                # слова из условия (в кавычках) и пропуски в слове (л_са, б?рег) — пример не должен их повторять
+                for word in re.findall(r"«([^»]+)»", task["prompt"]):
+                    assert word.casefold() not in ex.casefold(), (it["slug"], task["id"], word)
+                for masked in re.findall(r"[А-Яа-яЁё]+[_?][А-Яа-яЁё]*", task["prompt"]):
+                    assert masked.casefold() not in ex.casefold(), (it["slug"], task["id"], masked)
+                    answer = str(task["accept"][0])
+                    if len(answer) == 1 and masked.count("_") + masked.count("?") == 1:
+                        full = re.sub(r"[_?]", answer, masked).casefold()
+                        assert full not in ex.casefold(), (it["slug"], task["id"], full)
+        assert scanned > 0, it["slug"]
+    order = theory.get("jr-math-3", 7)
+    ex = re.sub(r"\s+", " ", _text(order["example"]))
+    main = re.search(r"выражения (.+?)\.", ex).group(1)
+    answer = re.search(r"Ответ:\s*(.+)$", ex).group(1).strip()
+    assert answer == "41"
+    for task in static:
+        expr = _task_expr(task)
+        if expr:
+            assert not (expr in ex and str(task["accept"][0]) in ex), (task["id"], expr)
+        assert answer != str(task["accept"][0]), task["id"]
+    for task in gen:
+        if task["topic"] != order["topic"]:
+            continue
+        assert task["accept"] != [answer] and main != _task_expr(task), task["id"]

@@ -27,7 +27,7 @@ def test_grade7_physics_subjects_and_topics(monkeypatch):
     assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "eng"]
     for g in (5, 6):
         assert "phys" not in [s["id"] for s in junior.subjects_for(g)]
-    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
+    assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf", "eng"]
 
     phys7 = junior.tasks_for(7, "phys")
     assert len(phys7) == 40

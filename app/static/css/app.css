@@ -1382,3 +1382,6 @@ html[data-site="public"] h1 { font-weight: 800; }
   display: inline-block; align-self: flex-start; padding: .2em .6em; border-radius: 1em;
   color: var(--text); background: var(--card); border: 1px solid var(--text); font-weight: 700;
 }
+
+/* 1.6.35: «Что стоит повторить» на странице ребёнка — длинные названия тем не рвут карточку */
+.parent-weak { overflow-wrap: anywhere; }

@@ -19,7 +19,7 @@ import time
 import urllib.request
 from datetime import datetime, timedelta
 
-from . import config, forecast, game, students, weekly
+from . import config, forecast, game, students, weekly, weak_topics
 from .db import connect, get_setting, set_setting
 
 log = logging.getLogger("codequest.parent_bot")
@@ -301,7 +301,29 @@ def _plural(n, one, few, many):
     return weekly._plural(n, one, few, many)
 
 
-def child_text(w):
+def _weak_lines(data):
+    """Что стоит повторить и что ждёт повторения — одна-две строки о слабых темах школьника 3–8 класса
+    (weak_topics.view: те же темы, что в блоке кабинета). Тем нет — пустой список, отчёт как раньше."""
+    if not data or not data["topics"]:
+        return []
+    names, rest = weak_topics.telegram_topics(data)
+    line = "• Стоит повторить: " + ", ".join(html.escape(n) for n in names)
+    if rest == 1:
+        line += ", и ещё одна тема."
+    elif rest:
+        line += ", и ещё %s." % _plural(rest, "тема", "темы", "тем")
+    else:
+        line += "."
+    lines = [line]
+    n = data["waiting"]
+    if n == 1:
+        lines.append("• Ждёт повторения 1 задание — повтор придёт в плане дня.")
+    elif n:
+        lines.append("• Ждут повторения %s — повторы придут в плане дня." % _plural(n, "задание", "задания", "заданий"))
+    return lines
+
+
+def child_text(conn, w):
     st = w["student"]
     name = html.escape(st["display_name"])
     lines = [f"<b>{name}</b>"]
@@ -315,6 +337,8 @@ def child_text(w):
         else:
             lines.append("• %s, %s класс: %s, верно %d." % (
                 label, html.escape(str(st["grade"])), _plural(n, "задание", "задания", "заданий"), ok))
+        # 1.6.35: слабые темы — где ошибки повторяются и что ждёт повторения; тем нет — строк не будет
+        lines.extend(_weak_lines(weak_topics.view(conn, st)))
         lines.append(f'<a href="{child_url}">Открыть в кабинете</a>')
         return "\n".join(lines)
 
@@ -366,7 +390,7 @@ def report(conn, pid, today=None):
         (today - timedelta(days=6)).strftime("%d.%m"),
         today.strftime("%d.%m"),
     )
-    blocks = [head] + [child_text(weekly.student_week(conn, st, since)) for st in kids]
+    blocks = [head] + [child_text(conn, weekly.student_week(conn, st, since)) for st in kids]
     return _truncate_html_blocks(blocks, limit=4000)
 
 

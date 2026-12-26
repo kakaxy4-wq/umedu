@@ -146,5 +146,5 @@ def test_presets_and_versions():
     assert len(u2_prizes.PRESETS) == 6
     for preset in u2_prizes.PRESETS:
         assert not re.search(r"рубл|деньг|карманн|перевод|наличн|р\.|₽", preset, re.I)
-    assert config.VERSION == "1.6.35"
+    assert config.VERSION == "1.6.36"
     assert account.GALLERY_CONSENT_VERSION == "2026-10-30"

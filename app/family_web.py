@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from . import (account, auth, certificates, config, family, forecast, game, learn_aid, parent_bot, perevod, primary,
-               recovery, russian, students, subjects, theme, u2_gamification, u2_prizes, u2_theme, weak_topics)
+               recovery, russian, school_assign, students, subjects, theme, u2_gamification, u2_prizes, u2_theme,
+               weak_topics)
 from .db import get_db
 from .content.checks import CHECK_BY_ID
 from .main import FamilyLogin, after_login, back, cert_signer, oge_progress, render
@@ -82,8 +83,9 @@ def _active_days(conn, sid, since):
     return days
 
 
-def _parent_ctx(conn, st):
-    """Всё для страницы успехов ребёнка: и по секретной ссылке, и в кабинете родителя."""
+def _parent_ctx(conn, st, parent_id=None):
+    """Всё для страницы успехов ребёнка: и по секретной ссылке, и в кабинете родителя. parent_id — родитель
+    в кабинете: его заданиям внизу страницы ставим «От вас» и кнопку «Снять»; на странице по ссылке его нет."""
     sid = st["id"]
     lessons = [l for l in game.lesson_list_with_state(conn, sid) if l["open"]]
     states = {r["num"]: r for r in conn.execute("SELECT * FROM lesson_state WHERE student_id = ?", (sid,))}
@@ -121,6 +123,10 @@ def _parent_ctx(conn, st):
                 # 1.6.35: слабые темы школьника 3–8 класса (та же функция, что в воскресном отчёте); экзаменационному
                 # пути и ребёнку без ответов — None, блока нет
                 weak=weak_topics.view(conn, st) if primary else None,
+                # 1.6.36: задания по темам (от учителя и от родителя) и программа класса для формы; экзаменационному
+                # пути, ChemSite и КодКвесту без UMEDU2 — None, блока нет
+                school_assign=(school_assign.parent_view(conn, st, parent_id=parent_id)
+                               if (config.UMEDU2 and not config.CHEM_SITE) else None),
                 primary=primary, jr=jr, school=school, school_title=school_title, school_lead=school_lead,
                 fc=forecast.forecast(oge_progress(conn, sid)) if "python" in subj else None,
                 ru_ov=russian.overview(conn, sid) if "russian" in subj else None, activity=activity, plans=plans,
@@ -333,9 +339,8 @@ def family_telegram(request: Request, action: str = Form("connect"), csrf: str =
     return back("/family?tg=connect#family-tg" if link else "/family?tg=fail")
 
 
-@router.get("/family/child/{sid}", response_class=HTMLResponse)
-def family_child(sid: int, request: Request, conn=Depends(get_db)):
-    fam = _family_only(request, conn)
+def _child_page(request, conn, fam, sid, **extra):
+    """Страница ребёнка в кабинете родителя. extra — ошибка формы задания по теме и её поля (post ниже)."""
     st = family.child(conn, fam["id"], sid)
     grades = students.signup_grades() if config.UMEDU2 and not config.CHEM_SITE else None
     return render(request, "parent.html", conn, None, fam=fam, in_family=True, cert_base="/family/child/%d" % sid,
@@ -344,7 +349,52 @@ def family_child(sid: int, request: Request, conn=Depends(get_db)):
                   prize_err=u2_prizes.ERRORS.get(request.query_params.get("prize_err")),
                   gallery_on=account.granted(st), grade_choices=grades,
                   reduce_motion=u2_theme.get_prefs(conn, st["id"])["reduce_motion"],
-                  pw_state=request.query_params.get("pw", ""), **_parent_ctx(conn, st))
+                  pw_state=request.query_params.get("pw", ""), **_parent_ctx(conn, st, parent_id=fam["id"]), **extra)
+
+
+@router.get("/family/child/{sid}", response_class=HTMLResponse)
+def family_child(sid: int, request: Request, conn=Depends(get_db)):
+    fam = _family_only(request, conn)
+    return _child_page(request, conn, fam, sid)
+
+
+@router.post("/family/child/{sid}/assignments", response_class=HTMLResponse)
+def family_create_assignment(sid: int, request: Request, subject: str = Form(""), topic: str = Form(""),
+                             due_day: str = Form(""), note: str = Form(""), csrf: str = Form(""),
+                             conn=Depends(get_db)):
+    """Родитель задаёт ребёнку тему: предмет и тема из программы его класса, срок, короткий комментарий.
+    Ребёнок не на школьном пути 3–8 — 400; ошибка в данных — та же страница с пояснением и заполненной
+    формой, тоже 400."""
+    if not (config.UMEDU2 and not config.CHEM_SITE):
+        raise HTTPException(404)
+    fam = _family_only(request, conn)
+    family.check_csrf(fam, csrf)
+    st = family.child(conn, fam["id"], sid)
+    try:
+        with conn:
+            school_assign.create_for_student(conn, school_assign.PARENT, fam["id"], st, subject, topic, due_day, note)
+    except school_assign.AssignError as err:
+        resp = _child_page(request, conn, fam, sid, assign_error=str(err),
+                           assign_form={"subject": subject, "topic": topic, "due_day": due_day, "note": note})
+        resp.status_code = 400
+        return resp
+    return back("/family/child/%d#assignments" % sid)
+
+
+@router.post("/family/child/{sid}/assignments/{aid}/cancel")
+def family_cancel_assignment(sid: int, aid: int, request: Request, csrf: str = Form(""), conn=Depends(get_db)):
+    """Снять задание, которое этот родитель выдал этому ребёнку. Задание учителя или другого родителя — 404."""
+    if not (config.UMEDU2 and not config.CHEM_SITE):
+        raise HTTPException(404)
+    fam = _family_only(request, conn)
+    family.check_csrf(fam, csrf)
+    family.child(conn, fam["id"], sid)
+    with conn:
+        removed = school_assign.archive_assignment(conn, school_assign.PARENT, fam["id"], assignment_id=aid,
+                                                   student_id=sid)
+    if not removed:
+        raise HTTPException(404)
+    return back("/family/child/%d#assignments" % sid)
 
 
 def _prize_parent(request, conn, csrf, sid):

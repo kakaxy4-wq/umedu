@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from . import (analytics, auth, config, family, forecast, game, knowledge as kn, levels, notify, recovery, russian,
-             season, students, subjects, teacher_lesson, weekly)
+             school_assign, season, students, subjects, teacher_lesson, weekly)
 from .db import get_db, get_setting, set_setting
 from .content.checks import CHECKS, CHECK_BY_ID
 from .content.glossary import terms_in
@@ -239,6 +239,109 @@ def teacher_lesson_assign(request: Request, sid: int = Form(...), exam: str = Fo
     with conn:
         teacher_lesson.assign(conn, user["id"], sid, exam, n, note)
     return back("/teacher/lesson")
+
+
+# ================================================================== задания по темам 3–8 классов (1.6.36)
+def _school_on():
+    if not (config.UMEDU2 and not config.CHEM_SITE):
+        raise HTTPException(404)
+
+
+def _school_students(conn, teacher_id):
+    """Активные ученики группы на школьном пути 3–8 (app/school_assign.py) — им выдаются задания по темам."""
+    roster = [dict(r) for r in conn.execute(
+        "SELECT id, display_name, grade, subjects, active, guest FROM users "
+        "WHERE role = 'student' AND active = 1 AND guest = 0 AND teacher_id = ? ORDER BY display_name",
+        (teacher_id,))]
+    return [st for st in roster if students.is_school_path(st)]
+
+
+def _assignments_ctx(conn, teacher_id, error=None, form=None):
+    """Страница /teacher/assignments: форма выдачи (кому — класс или ученик, предмет и тема по классу, срок)
+    и выданные задания карточками. catalog_json — та же программа для скрипта, который меняет списки
+    предметов и тем при смене класса; без JavaScript в форме вся программа группы."""
+    roster = _school_students(conn, teacher_id)
+    by_grade = {}
+    for st in roster:
+        by_grade.setdefault(st["grade"], []).append(st)
+    targets = [{"value": "grade:%d" % g, "label": "Весь %d класс (%d уч.)" % (g, len(group)), "grade": g}
+               for g, group in sorted(by_grade.items())]
+    targets += [{"value": "student:%d" % st["id"], "label": "%s · %d класс" % (st["display_name"], st["grade"]),
+                 "grade": st["grade"]} for st in roster]
+    catalog = {g: school_assign.catalog(g) for g in by_grade}
+    subject_list = []
+    for g in sorted(catalog):
+        for s in catalog[g]:
+            if all(x["id"] != s["id"] for x in subject_list):
+                subject_list.append(s)
+    today = config.today()
+    return dict(roster=roster, targets=targets, catalog=catalog, subject_list=subject_list,
+                catalog_json={"grades": {str(g): catalog[g] for g in catalog},
+                              "students": {str(st["id"]): st["grade"] for st in roster}},
+                groups=school_assign.teacher_view(conn, teacher_id, roster),
+                due_day=(today + timedelta(days=school_assign.DEFAULT_DUE_DAYS)).isoformat(),
+                min_day=today.isoformat(),
+                max_day=(today + timedelta(days=school_assign.DUE_MAX_DAYS)).isoformat(),
+                error=error, form=form or {})
+
+
+@router.get("/teacher/assignments", response_class=HTMLResponse)
+def teacher_assignments(request: Request, conn=Depends(get_db), user=Depends(auth.teacher_required)):
+    _school_on()
+    return render(request, "teacher/assignments.html", conn, user, **_assignments_ctx(conn, user["id"]))
+
+
+def _assignments_error(request, conn, user, err, target, subject, topic, due_day, note):
+    """Ошибка в данных — та же страница с пояснением и заполненной формой, код 400."""
+    resp = render(request, "teacher/assignments.html", conn, user, **_assignments_ctx(
+        conn, user["id"], error=str(err),
+        form={"target": target, "subject": subject, "topic": topic, "due_day": due_day, "note": note}))
+    resp.status_code = 400
+    return resp
+
+
+@router.post("/teacher/assignments", response_class=HTMLResponse)
+def teacher_assignments_create(request: Request, target: str = Form(""), subject: str = Form(""), topic: str = Form(""),
+                               due_day: str = Form(""), note: str = Form(""), conn=Depends(get_db),
+                               user=Depends(auth.check_csrf)):
+    """Выдать задание: target — «grade:<класс>» всем своим ученикам класса или «student:<id>» одному
+    (чужой ученик — 404). Неверные данные — форма с пояснением, код 400."""
+    auth.teacher_required(user)
+    _school_on()
+    kind, _, key = target.partition(":")
+    who = school_assign.AssignError("Выбери, кому задать: весь класс или одного ученика.")
+    try:
+        if kind == "student":
+            if not key.isdigit():
+                raise HTTPException(404)
+            st = _my_student(conn, user, int(key))
+            with conn:
+                school_assign.create_for_teacher_class(conn, user["id"], [st], st["grade"], subject, topic, due_day, note)
+        elif kind == "grade":
+            with conn:
+                school_assign.create_for_teacher_class(conn, user["id"], _school_students(conn, user["id"]), int(key),
+                                                       subject, topic, due_day, note)
+        else:
+            raise who
+    except school_assign.AssignError as err:
+        return _assignments_error(request, conn, user, err, target, subject, topic, due_day, note)
+    except ValueError:
+        return _assignments_error(request, conn, user, who, target, subject, topic, due_day, note)
+    return back("/teacher/assignments")
+
+
+@router.post("/teacher/assignments/cancel")
+def teacher_assignments_cancel(batch_id: str = Form(""), assignment_id: int = Form(0), conn=Depends(get_db),
+                               user=Depends(auth.check_csrf)):
+    """Снять выданное задание — всю выдачу (batch_id) или одно. Чужое или уже снятое — 404."""
+    auth.teacher_required(user)
+    _school_on()
+    with conn:
+        removed = school_assign.archive_assignment(conn, school_assign.TEACHER, user["id"],
+                                                   assignment_id=assignment_id or None, batch_id=batch_id.strip())
+    if not removed:
+        raise HTTPException(404)
+    return back("/teacher/assignments")
 
 
 @router.get("/teacher/students", response_class=HTMLResponse)

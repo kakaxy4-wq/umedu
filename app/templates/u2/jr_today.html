@@ -89,6 +89,31 @@
   {% endif %}
 </section>
 {% endif %}
+{# 1.6.36: задания по темам от учителя и родителя (app/school_assign.py) — только невыполненные, под главным
+   заданием дня; hero, план дня и повторы как были. «Решать» открывает нерешённое задание темы (/u2/assign/{id}). #}
+{% if assignments %}
+<section class="u2-card jr-assign" aria-labelledby="jr-assign-h">
+  <div class="u2-card-head">
+    <h2 id="jr-assign-h" class="u2-title"><span>{{ assignments.title }}</span></h2>
+    {% if assignments.rows|length > 1 %}<span class="u2-chip">{{ assignments.rows|length }} {{ assignments.count_word }}</span>{% endif %}
+  </div>
+  <ul class="jr-assign-list">
+    {% for a in assignments.rows %}
+    <li class="jr-assign-item{% if a.overdue %} is-overdue{% endif %}">
+      <div class="jr-assign-main">
+        {{ subject_icon(a.subject) }}
+        <div class="jr-assign-copy">
+          <p class="jr-assign-topic">{{ a.subject_title }} · {{ a.topic }}</p>
+          <p class="jr-assign-meta">от {{ a.issuer_title }} · {{ a.due_label }} · {{ a.solved }} из {{ a.target }}</p>
+          {% if a.note %}<p class="jr-assign-note">{{ a.note }}</p>{% endif %}
+        </div>
+      </div>
+      <a class="u2-btn jr-plan-action" href="/u2/assign/{{ a.id }}">Решать <span aria-hidden="true">→</span></a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if day.groups is defined %}
 {{ subject_cards(day.groups) }}
 {% if day.extra_groups %}

@@ -20,8 +20,8 @@ MAX_CHILDREN = 6
 
 # Только колонки ребёнка, которые читают кабинет родителя и недельный отчёт в Telegram.
 # Секреты и служебные заметки (password_hash, parent_token, notes, username) сюда не попадают.
-_CHILD_COLS = ("u.id, u.display_name, u.grade, u.subjects, u.minor, u.last_seen_at, u.next_lesson_at, "
-               "u.gallery_ok, u.gallery_consent_version")
+_CHILD_COLS = ("u.id, u.display_name, u.grade, u.subjects, u.minor, u.active, u.guest, u.last_seen_at, "
+               "u.next_lesson_at, u.gallery_ok, u.gallery_consent_version")
 
 
 def _now():

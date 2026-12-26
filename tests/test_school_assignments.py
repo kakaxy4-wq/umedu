@@ -549,3 +549,40 @@ def test_family_assignment_block_and_routes_off_without_umedu(client, umedu, mon
     assert r.status_code == 404
     r = client.post(f"/family/child/{sid}/assignments/1/cancel", data={"csrf": csrf}, follow_redirects=False)
     assert r.status_code == 404
+
+
+def test_student_today_uses_genitive_issuer_labels(client, umedu):  # noqa: F811
+    """Карточка задания на /u2/today: «от учителя» / «от родителя» (родительный падеж), не именительный."""
+    csrf = _make_teacher(client, "t_gen", "Мария")
+    sid = _teacher_add_student(client, csrf, "Вася", "vasya_gen", 4)
+    due = _due()
+    page = client.get("/teacher/assignments").text
+    csrf2 = _csrf(page)
+    r = client.post("/teacher/assignments", data={"target": f"student:{sid}", "subject": "math",
+                                                  "topic": "Доли", "due_day": due, "note": "",
+                                                  "csrf": csrf2}, follow_redirects=False)
+    assert r.status_code == 303
+
+    # задание от родителя тому же ученику
+    _parent_for(client, "parent_gen", sid, name="Родитель Г")
+    _login_parent(client, "parent_gen")
+    p = client.get(f"/family/child/{sid}").text
+    csrfp = _fam_csrf(p)
+    r = client.post(f"/family/child/{sid}/assignments",
+                    data={"subject": "russian", "topic": "Части речи", "due_day": due, "note": "", "csrf": csrfp},
+                    follow_redirects=False)
+    assert r.status_code == 303
+
+    # ученик видит оба задания с правильным падежом
+    _login(client, "vasya_gen", "child-pass-1")
+    today = client.get("/u2/today").text
+    assert "от учителя" in today
+    assert "от родителя" in today
+    assert "от учитель ·" not in today
+    assert "от родитель ·" not in today
+
+    # у родителя в кабинете остались прежние подписи
+    _login_parent(client, "parent_gen")
+    p = client.get(f"/family/child/{sid}").text
+    assert "От учителя" in p
+    assert "От вас" in p

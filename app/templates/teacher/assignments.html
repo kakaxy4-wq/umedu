@@ -44,7 +44,7 @@
       <label>Срок
         <input type="date" name="due_day" value="{{ form.due_day or due_day }}" min="{{ min_day }}" max="{{ max_day }}" required></label>
       <label>Комментарий <small class="muted">необязательно</small>
-        <input name="note" maxlength="140" value="{{ form.note or '' }}" placeholder="Например: повторить перед контрольной"></label>
+        <input name="note" maxlength="140" value="{{ form.note or '' }}" placeholder="Например: к контрольной"></label>
     </div>
     <button class="btn">Выдать</button>
     <p class="small muted assign-nojs">В списках сейчас вся программа группы: выбирайте класс, предмет и тему внимательно, мы проверим, что тема из программы этого класса.</p>

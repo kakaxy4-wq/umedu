@@ -23,6 +23,7 @@ NOTE_MAX = 140                 # комментарий учителя или р
 DUE_MAX_DAYS = 30              # срок — не дальше чем через месяц
 DEFAULT_DUE_DAYS = 3           # срок в форме по умолчанию: через три дня
 ISSUER_TITLE = {TEACHER: "учитель", PARENT: "родитель"}
+ISSUER_GENITIVE = {TEACHER: "учителя", PARENT: "родителя"}  # «от учителя/родителя» в карточке ученика
 ISSUER_FROM = {TEACHER: "От учителя", PARENT: "От родителя"}
 MONTHS = ("", "января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября",
           "ноября", "декабря")
@@ -206,7 +207,7 @@ def _open(conn, sid, mod, today):
     out = []
     for r in conn.execute("SELECT * FROM school_assignment WHERE student_id = ? AND archived = 0 "
                           "ORDER BY due_day, id DESC", (sid,)):
-        out.append(_view(conn, dict(r), mod, today, ISSUER_TITLE.get(r["issuer_role"], "")))
+        out.append(_view(conn, dict(r), mod, today, ISSUER_GENITIVE.get(r["issuer_role"], "")))
     return out
 
 

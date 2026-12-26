@@ -4,7 +4,7 @@
 {% block content %}
 <p class="u2-back"><a href="/u2/today">← Сегодня</a></p>
 <h1 class="u2-h1">{{ p.title }}</h1>
-<p class="jr-mins">{{ p.lead }}</p>
+<p class="jr-mins">{% if p.open %}{{ p.lead }}{% else %}{{ p.lead | replace(', результат покажем после ответа на все вопросы.', '.') | replace('. Результат покажем после ответа на все вопросы.', '.') }}{% endif %}</p>
 
 <section class="u2-card jr-perevod-mock{% if p.open %} is-open{% endif %}">
   <h2>Проверка этой недели</h2>

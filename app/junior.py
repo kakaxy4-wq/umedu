@@ -37,12 +37,13 @@ SUBJECTS = (
     {"id": "chem", "title": "Химия", "emoji": "🧪"},
     {"id": "russian", "title": "Русский язык", "emoji": "📖"},
     {"id": "inf", "title": "Информатика", "emoji": "💻"},
+    {"id": "eng", "title": "Английский язык", "emoji": "🔤"},
 )
 SUBJECT_BY_ID = {s["id"]: s for s in SUBJECTS}
 BY_ID = {t["id"]: t for t in TASKS}
 # id предмета → слово в id теории и в ссылке (jr-math-8, jr-geom-8, jr-phys-8, jr-chem-8, jr-rus-8);
 # _SUBJECT_BY_SLUG — обратный
-_EXAM_SLUG = {"math": "math", "russian": "rus", "geom": "geom", "phys": "phys", "chem": "chem", "inf": "inf"}
+_EXAM_SLUG = {"math": "math", "russian": "rus", "geom": "geom", "phys": "phys", "chem": "chem", "inf": "inf", "eng": "eng"}
 _SUBJECT_BY_SLUG = {v: k for k, v in _EXAM_SLUG.items()}
 
 # Как у начальной школы: ОГЭ, Python, игры и модели скрыты.
@@ -625,7 +626,7 @@ def _validate():
                 raise RuntimeError("пример не сходится: %s (%s → %s, ждут %s)" % (t["id"], t["expr"], got, t["accept"]))
     cnt = counts()
     # Новые предметы младшего пути: целые темы по N заданий. Пока заданий нет — пусто это норма.
-    per_topic = {"geom": 24, "chem": 20, "phys": 20, "inf": 20}
+    per_topic = {"geom": 24, "chem": 20, "phys": 20, "inf": 20, "eng": 6}
     for grade in (5, 6, 7, 8):
         for subj in SUBJECT_BY_ID:
             n = cnt.get((grade, subj), 0)
@@ -638,6 +639,10 @@ def _validate():
                 if subj in ("chem", "inf") and grade != 8:
                     if n:
                         raise RuntimeError("%s есть только в 8 классе: %s заданий в %s классе" % (subj, n, grade))
+                    continue
+                if subj == "eng" and grade != 5:
+                    if n:
+                        raise RuntimeError("%s есть только в 5 классе: %s заданий в %s классе" % (subj, n, grade))
                     continue
                 if n == 0:
                     continue

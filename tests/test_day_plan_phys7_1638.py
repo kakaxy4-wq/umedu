@@ -44,14 +44,15 @@ def test_old_two_slot_plan_gets_phys_in_main(client, monkeypatch):  # noqa: F811
         conn.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, 1, ?)", (sid, day, rus["id"]))
         plan = junior.today_plan(conn, sid, 7, extra=junior.day_extra(conn, sid, grade=7))
 
-    assert _main_subjects(plan) == ["math", "russian", "phys"] or set(_main_subjects(plan)) == {"math", "russian", "phys"}
+    assert set(_main_subjects(plan)) == {"math", "russian", "phys", "eng"}
     assert "phys" in _main_subjects(plan)
-    assert "phys" not in _extra_subjects(plan)
-    assert plan["goal"] == 3
+    assert "eng" in _main_subjects(plan)
+    assert plan["goal"] == 4
     ids = [it["id"] for it in plan["recommended"] if it["kind"] == "task"]
     assert math["id"] in ids
     assert rus["id"] in ids
     assert any(junior.get_task(i)["subject"] == "phys" for i in ids)
+    assert any(junior.get_task(i)["subject"] == "eng" for i in ids)
 
 
 def test_old_three_slot_plan_gets_phys_main_and_keeps_extra(client, monkeypatch):  # noqa: F811
@@ -70,16 +71,21 @@ def test_old_three_slot_plan_gets_phys_main_and_keeps_extra(client, monkeypatch)
         plan = junior.today_plan(conn, sid, 7, extra=junior.day_extra(conn, sid, grade=7))
 
     assert "phys" in _main_subjects(plan)
-    assert plan["goal"] == 3
+    assert "eng" in _main_subjects(plan)
+    assert plan["goal"] == 4
     main_ids = [it["id"] for it in plan["recommended"] if it["kind"] == "task"]
     extra_ids = [it["id"] for it in plan["extra_items"] if it["kind"] == "task"]
+    all_ids = main_ids + extra_ids
+    # физика попала именно в основную часть
     assert any(junior.get_task(i)["subject"] == "phys" for i in main_ids)
-    # прежнее дополнительное задание осталось и осталось дополнительным
-    assert extra_math["id"] in extra_ids
-    assert extra_math["id"] not in main_ids
-    # старые основные задания не заменены
+    # английский есть в плане
+    assert any(junior.get_task(i)["subject"] == "eng" for i in all_ids)
+    # старые основные задания остались в основной части
     assert math_tasks[0]["id"] in main_ids
     assert rus["id"] in main_ids
+    # прежнее дополнительное задание осталось дополнительным
+    assert extra_math["id"] in extra_ids
+    assert extra_math["id"] not in main_ids
 
 
 def test_fresh_grade7_plan_has_phys(client, monkeypatch):  # noqa: F811
@@ -88,8 +94,8 @@ def test_fresh_grade7_plan_has_phys(client, monkeypatch):  # noqa: F811
     sid = _sid("fresh7")
     with connect() as conn:
         plan = junior.today_plan(conn, sid, 7, extra=junior.day_extra(conn, sid, grade=7))
-    assert set(_main_subjects(plan)) == {"math", "phys", "russian"}
-    assert plan["goal"] == 3
+    assert set(_main_subjects(plan)) == {"math", "phys", "russian", "eng"}
+    assert plan["goal"] == 4
 
 
 def test_repeated_call_does_not_duplicate_phys(client, monkeypatch):  # noqa: F811
@@ -131,7 +137,7 @@ def test_parent_lead_mentions_phys_for_grade7_not_grade5(client, monkeypatch):  
     conn = connect()
     id7 = conn.execute("SELECT id FROM users WHERE username='lead7'").fetchone()[0]
     card7 = client.get("/family/child/%d" % id7).text
-    assert "Математика, физика и русский, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card7
+    assert "Математика, физика, русский и английский, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card7
 
     client.cookies.clear()
     _child(client, 5, "lead5", "Пятиклассник")

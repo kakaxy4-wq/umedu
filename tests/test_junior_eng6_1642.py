@@ -42,8 +42,8 @@ def test_grade6_english_subject_topics_and_theory(client, monkeypatch):  # noqa:
     _umedu(monkeypatch)
     assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "eng"]
     assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
-    for g in (7, 8):
-        assert "eng" not in [s["id"] for s in junior.subjects_for(g)], g
+    assert "eng" in [s["id"] for s in junior.subjects_for(7)]
+    assert "eng" not in [s["id"] for s in junior.subjects_for(8)]
 
     eng6 = junior.tasks_for(6, "eng")
     assert len(eng6) == 24
@@ -120,7 +120,7 @@ def test_grade6_english_lessons_pages_and_answers(client, monkeypatch):  # noqa:
         assert not junior.check(t, "___нет___"), t["id"]
 
     _login_child(client, "eng7no")
-    assert client.get("/u2/p/eng").status_code == 404
+    assert client.get("/u2/p/eng").status_code == 200
     _login_child(client, "eng8no")
     assert client.get("/u2/p/eng").status_code == 404
 

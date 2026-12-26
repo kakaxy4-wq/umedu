@@ -1192,3 +1192,56 @@ html.u2 :is(a, button, summary, input, select, textarea, [tabindex], [contentedi
   user-select: all; -webkit-user-select: all; overflow-wrap: anywhere;
 }
 #recovery-code { scroll-margin-top: 80px; }   /* возврат после создания: карточка не прячется под шапку */
+
+
+/* ===== 1.6.33: на телефоне компактная плашка прогресса и план 5–8 класса помещаются над панелью =====
+   После 1.6.25 .u2-gamif-strip на 375 px складывалась в три строки (186 px), а первая карточка плана
+   уезжала под фиксированную nav.u2-tabs (72 px). Здесь три показателя идут в одну строку, а карточка
+   «Учёба сегодня» и первая карточка плана чуть компактнее — кнопка «Решать» остаётся в строке задания.
+   На >=1024 px правила не действуют. */
+@media (max-width: 720px) {
+  .u2-gamif-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 12px; }
+  .u2-gamif-strip-item { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .u2-gamif-strip-level { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px; }
+  .u2-gamif-strip-level .u2-gamif-bar { grid-column: 1 / -1; }
+  .u2-gamif-strip-copy { gap: 0; }
+  .u2-gamif-ico { width: 28px; height: 28px; border-radius: 9px; }
+  .u2-gamif-ico .ui-ico { width: 18px; height: 18px; }
+  .u2-gamif-num { font-size: 13px; line-height: 1.15; }
+  .u2-gamif-label { font-size: 11px; line-height: 1.2; }
+}
+@media (max-width: 420px) {
+  .u2-gamif-strip { padding: 10px; }
+}
+@media (max-width: 1023.98px) {
+  html.u2.junior .u2-main.jr-today .u2-h1 { margin: 4px 0 10px; }
+  html.u2.junior .u2-main.jr-today .jr-hero { padding: 12px 14px; }
+  html.u2.junior .u2-main.jr-today .jr-hero .u2-hero-main { margin: 8px 0; }
+  html.u2.junior .u2-main.jr-today .jr-plan-task { flex-wrap: nowrap; }
+  html.u2.junior .u2-main.jr-today .jr-plan-task .jr-prompt { flex: 1 1 0; }
+}
+
+/* ===== 1.6.33: после первой ошибки на телефоне «Подсказка 2 · полная» видна целиком =====
+   На 375×812 после первой ошибки («Почти! Попробуй ещё раз», main.jr-retry в jr_task.html) всё, что выше
+   строки ответа, занимало больше окна: карточка «Почти!» (134 px), две подсказки и прилипшая строка ответа
+   в две строки (125 px + переход 12 px). Строка ложилась на «Подсказку 2», и та была видна целиком только
+   после прокрутки (QA 1.6.32, P2). В этом состоянии на телефоне (<1024 px):
+     — карточка «Почти!» в одну строку: заголовок и «Открыть теорию» рядом, отступы меньше;
+     — подсказки с меньшими отступами (тексты те же, 17 px, межстрочный 1.4);
+     — строка ответа в одну строку: поле и «Проверить» рядом, поле 24 px вместо 28 px — прилипшая строка
+       на ~70 px ниже прежней, и «Подсказка 2» помещается над ней целиком, вместе с переходом 12 px.
+   До ответа, после верного ответа и после второй ошибки (там строки ответа нет) на телефоне всё как было;
+   на >=1024 px правила раздела не действуют — двухколоночная раскладка точь-в-точь как была.
+   Префикс html.u2 .u2-main.jr-retry — чтобы перевесить html.u2.junior .jr-input и html.u2.junior h1.jr-prompt. */
+@media (max-width: 1023.98px) {
+  html.u2 .u2-main.jr-retry .jr-topic { margin-top: 6px; margin-bottom: 6px; }
+  html.u2 .u2-main.jr-retry h1.jr-prompt { margin-bottom: 14px; }
+  html.u2 .u2-main.jr-retry .jr-try { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 12px 14px; margin-bottom: 12px; }
+  html.u2 .u2-main.jr-retry .jr-try h2 { flex: 1 1 150px; margin-bottom: 0; font-size: 18px; line-height: 1.25; }
+  html.u2 .u2-main.jr-retry .jr-try-theory { flex: none; margin-top: 0; min-height: 44px; padding: 10px; }   /* 144 px: строка помещается и на 360 px */
+  html.u2 .u2-main.jr-retry .aid-hint { margin: 10px 0; padding: 12px 14px; }
+  html.u2 .u2-main.jr-retry .aid-hint p { margin-top: 8px; line-height: 1.4; }
+  html.u2 .u2-main.jr-retry .jr-answer { display: flex; align-items: stretch; gap: 8px; margin: 6px 0 4px; }
+  html.u2 .u2-main.jr-retry .jr-input { flex: 1 1 auto; min-width: 0; margin: 0; padding: 10px 14px; font-size: 24px; }
+  html.u2 .u2-main.jr-retry .jr-answer .u2-btn { flex: none; margin: 0; }
+}

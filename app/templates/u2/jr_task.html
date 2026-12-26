@@ -2,7 +2,11 @@
 {% from "u2/_icons.html" import subject_icon %}
 {% from "u2/_aid.html" import hints_block, why_field %}
 {% block title %}{{ course.title }}{% endblock %}
-{% block main_class %} two-col-page u2-task-page{% endblock %}   {# u2-task-page: декор новогодней темы приглушён (u2-themes.css) #}
+{# u2-task-page: декор новогодней темы приглушён (u2-themes.css). jr-retry — «Почти! Попробуй ещё раз» (первая
+   ошибка): на телефоне в этом состоянии блоки компактнее, а поле и «Проверить» стоят в одну строку, чтобы
+   прилипшая строка ответа не закрывала «Подсказку 2» (u2.css, 1.6.33). Класс на main, а не на .jr-task: над
+   заданием есть строка темы, её отступы тоже уплотняем. #}
+{% block main_class %} two-col-page u2-task-page{% if res and res.retry %} jr-retry{% endif %}{% endblock %}
 {% block content %}
 <p class="u2-back"><a href="/u2/today">← Сегодня</a></p>
 <p class="jr-topic">{{ subject_icon(course.id) }} {{ task.topic }}</p>

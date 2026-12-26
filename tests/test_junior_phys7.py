@@ -24,7 +24,7 @@ def test_grade7_physics_subjects_and_topics(monkeypatch):
     from app import school_assign
     _umedu(monkeypatch)
 
-    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian"]
+    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "eng"]
     for g in (5, 6):
         assert "phys" not in [s["id"] for s in junior.subjects_for(g)]
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]

@@ -50,8 +50,8 @@ def test_grade5_english_subject_topics_and_theory(client, monkeypatch):  # noqa:
     _umedu(monkeypatch)
     assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
     assert "eng" in [s["id"] for s in junior.subjects_for(6)]
-    for g in (7, 8):
-        assert "eng" not in [s["id"] for s in junior.subjects_for(g)], g
+    assert "eng" in [s["id"] for s in junior.subjects_for(7)]
+    assert "eng" not in [s["id"] for s in junior.subjects_for(8)]
 
     eng5 = junior.tasks_for(5, "eng")
     assert len(eng5) == 24
@@ -90,7 +90,7 @@ def test_grade5_english_subject_topics_and_theory(client, monkeypatch):  # noqa:
 def test_grade5_english_lessons_pages_and_answers(client, monkeypatch):  # noqa: F811
     _umedu(monkeypatch)
     _child(client, 5, "eng5", "Аня")
-    _child(client, 7, "eng7no", "Олег")
+    _child(client, 8, "eng8no", "Олег")
 
     _login_child(client, "eng5")
     lessons = client.get("/u2/subjects")
@@ -120,7 +120,7 @@ def test_grade5_english_lessons_pages_and_answers(client, monkeypatch):  # noqa:
         assert junior.check(t, t["accept"][0]), t["id"]
         assert not junior.check(t, "___нет___"), t["id"]
 
-    _login_child(client, "eng7no")
+    _login_child(client, "eng8no")
     miss = client.get("/u2/p/eng")
     assert miss.status_code == 404
 

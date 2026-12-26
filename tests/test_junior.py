@@ -51,6 +51,7 @@ def test_tasks_and_punctuation():
     expected[(6, "russian")] = 88  # 24 старых задания + 4 новые темы по 16 заданий
     expected[(5, "eng")] = 24  # 4 темы по 6 заданий (1.6.41)
     expected[(6, "eng")] = 24  # 4 темы по 6 заданий (1.6.42)
+    expected[(7, "eng")] = 24  # 4 темы по 6 заданий (1.6.43)
     assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:
@@ -644,7 +645,7 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
     # в 5–6 геометрии нет; в 7 — физика дополнительно; в 8 геометрия появляется, когда есть задания
     assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
     assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "eng"]
-    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian"]
+    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "eng"]
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
 
     # figure_ok: только статический SVG — белый список тегов, без скриптов, обработчиков и ссылок
@@ -697,7 +698,7 @@ def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
     # в 5–6 новых предметов нет; физика — в 7–8, химия/геометрия/информатика — в 8
     assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
     assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "eng"]
-    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian"]
+    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "eng"]
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
 
     # подсказка-заглушка для chem/phys, у math и russian прежние
@@ -1106,7 +1107,7 @@ def test_grade8_phys_in_plan():
     """Физика есть в предметах 7–8 классов (и только в них); порядок SUBJECTS: math, geom, phys, chem, russian, inf."""
     from app import junior
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
-    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian"]
+    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "eng"]
     for g in (5, 6):
         assert "phys" not in [s["id"] for s in junior.subjects_for(g)]
     assert junior.exam_id_of(7, "phys") == "jr-phys-7"

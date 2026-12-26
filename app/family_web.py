@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from . import (account, auth, certificates, config, family, forecast, game, learn_aid, parent_bot, perevod, primary,
-               recovery, russian, students, subjects, theme, u2_gamification, u2_prizes, u2_theme)
+               recovery, russian, students, subjects, theme, u2_gamification, u2_prizes, u2_theme, weak_topics)
 from .db import get_db
 from .content.checks import CHECK_BY_ID
 from .main import FamilyLogin, after_login, back, cert_signer, oge_progress, render
@@ -118,6 +118,9 @@ def _parent_ctx(conn, st):
                 u2=_u2_cards(conn, sid, st),
                 # переводной в 9 класс (связка 1.6.11): карточка у восьмиклассника на младшем пути, остальным None
                 perevod=perevod.parent_view(conn, sid, st, config.today()),
+                # 1.6.35: слабые темы школьника 3–8 класса (та же функция, что в воскресном отчёте); экзаменационному
+                # пути и ребёнку без ответов — None, блока нет
+                weak=weak_topics.view(conn, st) if primary else None,
                 primary=primary, jr=jr, school=school, school_title=school_title, school_lead=school_lead,
                 fc=forecast.forecast(oge_progress(conn, sid)) if "python" in subj else None,
                 ru_ov=russian.overview(conn, sid) if "russian" in subj else None, activity=activity, plans=plans,

@@ -1,0 +1,51 @@
+{% extends "u2/base.html" %}
+{% from "u2/_icons.html" import subject_icon %}
+{% block title %}{{ p.short_title }}{% endblock %}
+{% block content %}
+<p class="u2-back"><a href="/u2/today">← Сегодня</a></p>
+<h1 class="u2-h1">{{ p.title }}</h1>
+<p class="jr-mins">{{ p.lead }}</p>
+
+<section class="u2-card jr-perevod-mock{% if p.open %} is-open{% endif %}">
+  <h2>Проверка этой недели</h2>
+  {% if p.open %}
+  <p>{{ p.count }} {% if p.count % 10 == 1 and p.count % 100 != 11 %}задание{% elif p.count % 10 in (2,3,4) and p.count % 100 not in (12,13,14) %}задания{% else %}заданий{% endif %} по предметам {{ p.grade }} класса, около {{ p.minutes }} минут. Без подсказок, результат после всех заданий.</p>
+  {% if user.role == 'student' %}<a class="u2-btn" href="/u2/weekly-check/mock">Начать · {{ p.minutes }} минут</a>{% endif %}
+  {% else %}
+  <p class="jr-perevod-done">На этой неделе: <b>{{ p.last.right }} из {{ p.last.total }}</b> · {{ p.last.when }}</p>
+  <p>Следующая проверка — {{ p.next }}. Раз в неделю, чтобы не мешать обычным занятиям.</p>
+  {% endif %}
+</section>
+
+{% if p.last %}
+<section class="u2-card">
+  <h2>Последний результат</h2>
+  <p><b>{{ p.last.right }} из {{ p.last.total }}</b> верно · {{ p.last.when }}</p>
+  {% if p.good %}
+  <h3>Что получилось</h3>
+  <ul class="jr-weekly-topics">
+    {% for t in p.good %}
+    <li>{{ subject_icon(t.subject) }} <span>{{ t.subject_title }} · {{ t.topic }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if p.bad %}
+  <h3>Что стоит подтянуть</h3>
+  <ul class="jr-weekly-topics">
+    {% for t in p.bad %}
+    <li>{{ subject_icon(t.subject) }} <span>{{ t.subject_title }} · {{ t.topic }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if p.past %}
+<section class="u2-card">
+  <h2>Предыдущие проверки</h2>
+  <ul class="jr-mock-history" aria-label="Предыдущие проверки">
+    {% for h in p.past %}<li><span>{{ h.when }}</span><b>{{ h.right }} из {{ h.total }}</b></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

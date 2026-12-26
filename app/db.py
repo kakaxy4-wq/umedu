@@ -537,6 +537,20 @@ CREATE TABLE IF NOT EXISTS primary_pref (
     value TEXT NOT NULL,
     PRIMARY KEY (student_id, key)
 );
+-- Недельная проверка 3–7 классов (umedu 1.6.39): один короткий пробник в неделю, итог хранится целиком.
+-- Откат без потери остальных данных: DROP TABLE IF EXISTS school_weekly_check;
+CREATE TABLE IF NOT EXISTS school_weekly_check (
+    id INTEGER PRIMARY KEY,
+    student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    week TEXT NOT NULL,
+    grade INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    items TEXT NOT NULL,
+    right_count INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    UNIQUE(student_id, week)
+);
+CREATE INDEX IF NOT EXISTS idx_school_weekly_check_student ON school_weekly_check(student_id, week);
 -- «К уроку» (issue: путь внешнего репетитора, раз в неделю, Google Meet):
 -- ссылка кабинета (meet_url) и задания, заданные преподавателем, до первой верной попытки, максимум 7 дней.
 -- Откат без потери остальных данных: DROP TABLE IF EXISTS teacher_pref; DROP TABLE IF EXISTS teacher_task;

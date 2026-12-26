@@ -1,0 +1,113 @@
+{% extends "u2/base.html" %}
+{% from "u2/_icons.html" import subject_icon %}
+{% block title %}{{ p.short_title }}{% endblock %}
+{% block main_class %} u2-task-page{% endblock %}
+{% block content %}
+<p class="u2-back"><a href="/u2/weekly-check">← {{ p.short_title }}</a></p>
+<p class="th-kicker">{{ p.title }}</p>
+<h1 class="u2-h1 jr-mock-title">{{ 'Результат проверки' if result else p.title }}</h1>
+{% if not result %}<p class="u2-timer" id="u2-timer" data-minutes="{{ p.minutes }}">Осталось {{ p.minutes }}:00</p>{% endif %}
+
+{% if result %}
+<section class="u2-card u2-res {{ 'ok' if result.right == result.total else 'bad' }}">
+  <h2>Результат: {{ result.right }} из {{ result.total }} верно</h2>
+  <p class="u2-hint">{{ result.when }}. Следующая проверка — {{ p.next }}.</p>
+  {% if result.right < result.total %}<p class="u2-hint">Ниже разбор заданий, где ответ не совпал.</p>{% endif %}
+</section>
+
+{% if p.good %}
+<section class="u2-card">
+  <h2>Что получилось</h2>
+  <ul class="jr-weekly-topics">
+    {% for t in p.good %}
+    <li>{{ subject_icon(t.subject) }} <span>{{ t.subject_title }} · {{ t.topic }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if p.bad %}
+<section class="u2-card">
+  <h2>Что стоит подтянуть</h2>
+  <ul class="jr-weekly-topics">
+    {% for t in p.bad %}
+    <li>{{ subject_icon(t.subject) }} <span>{{ t.subject_title }} · {{ t.topic }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% for it in result["items"] %}
+<section class="u2-card jr-mock-task">
+  <p class="th-kicker">{{ subject_icon(it.subject) }} {{ it.subject_title }} · {{ it.topic }}</p>
+  <div class="u2-card-head"><h2>Задание {{ loop.index }}</h2><span class="u2-chip {{ 'u2-chip-bad' if not it.ok }}">{{ 'верно' if it.ok else 'неверно' }}</span></div>
+  {% if it.figure %}<figure class="jr-figure">{{ it.figure|safe }}</figure>{% endif %}
+  <p class="jr-prompt">{% for line in it.prompt.split(' / ') %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+  {% if it.truth_rows %}
+  <table class="u2-table jr-truth">
+    <caption>Таблица истинности</caption>
+    <thead><tr><th scope="col">A</th><th scope="col">B</th><th scope="col">Результат</th></tr></thead>
+    <tbody>{% for a, b in it.truth_rows %}<tr><td>{{ a }}</td><td>{{ b }}</td><td>?</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+  {% if it.choices %}<p class="u2-hint">Варианты: {{ it.choices|join(', ') }}</p>{% endif %}
+  <p>Твой ответ: <b>{{ it.given or '—' }}</b>{% if not it.ok %} · верный: <b>{{ it.answer }}</b>{% endif %}</p>
+  {% if not it.ok and it.explain %}<p class="u2-hint">{{ it.explain }}</p>{% endif %}
+</section>
+{% endfor %}
+
+<div class="u2-actions">
+  <a class="u2-btn" href="/u2/today">К плану на сегодня</a>
+  <a class="u2-btn ghost" href="/u2/weekly-check">К истории проверок</a>
+</div>
+{% else %}
+
+<p>{{ p.lead }}</p>
+<p class="u2-hint">{{ p.count }} {% if p.count % 10 == 1 and p.count % 100 != 11 %}задание{% elif p.count % 10 in (2,3,4) and p.count % 100 not in (12,13,14) %}задания{% else %}заданий{% endif %} · около {{ p.minutes }} минут. Пропущенное задание считается ошибкой.</p>
+{% if user.role != 'student' %}<p class="u2-hint">Режим просмотра: ответы преподавателя не записываются.</p>{% endif %}
+<form method="post" action="/u2/weekly-check/mock">
+  <input type="hidden" name="csrf" value="{{ user.csrf }}">
+  <input type="hidden" name="week" value="{{ p.week }}">
+  {% for it in items %}
+  {% set q = loop.index0 %}
+  <section class="u2-card jr-mock-task" role="group" aria-labelledby="wc-{{ loop.index }}">
+    <p class="th-kicker">{{ subject_icon(it.subject) }} {{ it.subject_title }} · {{ it.topic }}</p>
+    <h2 id="wc-{{ loop.index }}">Задание {{ loop.index }}</h2>
+    {% if it.figure %}<figure class="jr-figure">{{ it.figure|safe }}</figure>{% endif %}
+    <p class="jr-prompt">{% for line in it.prompt.split(' / ') %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+    {% if it.truth_rows %}
+    <table class="u2-table jr-truth">
+      <caption>Таблица истинности</caption>
+      <thead><tr><th scope="col">A</th><th scope="col">B</th><th scope="col">Результат</th></tr></thead>
+      <tbody>{% for a, b in it.truth_rows %}<tr><td>{{ a }}</td><td>{{ b }}</td><td>?</td></tr>{% endfor %}</tbody>
+    </table>
+    {% endif %}
+    {% if it.choices %}
+    <div class="jr-choices" role="radiogroup" aria-label="Варианты ответа">
+      {% for c in it.choices %}
+      <label class="jr-choice-label"><input type="radio" name="a{{ q }}" value="{{ c }}" required> <span>{{ c }}</span></label>
+      {% endfor %}
+    </div>
+    {% else %}
+    <label class="jr-mock-answer">Ответ<input class="jr-mock-input" name="a{{ q }}" inputmode="{{ 'numeric' if it.numeric else 'text' }}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" required></label>
+    {% endif %}
+  </section>
+  {% endfor %}
+  {% if user.role == 'student' %}<div class="u2-actions jr-dock jr-mock-dock"><button class="u2-btn">Сдать и посмотреть результат</button></div>{% endif %}
+</form>
+<script>
+(function () {
+  var node = document.getElementById("u2-timer");
+  if (!node) return;
+  var left = (+node.dataset.minutes || 15) * 60;
+  function tick() {
+    var m = Math.floor(left / 60), s = left % 60;
+    node.textContent = "Осталось " + m + ":" + (s < 10 ? "0" : "") + s + (left <= 300 ? " · осталось меньше 5 минут" : "");
+    if (left <= 0) { node.textContent = "Время вышло. Можно сдавать."; return; }
+    left -= 1;
+    setTimeout(tick, 1000);
+  }
+  tick();
+})();
+</script>
+{% endif %}
+{% endblock %}

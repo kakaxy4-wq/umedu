@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from . import (account, auth, certificates, config, family, forecast, game, learn_aid, parent_bot, perevod, primary,
                recovery, russian, school_assign, students, subjects, theme, u2_gamification, u2_prizes, u2_theme,
-               weak_topics)
+               weak_topics, weekly_check)
 from .db import get_db
 from .content.checks import CHECK_BY_ID
 from .main import FamilyLogin, after_login, back, cert_signer, oge_progress, render
@@ -127,6 +127,8 @@ def _parent_ctx(conn, st, parent_id=None):
                 u2=_u2_cards(conn, sid, st),
                 # переводной в 9 класс (связка 1.6.11): карточка у восьмиклассника на младшем пути, остальным None
                 perevod=perevod.parent_view(conn, sid, st, config.today()),
+                # недельная проверка 3–7 классов (1.6.39): 8 классу с переводным и 9–10 классам не показываем
+                weekly=weekly_check.parent_view(conn, sid, st, config.today()),
                 # 1.6.35: слабые темы школьника 3–8 класса (та же функция, что в воскресном отчёте); экзаменационному
                 # пути и ребёнку без ответов — None, блока нет
                 weak=weak_topics.view(conn, st) if primary else None,
@@ -305,7 +307,9 @@ def family_home(request: Request, conn=Depends(get_db)):
                      "subjects_line": subjects_line, "claimed_prizes": claimed.get(sid, 0),
                      "fc": forecast.forecast(oge_progress(conn, sid)) if "python" in subjects.of(st) else None,
                      # переводной в 9 класс — одна строка в карточке ребёнка; только у восьмиклассника на младшем пути
-                     "perevod": perevod.parent_line(conn, sid, st, today)})
+                     "perevod": perevod.parent_line(conn, sid, st, today),
+                     # недельная проверка 3–7 классов — короткая строка, только когда есть сданный пробник
+                     "weekly": weekly_check.parent_line(conn, sid, st, today)})
         # занятия за 2 недели — карточка «Активность» боковой панели десктопа
         activity.append({"name": st["display_name"], "count": len(days),
                          "days": [{"day": d, "on": d.isoformat() in days}

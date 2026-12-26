@@ -148,8 +148,8 @@
   </div>
 </section>{% endif %}
 {% if weekly %}<section class="u2-card jr-weekly{% if weekly.open %} is-open{% endif %}" aria-labelledby="jr-weekly-h">
-  <div class="u2-card-head"><h2 id="jr-weekly-h" class="u2-title">{{ subject_icon('math') }} <span>{{ weekly.short_title }}</span></h2><span class="u2-chip">{{ 'доступна' if weekly.open else 'сдана' }}</span></div>
-  <p class="jr-weekly-note">{{ weekly.lead }}</p>
+  <div class="u2-card-head"><h2 id="jr-weekly-h" class="u2-title">{{ subject_icon('math') }} <span>{{ weekly.title }}</span></h2><span class="u2-chip">{{ 'доступна' if weekly.open else 'сдана' }}</span></div>
+  {% if weekly.open %}<p class="jr-weekly-note">{{ weekly.lead }}</p>{% endif %}
   {% if weekly.last %}<p class="jr-weekly-fc">Последний результат: {{ weekly.last.right }} из {{ weekly.last.total }} · {{ weekly.last.when }}</p>{% endif %}
   <div class="jr-subject-actions">
     {% if weekly.open and user.role == 'student' %}<a class="u2-btn" href="/u2/weekly-check/mock">Начать · {{ weekly.minutes }} минут</a>

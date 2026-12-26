@@ -21,7 +21,7 @@ from .content import inf_gen, math_gen, oge_gen, oge_u2, oge16_gen, onsite_extra
 from .content import robot as robot_content
 from .content.oge import OGE_NUMBERS
 from .content.ru import RULES as RU_RULES
-from . import pick, u2_badges, u2_gamification, u2_onsite, u2_prizes, u2_side, u2_theme
+from . import pick, school_assign, u2_badges, u2_gamification, u2_onsite, u2_prizes, u2_side, u2_theme
 from .db import get_db
 from . import students
 from .main import back, need_sid, only_student, render, subject_id
@@ -255,6 +255,8 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
         return _page(request, conn, user, "today", "u2/jr_today.html",
                      plan=day["items"], day=day, grade=st["grade"], can_more=True,
                      mins_line=mins_line, goal_phrase=_tasks_phrase(day["goal"]), school=school,
+                     # 1.6.36: задания по темам от учителя и родителя (app/school_assign.py); невыполненных нет — None
+                     assignments=school_assign.student_open(conn, st, config.today()),
                      side=u2_side.today_side(conn, sid, st, mod, day),
                      gamif=u2_gamification.summary(conn, sid, config.today()),
                      perevod=perevod.overview(conn, sid, config.today()) if _linked(st, mod) else None)
@@ -313,6 +315,23 @@ def u2_today_focus(subject: str = Form(""), topic: str = Form(""), practice: str
     if practice == "1":
         return back("/u2/p/%s/practice" % subject)
     return back("/u2/today")
+
+
+@router.get("/assign/{aid}")
+def u2_assignment_open(aid: int, request: Request, conn=Depends(get_db), user=Depends(auth.current_user)):
+    """«Решать» у задания по теме (1.6.36): открывает нерешённое задание этой темы. Задание должно быть
+    этого ученика и не снятым, иначе 404 — чужие задания по id не открываются."""
+    found = _school_student(conn, user)
+    if not found:
+        raise HTTPException(404)
+    sid, st, _mod = found
+    assignment = school_assign.get_for_student(conn, sid, aid)
+    if not assignment:
+        raise HTTPException(404)
+    task = school_assign.next_task_for_assignment(conn, st, assignment)
+    if not task:
+        raise HTTPException(404)
+    return back("/u2/p/%s/%s" % (task["subject"], task["id"]))
 
 
 def _intro(cards, plans):

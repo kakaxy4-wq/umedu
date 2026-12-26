@@ -685,6 +685,27 @@ CREATE TABLE IF NOT EXISTS parent_recovery_code (
     created_at TEXT NOT NULL,
     used_at TEXT
 );
+-- 1.6.36: задания по темам от учителя и родителя ученикам 3–8 классов на школьном пути (app/school_assign.py).
+-- Выполнение считается по существующим ответам primary_attempt с момента выдачи, отдельного журнала попыток нет.
+-- batch_id — общий ключ выдачи всему классу: у учителя такие задания лежат в одной карточке.
+-- Откат без потери остальных данных: DROP TABLE IF EXISTS school_assignment;
+CREATE TABLE IF NOT EXISTS school_assignment (
+    id INTEGER PRIMARY KEY,
+    batch_id TEXT NOT NULL DEFAULT '',
+    issuer_role TEXT NOT NULL CHECK (issuer_role IN ('teacher', 'parent')),
+    issuer_id INTEGER NOT NULL,
+    student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    grade INTEGER NOT NULL,
+    subject TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    due_day TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    created_day TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    archived INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_school_assignment_student ON school_assignment(student_id, due_day);
+CREATE INDEX IF NOT EXISTS idx_school_assignment_issuer ON school_assignment(issuer_role, issuer_id, id);
 """
 
 # Таблицы, которые в v1 были «общими на одного ученика» и в v2 получили student_id.

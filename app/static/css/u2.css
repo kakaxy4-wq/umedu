@@ -1193,6 +1193,24 @@ html.u2 :is(a, button, summary, input, select, textarea, [tabindex], [contentedi
 }
 #recovery-code { scroll-margin-top: 80px; }   /* возврат после создания: карточка не прячется под шапку */
 
+/* 1.6.36: задания по темам от учителя и родителя на «Сегодня» */
+.jr-assign-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.jr-assign-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); min-width: 0; }
+.jr-assign-item:first-child { padding-top: 0; border-top: 0; }
+.jr-assign-item.is-overdue .jr-assign-meta { color: #a45a2a; }
+.jr-assign-main { display: flex; align-items: flex-start; gap: 12px; min-width: 0; flex: 1; }
+.jr-assign-main .u2-sub-ico { flex: none; width: 36px; height: 36px; border-radius: 10px; }
+.jr-assign-main .u2-sub-ico .ui-ico { width: 21px; height: 21px; }
+.jr-assign-copy { min-width: 0; }
+.jr-assign-topic { margin: 0; font-weight: 700; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+.jr-assign-meta { margin: 4px 0 0; font-size: 15px; line-height: 1.35; color: var(--muted); overflow-wrap: anywhere; }
+.jr-assign-note { margin: 4px 0 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.jr-assign-item .jr-plan-action { flex: none; margin-left: auto; white-space: nowrap; }
+@media (max-width: 560px) {
+  .jr-assign-item { flex-direction: column; align-items: flex-start; }
+  .jr-assign-item .jr-plan-action { margin-left: 0; width: 100%; justify-content: center; }
+}
+
 /* ===== 1.6.33: после первой ошибки на телефоне «Подсказка 2 · полная» видна целиком =====
    На 375×812 после первой ошибки («Почти! Попробуй ещё раз», main.jr-retry в jr_task.html) всё, что выше
    строки ответа, занимало больше окна: карточка «Почти!» (134 px), две подсказки и прилипшая строка ответа

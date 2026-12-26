@@ -106,6 +106,58 @@
   {% endif %}
 </section>
 {% endif %}
+{# 1.6.36: задания по темам (app/school_assign.py) — от учителя и от родителя. Только у школьника 3–8 класса:
+   экзаменационному пути school_assign пусто, блока нет. «Снять» — у заданий этого родителя; форма «Задать тему» —
+   в кабинете родителя, на странице по секретной ссылке её нет. #}
+{% if school_assign %}
+{% set aform = assign_form or {} %}
+<section class="card parent-assign" id="assignments" aria-labelledby="assignments-h">
+  <h2 id="assignments-h">Задания по темам</h2>
+  {% if school_assign.rows %}
+  <ul class="assign-list">
+    {% for a in school_assign.rows %}
+    <li class="assign-item{% if a.status == 'done' %} is-done{% endif %}{% if a.overdue %} is-overdue{% endif %}">
+      <div class="assign-head">
+        <h3>{{ subject_icon(a.subject) }} <span>{{ a.subject_title }} · {{ a.topic }}</span></h3>
+        <span class="pill{% if a.status == 'done' %} ok{% elif a.overdue %} wait{% endif %}">{{ a.status_title }}</span>
+      </div>
+      <p class="assign-meta muted">{{ a.issuer_title }} · {{ a.due_text }}{% if a.note %} · «{{ a.note }}»{% endif %}</p>
+      {% if a.can_cancel %}<form method="post" action="/family/child/{{ st.id }}/assignments/{{ a.id }}/cancel" class="assign-cancel">{{ fam_csrf(fam) }}<button class="btn btn-small btn-ghost">Снять</button></form>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Заданий по темам сейчас нет.</p>
+  {% endif %}
+  {% if school_assign.form %}
+  <h3 class="assign-sub">Задать тему</h3>
+  {% if assign_error %}<p class="pill bad" role="alert">{{ assign_error }}</p>{% endif %}
+  <form method="post" action="/family/child/{{ st.id }}/assignments" class="assign-form" data-assign="parent">
+    {{ fam_csrf(fam) }}
+    <div class="assign-fields">
+      <label>Предмет
+        <select name="subject" data-assign-subject required>
+          {% for s in school_assign.catalog %}<option value="{{ s.id }}"{% if aform.subject == s.id %} selected{% endif %}>{{ s.title }}</option>{% endfor %}
+        </select></label>
+      <label>Тема
+        <select name="topic" data-assign-topic required>
+          {% for s in school_assign.catalog if s.topics %}<optgroup label="{{ s.title }}">{% for t in s.topics %}<option value="{{ t }}"{% if aform.topic == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</optgroup>{% endfor %}
+        </select></label>
+    </div>
+    <div class="assign-fields">
+      <label>Срок
+        <input type="date" name="due_day" value="{{ aform.due_day or school_assign.due_day }}" min="{{ school_assign.min_day }}" max="{{ school_assign.max_day }}" required></label>
+      <label>Комментарий <small class="muted">необязательно</small>
+        <input name="note" maxlength="140" value="{{ aform.note or '' }}" placeholder="Например: до четверга"></label>
+    </div>
+    <button class="btn">Задать</button>
+    <p class="small muted assign-nojs">В списках — вся программа класса: тема должна быть из выбранного предмета.</p>
+  </form>
+  <script type="application/json" data-assign-catalog>{{ school_assign.catalog|tojson }}</script>
+  <script src="/static/js/assignments.js?v={{ v }}" defer></script>
+  {% endif %}
+</section>
+{% endif %}
 </div>
 {% if has_side %}
 <div class="col-side">

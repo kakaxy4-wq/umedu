@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% from "u2/_icons.html" import subject_icon %}
+{% block title %}Задания по темам{% endblock %}
+{% block main_class %} assign-page{% endblock %}
+{% block content %}
+<h1>Задания по темам</h1>
+<p class="muted assign-lead">Классу или одному ученику — тема из программы и срок. Задание появляется у ребёнка на «Сегодня»; выполнено, когда решены три разных задания темы.</p>
+
+<section class="card assign-issue" id="issue" aria-labelledby="issue-h">
+  <h2 id="issue-h">Выдать задание</h2>
+  {% if error %}<p class="pill bad" role="alert">{{ error }}</p>{% endif %}
+  {% if targets %}
+  <form method="post" action="/teacher/assignments" class="assign-form" data-assign="teacher">
+    {{ csrf_field(user) }}
+    <div class="assign-fields">
+      <label>Кому
+        <select name="target" data-assign-target required>
+          <optgroup label="Весь класс">
+            {% for t in targets if t.value.startswith("grade:") %}
+            <option value="{{ t.value }}"{% if form.target == t.value %} selected{% endif %}>{{ t.label }}</option>
+            {% endfor %}
+          </optgroup>
+          <optgroup label="Один ученик">
+            {% for t in targets if t.value.startswith("student:") %}
+            <option value="{{ t.value }}"{% if form.target == t.value %} selected{% endif %}>{{ t.label }}</option>
+            {% endfor %}
+          </optgroup>
+        </select></label>
+      <label>Предмет
+        <select name="subject" data-assign-subject required>
+          {% for s in subject_list %}<option value="{{ s.id }}"{% if form.subject == s.id %} selected{% endif %}>{{ s.title }}</option>{% endfor %}
+        </select></label>
+      <label>Тема
+        <select name="topic" data-assign-topic required>
+          {% for grade_id, entries in catalog.items() %}{% for s in entries %}{% if s.topics %}
+          <optgroup label="{{ grade_id }} класс · {{ s.title }}">
+            {% for t in s.topics %}<option value="{{ t }}"{% if form.topic == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
+          </optgroup>
+          {% endif %}{% endfor %}{% endfor %}
+        </select></label>
+    </div>
+    <div class="assign-fields">
+      <label>Срок
+        <input type="date" name="due_day" value="{{ form.due_day or due_day }}" min="{{ min_day }}" max="{{ max_day }}" required></label>
+      <label>Комментарий <small class="muted">необязательно</small>
+        <input name="note" maxlength="140" value="{{ form.note or '' }}" placeholder="Например: к контрольной"></label>
+    </div>
+    <button class="btn">Выдать</button>
+    <p class="small muted assign-nojs">В списках сейчас вся программа группы: выбирайте класс, предмет и тему внимательно, мы проверим, что тема из программы этого класса.</p>
+  </form>
+  <script type="application/json" data-assign-catalog>{{ catalog_json|tojson }}</script>
+  <script src="/static/js/assignments.js?v={{ v }}" defer></script>
+  {% else %}
+  <p class="muted">В группе пока нет учеников 3–8 классов на школьном пути — задания по темам выдаются им. <a href="/teacher/students">Добавить ученика</a></p>
+  {% endif %}
+</section>
+
+<section class="card assign-issued" id="issued" aria-labelledby="issued-h">
+  <h2 id="issued-h">Выданные задания</h2>
+  {% if groups %}
+  <ul class="assign-list">
+    {% for g in groups %}
+    <li class="assign-item{% if not g.open %} is-done{% endif %}{% if g.overdue %} is-overdue{% endif %}">
+      <div class="assign-head">
+        <h3>{{ subject_icon(g.subject) }} <span>{{ g.subject_title }} · {{ g.topic }}</span></h3>
+        <span class="pill{% if not g.open %} ok{% elif g.overdue %} wait{% endif %}">{{ g.summary }}</span>
+      </div>
+      <p class="assign-meta muted">{% if g.total > 1 %}Весь {{ g.grade }} класс{% else %}{{ g.students[0].name }} · {{ g.grade }} класс{% endif %} · {{ g.due_text }}{% if g.note %} · «{{ g.note }}»{% endif %}</p>
+      {% if g.total > 1 %}
+      <ul class="assign-students">
+        {% for s in g.students %}
+        <li class="{{ s.status }}"><span>{{ s.name }}</span><small>{{ s.status_title }}{% if s.overdue %} · срок прошёл{% endif %}</small></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <form method="post" action="/teacher/assignments/cancel" class="assign-cancel" data-confirm="Снять задание «{{ g.topic }}»? У учеников оно исчезнет со страницы «Сегодня».">{{ csrf_field(user) }}
+        <input type="hidden" name="{{ 'batch_id' if g.batch_id else 'assignment_id' }}" value="{{ g.batch_id or g.id }}">
+        <button class="btn btn-small btn-ghost">Снять</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="small muted">«Снять» убирает задание со страницы ребёнка, решённое при этом остаётся в его успехах.</p>
+  {% else %}
+  <p class="muted">Заданий пока нет.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1385,3 +1385,34 @@ html[data-site="public"] h1 { font-weight: 800; }
 
 /* 1.6.35: «Что стоит повторить» на странице ребёнка — длинные названия тем не рвут карточку */
 .parent-weak { overflow-wrap: anywhere; }
+
+/* 1.6.36: задания по темам (учитель/родитель, 3–8 классы) */
+.assign-lead { margin-top: -4px; }
+.assign-form { display: grid; gap: 12px; }
+.assign-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.assign-fields label { display: grid; gap: 6px; min-width: 0; }
+.assign-fields select, .assign-fields input { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.assign-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.assign-item { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: var(--card); min-width: 0; }
+.assign-item.is-done { opacity: .88; }
+.assign-item.is-overdue { border-color: #e8c9a8; }
+.assign-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.assign-head h3 { margin: 0; font-size: 1rem; min-width: 0; overflow-wrap: anywhere; display: flex; gap: 8px; align-items: flex-start; }
+.assign-head h3 .u2-sub-ico { flex: none; width: 28px; height: 28px; border-radius: 8px; }
+.assign-head h3 .u2-sub-ico .ui-ico { width: 17px; height: 17px; }
+.assign-head .pill { flex: none; }
+.assign-meta { margin: 8px 0 0; overflow-wrap: anywhere; }
+.assign-cancel { margin-top: 10px; }
+.assign-sub { margin: 16px 0 8px; font-size: 1rem; }
+.assign-students { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.assign-students li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line); font-size: .95rem; }
+.assign-students li small { color: var(--muted); text-align: right; }
+.assign-students li.done small { color: #2f7a57; }
+.assign-students li.in_progress small { color: #8a5a2b; }
+.assign-nojs { margin: 4px 0 0; }
+html.assign-js .assign-nojs { display: none; }
+@media (max-width: 520px) {
+  .assign-fields { grid-template-columns: 1fr; }
+  .assign-students li { flex-direction: column; align-items: flex-start; }
+  .assign-students li small { text-align: left; }
+}

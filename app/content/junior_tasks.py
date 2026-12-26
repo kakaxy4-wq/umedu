@@ -9,6 +9,7 @@ from .junior_inf8 import make_tasks as informatics_tasks
 from .junior_math5 import make_tasks as math5_tasks
 from .junior_math6 import make_tasks as math6_tasks
 from .junior_math7 import make_tasks as math7_tasks
+from .junior_phys7 import make_tasks as phys7_tasks
 from .junior_rus5 import make_tasks as rus5_tasks
 from .junior_rus6 import make_tasks as rus6_tasks
 from .junior_rus7 import make_tasks as rus7_tasks
@@ -4117,3 +4118,6 @@ TASKS.extend(math7_tasks(_t))
 TASKS.extend(rus5_tasks(_t))
 TASKS.extend(rus6_tasks(_t))
 TASKS.extend(rus7_tasks(_t))
+
+# Физика 7 класса (1.6.37): плотность вещества и закон Гука
+TASKS.extend(phys7_tasks(_t))

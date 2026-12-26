@@ -10,7 +10,7 @@ from contextlib import closing
 
 import pytest
 
-from app import config, family, parent_bot, students, weak_topics
+from app import config, family, parent_bot, primary, students, weak_topics
 from app.db import connect
 from test_app import _fam_csrf, client  # noqa: F401
 from test_primary import _child
@@ -70,6 +70,13 @@ def _block(html):
     return m.group() if m else ""
 
 
+# строка блока про задания в расписании повторения — только при weak.waiting > 0. Говорит о заданиях, которые ждут
+# повторения (не о всех темах списка), и в будущем времени: план дня берёт задания с пришедшим сроком, а после
+# ошибки срок — завтра, после верного повтора — не раньше чем через день (primary.record), так что «уже входят» ложно.
+DAY_PLAN_LINE = "Задания, которые ждут повторения, придут в плане дня"
+OLD_DAY_PLAN_LINE = "уже входят в план дня"
+
+
 def _pid(username):
     return connect().execute("SELECT id FROM parents WHERE username = ?", (username,)).fetchone()[0]
 
@@ -83,8 +90,10 @@ def test_one_miss_is_not_a_weak_topic_and_two_are(client, umedu):  # noqa: F811
 
     _answers(sid, "m3-01", [0])                                           # первая ошибка подхода: вторая попытка на месте
     assert weak_topics.view(connect(), _student(sid)) == {"topics": [], "waiting": 0}
-    block = _block(client.get("/family/child/%d" % sid).text)
+    page = client.get("/family/child/%d" % sid).text
+    block = _block(page)
     assert "Что стоит повторить" in block and "Тем, где ошибки повторяются, сейчас нет." in block
+    assert DAY_PLAN_LINE not in page and OLD_DAY_PLAN_LINE not in page    # ошибка одна — повтор не ждёт, строки нет
     assert "Таблица умножения" not in block
 
     _answers(sid, "m3-01", [1], day="2026-12-02")                         # исправился на второй попытке
@@ -105,7 +114,8 @@ def test_one_miss_is_not_a_weak_topic_and_two_are(client, umedu):  # noqa: F811
     assert view["waiting"] == 4
     page = client.get("/family/child/%d" % sid).text
     block = _block(page)
-    assert "Что стоит повторить" in block and "Повторы этих тем уже входят в план дня" in block
+    assert "Что стоит повторить" in block and DAY_PLAN_LINE in block        # задания ждут повторения — строка на месте
+    assert OLD_DAY_PLAN_LINE not in page                                   # в плане дня повтор не сегодня: «уже входят» — нет
     for line in ("Русский язык · Состав слова — 2 задания ждут повторения",
                  "Математика · Деление — 1 задание ждёт повторения",
                  "Математика · Многозначные числа — 1 задание ждёт повторения"):
@@ -151,14 +161,16 @@ def test_entry_check_gap_until_retaken_or_worked_through(client, umedu):  # noqa
     block = _block(page)
     assert "Математика · Доли — по входной проверке нужно разобраться" in block
     assert "Падежи" not in block and "Задачи" not in block and "Обыкновенные дроби" not in block
-    assert "Повторы этих тем уже входят в план дня" not in page                 # только входная проверка — в плане дня повторов нет
+    assert DAY_PLAN_LINE not in page and OLD_DAY_PLAN_LINE not in page     # только входная проверка — повторов нет
     assert block.count("<li>") == 2                                         # обе темы на месте
     assert "Входные проверки" in page                                       # прежний блок входных проверок на месте
 
     for tid in ("m4-18", "m4-19", "m4-20", "m4-21", "m4-22"):               # тема отработана: решены все задания
         _answers(sid, tid, [1])
     assert [t["topic"] for t in weak_topics.view(connect(), _student(sid))["topics"]] == ["Доли"]
-    assert "Повторы этих тем уже входят в план дня" not in client.get("/family/child/%d" % sid).text
+    page = client.get("/family/child/%d" % sid).text
+    assert "Единицы измерения" not in _block(page)                          # тема ушла из блока (в чипах школы она остаётся)
+    assert DAY_PLAN_LINE not in page and OLD_DAY_PLAN_LINE not in page     # осталась тема только по входной проверке
 
     _answers(sid, "m4-10", [0, 0])                                         # и повтор: оба признака в одной строке
     view = weak_topics.view(connect(), _student(sid))
@@ -166,11 +178,39 @@ def test_entry_check_gap_until_retaken_or_worked_through(client, umedu):  # noqa
         ("Доли", 1, "1 задание ждёт повторения · по входной проверке нужно разобраться")]
     page = client.get("/family/child/%d" % sid).text
     assert "Математика · Доли — 1 задание ждёт повторения · по входной проверке нужно разобраться" in page
-    assert "Повторы этих тем уже входят в план дня" in page                  # у темы есть повтор — строка на месте
+    assert DAY_PLAN_LINE in page and OLD_DAY_PLAN_LINE not in page         # у темы есть повтор — строка на месте
 
     _entry(sid, "pr-math-4", "Доли", status="know", day="2026-12-08")       # пересдал входную — остался только повтор
     view = weak_topics.view(connect(), _student(sid))
     assert [(t["topic"], t["waiting"], t["gap"]) for t in view["topics"]] == [("Доли", 1, False)]
+
+
+# ------------------------------------------------------------------ смешанный список: темы с повторами и только по входной проверке
+def test_mixed_list_line_is_about_waiting_tasks_and_not_about_every_topic(client, umedu):  # noqa: F811
+    """В списке две разные темы: у одной задание в расписании повторения, другая — только по входной проверке.
+    Строка блока говорит о заданиях, которые ждут повторения, а не об «этих темах» (у «Падежей» повторов нет), и в будущем
+    времени: после двух ошибок primary.record ставит повтор на завтра — в плане дня сегодня его ещё нет."""
+    _child(client, 4, "griwa4", "Гриша")
+    sid = _sid("griwa4")
+    with closing(connect()) as conn, conn:                                 # две ошибки, как в жизни: повтор — завтра
+        notes = [primary.record(conn, sid, primary.get_task("m4-10"), False, "") for _ in range(2)]
+    assert notes == ["Повторим завтра.", "Повторим завтра."]
+    _entry(sid, "pr-russian-4", "Падежи")                                   # только входная проверка — заданий на повторение нет
+    view = weak_topics.view(connect(), _student(sid))
+    assert [(t["subject"], t["topic"], t["waiting"], t["gap"]) for t in view["topics"]] == [
+        ("math", "Доли", 1, False), ("russian", "Падежи", 0, True)]
+    assert view["waiting"] == 1
+    with closing(connect()) as conn, conn:
+        plan = primary.today_plan(conn, sid, 4)
+    assert [it["id"] for it in plan["items"] if it["why"] == "повтори"] == []   # срок не пришёл — в плане дня его нет
+
+    page = client.get("/family/child/%d" % sid).text
+    block = _block(page)
+    assert "Что стоит повторить" in block and block.count("<li>") == 2       # обе темы в блоке
+    assert "Математика · Доли — 1 задание ждёт повторения" in block
+    assert "Русский язык · Падежи — по входной проверке нужно разобраться" in block
+    assert block.count(DAY_PLAN_LINE) == 1                                  # строка одна, внутри блока: «придут», не «уже входят»
+    assert OLD_DAY_PLAN_LINE not in page
 
 
 def test_old_grade_reviews_are_not_shown_after_the_grade_changed(client, umedu):  # noqa: F811
@@ -198,6 +238,7 @@ def test_junior_path_has_the_same_block(client, umedu):  # noqa: F811
     page = client.get("/family/child/%d" % sid).text
     block = _block(page)
     assert "Младший путь" in page and "Что стоит повторить" in block
+    assert DAY_PLAN_LINE in block and OLD_DAY_PLAN_LINE not in page         # повтор есть — строка на месте
     assert "Математика · Натуральные числа и порядок действий — 1 задание ждёт повторения" in block
     assert "Русский язык · Обращение — по входной проверке нужно разобраться" in block
     assert "Запятая" not in block
@@ -285,6 +326,7 @@ def test_report_counts_one_waiting_task_and_cuts_long_lists(client, umedu):  # n
     page = client.get("/family/child/%d" % sid).text
     block = _block(page)
     assert block.count("<li>") == 6 and "Обыкновенные дроби" in block and "Части речи" in block   # на странице — все темы
+    assert DAY_PLAN_LINE in block and OLD_DAY_PLAN_LINE not in page         # повтор и тема только по входной проверке
 
 
 def test_report_escapes_topic_and_subject_titles():

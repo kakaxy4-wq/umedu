@@ -116,7 +116,7 @@ def _parent_ctx(conn, st, parent_id=None):
         jr = junior_mod.summary(conn, sid, st["grade"])
         school_title = "Младший путь"
         short = {"math": "математика", "geom": "геометрия", "phys": "физика", "chem": "химия",
-                 "russian": "русский", "inf": "информатика"}
+                 "russian": "русский", "inf": "информатика", "eng": "английский"}
         names = [short.get(s["id"], s["title"].lower()) for s in junior_mod.subjects_for(st["grade"])]
         if names:
             line = names[0].capitalize() + (", ".join([""] + names[1:-1]) + " и " + names[-1] if len(names) > 1 else "")

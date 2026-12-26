@@ -31,7 +31,7 @@ WRONG_IN_A_ROW = 2
 WORDS_PER_MINUTE = 130            # спокойное чтение с формулами; «Углубиться» в оценку не входит
 
 _SLUG = re.compile(r"^((?:oge|ege)-[a-z]+(?:-[a-z]+)?)-(\d{2})$")
-_JR_SLUG = re.compile(r"^jr-(math|rus|world|geom|chem|phys|inf)([3-8])-(\d{2})$")
+_JR_SLUG = re.compile(r"^jr-(math|rus|world|geom|chem|phys|eng|inf)([3-8])-(\d{2})$")
 
 
 # ---------------------------------------------------------------- markdown → безопасный HTML
@@ -257,7 +257,7 @@ def parse(path):
     m = _SLUG.match(path.stem)
     jr = _JR_SLUG.match(path.stem)
     if not m and not jr:
-        raise ValueError(f"{path.name}: имя должно быть вида oge-math-09.md или jr-math5-01.md / jr-geom8-01.md / jr-chem8-01.md / jr-world4-01.md")
+        raise ValueError(f"{path.name}: имя должно быть вида oge-math-09.md или jr-math5-01.md / jr-geom8-01.md / jr-chem8-01.md / jr-world4-01.md / jr-eng5-01.md")
     meta, body = _split(path.read_text(encoding="utf-8"))
     title, parts = _sections(body)
     missing = [k for k in REQUIRED if not parts.get(k)]

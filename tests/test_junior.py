@@ -49,6 +49,7 @@ def test_tasks_and_punctuation():
     expected[(8, "phys")] = 120  # «Нагревание и теплоёмкость» (jp8hc) + «Плавление, парообразование, топливо» (jp8ph) + «Электрический ток: заряд, сила тока, напряжение» (jp8cu) + «Закон Ома и соединение проводников» (jp8om) + «Работа и мощность тока, закон Джоуля–Ленца» (jp8pw) + «Световые явления» (jp8op)
     expected[(8, "russian")] = 144  # 24 старых + 20×6 новых тем синтаксиса
     expected[(6, "russian")] = 88  # 24 старых задания + 4 новые темы по 16 заданий
+    expected[(5, "eng")] = 24  # 4 темы по 6 заданий (1.6.41)
     assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:
@@ -631,7 +632,7 @@ _SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" role="img"
 def test_grade8_geom_subject_scaffold(monkeypatch):
     """Каркас геометрии 8 класса без заданий: предмет, id теории, subjects_for, проверка рисунков SVG."""
     from app import junior
-    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf"]
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng"]
     assert junior.SUBJECT_BY_ID["geom"]["title"] == "Геометрия"
     assert junior.exam_id_of(8, "geom") == "jr-geom-8"
     assert junior.exam_id_of(8, "russian") == "jr-rus-8" and junior.exam_id_of(5, "math") == "jr-math-5"
@@ -640,8 +641,8 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
     assert junior.theory_key_exists("jr-math-8", 1) and junior.theory_key_exists("jr-rus-8", 1)
     assert junior.theory_key_exists("jr-geom-8", 1)
     # в 5–6 геометрии нет; в 7 — физика дополнительно; в 8 геометрия появляется, когда есть задания
-    for grade in (5, 6):
-        assert [s["id"] for s in junior.subjects_for(grade)] == ["math", "russian"], grade
+    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
+    assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian"]
     assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian"]
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
 
@@ -686,15 +687,15 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
 def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
     """Каркас химии и физики 8 класса без заданий: предметы, id теории, subjects_for, теория и проверка."""
     from app import junior, theory
-    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf"]
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng"]
     assert (junior.SUBJECT_BY_ID["phys"]["title"], junior.SUBJECT_BY_ID["phys"]["emoji"]) == ("Физика", "⚡")
     assert (junior.SUBJECT_BY_ID["chem"]["title"], junior.SUBJECT_BY_ID["chem"]["emoji"]) == ("Химия", "🧪")
     assert junior.exam_id_of(8, "chem") == "jr-chem-8"
     assert junior.exam_id_of(8, "phys") == "jr-phys-8"
 
     # в 5–6 новых предметов нет; физика — в 7–8, химия/геометрия/информатика — в 8
-    for grade in (5, 6):
-        assert [s["id"] for s in junior.subjects_for(grade)] == ["math", "russian"], grade
+    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
+    assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian"]
     assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian"]
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
 
@@ -765,7 +766,7 @@ def test_grade8_quadrilaterals_block():
     assert junior.theory_key_exists("jr-geom-8", 1) and theory.get("jr-geom-8", 1)["topic"] == "Четырёхугольники"
     assert len({t["prompt"] for t in qd}) == 24 and len({t["accept"][0] for t in qd}) == 24
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
-    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian"]
+    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
     for t in qd:
         first = t["accept"][0]
         assert "expr" in t, t["id"]

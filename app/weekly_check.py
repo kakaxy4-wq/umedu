@@ -51,7 +51,7 @@ def _junior():
 def _subjects(grade):
     if grade in (3, 4):
         return primary.subjects_for(grade)
-    return _junior().subjects_for(grade)
+    return [s for s in _junior().subjects_for(grade) if s["id"] != "eng"]
 
 
 def title_for(grade):

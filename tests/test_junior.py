@@ -50,6 +50,7 @@ def test_tasks_and_punctuation():
     expected[(8, "russian")] = 144  # 24 старых + 20×6 новых тем синтаксиса
     expected[(6, "russian")] = 88  # 24 старых задания + 4 новые темы по 16 заданий
     expected[(5, "eng")] = 24  # 4 темы по 6 заданий (1.6.41)
+    expected[(6, "eng")] = 24  # 4 темы по 6 заданий (1.6.42)
     assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:
@@ -642,7 +643,7 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
     assert junior.theory_key_exists("jr-geom-8", 1)
     # в 5–6 геометрии нет; в 7 — физика дополнительно; в 8 геометрия появляется, когда есть задания
     assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
-    assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian"]
+    assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "eng"]
     assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian"]
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
 
@@ -695,7 +696,7 @@ def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
 
     # в 5–6 новых предметов нет; физика — в 7–8, химия/геометрия/информатика — в 8
     assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
-    assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian"]
+    assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "eng"]
     assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian"]
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf"]
 

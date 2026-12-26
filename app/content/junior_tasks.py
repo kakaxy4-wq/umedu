@@ -11,6 +11,7 @@ from .junior_math6 import make_tasks as math6_tasks
 from .junior_math7 import make_tasks as math7_tasks
 from .junior_phys7 import make_tasks as phys7_tasks
 from .junior_eng5 import make_tasks as eng5_tasks
+from .junior_eng6 import make_tasks as eng6_tasks
 from .junior_rus5 import make_tasks as rus5_tasks
 from .junior_rus6 import make_tasks as rus6_tasks
 from .junior_rus7 import make_tasks as rus7_tasks
@@ -4125,3 +4126,6 @@ TASKS.extend(phys7_tasks(_t))
 
 # Английский язык 5 класса (1.6.41): базовая грамматика
 TASKS.extend(eng5_tasks(_t))
+
+# Английский язык 6 класса (1.6.42): грамматика
+TASKS.extend(eng6_tasks(_t))

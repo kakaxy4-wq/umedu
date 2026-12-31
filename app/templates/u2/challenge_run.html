@@ -1,5 +1,5 @@
 {% extends "u2/base.html" %}
-{% from "u2/_icons.html" import subject_icon %}
+{% from "u2/_icons.html" import subject_icon, star_badge %}
 {% block title %}{{ p.title }}{% endblock %}
 {% block main_class %} u2-task-page{% endblock %}
 {% block content %}
@@ -25,7 +25,7 @@
   <p class="th-kicker">{{ subject_icon(it.subject) }} {{ it.subject_title }} · {{ it.topic }}</p>
   <div class="u2-card-head"><h2>Задание {{ loop.index }}</h2><span class="u2-chip {{ 'u2-chip-bad' if not it.ok }}">{{ 'верно' if it.ok else 'неверно' }}</span></div>
   {% if it.figure %}<figure class="jr-figure">{{ it.figure|safe }}</figure>{% endif %}
-  <p class="jr-prompt">{% for line in it.prompt.split(' / ') %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+  <p class="jr-prompt">{% if it.star %}{{ star_badge() }} {% endif %}{% for line in it.prompt.split(' / ') %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
   {% if it.truth_rows %}
   <table class="u2-table jr-truth">
     <caption>Таблица истинности</caption>
@@ -57,7 +57,7 @@
     <p class="th-kicker">{{ subject_icon(it.subject) }} {{ it.subject_title }} · {{ it.topic }}</p>
     <h2 id="ch-{{ loop.index }}">Задание {{ loop.index }}</h2>
     {% if it.figure %}<figure class="jr-figure">{{ it.figure|safe }}</figure>{% endif %}
-    <p class="jr-prompt">{% for line in it.prompt.split(' / ') %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+    <p class="jr-prompt">{% if it.star %}{{ star_badge() }} {% endif %}{% for line in it.prompt.split(' / ') %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
     {% if it.truth_rows %}
     <table class="u2-table jr-truth">
       <caption>Таблица истинности</caption>

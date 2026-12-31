@@ -71,5 +71,10 @@
 {%- endmacro %}
 
 {% macro star_icon() %}{{ ui_icon('star') }}{% endmacro %}
+{# «Задание со звёздочкой» — задание 3 класса верхнего уровня (primary.is_star). Текстовый маркер из условия
+   больше не показывается: его место заняла SVG-звезда (та же, что в полосе прогресса) с подписью. text=true —
+   подпись видна (экран задания, .jr-star.is-text); иначе значок круглый, подпись скрыта визуально и читается
+   через role="img" + aria-label (списки, план дня, итоги проверок, кабинет родителя). Текста задания внутри нет. #}
+{% macro star_badge(text=false) %}<span class="jr-star{{ ' is-text' if text else '' }}" title="Задание со звёздочкой"{% if not text %} role="img" aria-label="Задание со звёздочкой"{% endif %}>{{ star_icon() }}<span class="jr-star-text">Задание со звёздочкой</span></span>{% endmacro %}
 {% macro level_icon() %}{{ ui_icon('level') }}{% endmacro %}
 {% macro streak_icon() %}{{ ui_icon('streak') }}{% endmacro %}

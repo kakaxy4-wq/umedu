@@ -1,5 +1,6 @@
 {% extends "u2/base.html" %}
 {% from "_macros.html" import self_note %}
+{% from "u2/_icons.html" import star_badge %}
 {% block title %}Прогресс{% endblock %}
 {% block main_class %} two-col-page{% endblock %}
 {% block content %}
@@ -81,7 +82,7 @@
   {% set n = side.hint_stats.answers %}
   <p class="side-note">За {{ side.hint_stats.days }} дней подсказка была в {{ n }} {{ 'ответе' if n % 10 == 1 and n % 100 != 11 else 'ответах' }}{% if n %}: · с намёком {{ side.hint_stats.minimal }}, с полной {{ side.hint_stats.full }} · верных после подсказки {{ side.hint_stats.right }}{% endif %}.</p>
   {% for note in side.notes %}
-  <p class="side-thought"><b>{{ note.prompt }}</b><span class="aid-note">{{ note.text }}</span></p>
+  <p class="side-thought"><b>{% if note.star %}{{ star_badge() }} {% endif %}{{ note.prompt }}</b><span class="aid-note">{{ note.text }}</span></p>
   {% endfor %}
   {% if not side.notes %}<p class="side-note">Заметок «как думал» пока нет: поле есть под каждым заданием.</p>{% endif %}
 </section>

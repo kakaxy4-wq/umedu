@@ -1,5 +1,5 @@
 {% extends "u2/base.html" %}
-{% from "u2/_icons.html" import subject_icon %}
+{% from "u2/_icons.html" import subject_icon, star_badge %}
 {% from "u2/_aid.html" import hints_block, why_field %}
 {% block title %}{{ course.title }}{% endblock %}
 {# u2-task-page: декор новогодней темы приглушён (u2-themes.css). jr-retry — «Почти! Попробуй ещё раз» (первая
@@ -7,6 +7,10 @@
    прилипшая строка ответа не закрывала «Подсказку 2» (u2.css, 1.6.33). Класс на main, а не на .jr-task: над
    заданием есть строка темы, её отступы тоже уплотняем. #}
 {% block main_class %} two-col-page u2-task-page{% if res and res.retry %} jr-retry{% endif %}{% endblock %}
+{# 3 класс: строка об изменении уровня именно этой темы (primary.level_change) — только когда ответ его изменил:
+    повышение — зелёным, понижение — янтарным. Уровень тот же (верно с подсказкой, одиночная ошибка, повторная
+    отправка, предел 1 или 3) — строки нет. #}
+{% macro level_note() %}{% if res.topic_level %}<p class="jr-level-note {{ 'is-up' if res.topic_level.up else 'is-down' }}" role="status">{{ res.topic_level.text }}</p>{% endif %}{% endmacro %}
 {% block content %}
 <p class="u2-back"><a href="/u2/today">← Сегодня</a></p>
 <p class="jr-topic">{{ subject_icon(course.id) }} {{ task.topic }}</p>
@@ -26,8 +30,11 @@
 <blockquote class="jr-quote">{% for line in quote.lines %}<span class="jr-quote-line">{{ '«' if loop.first }}{{ line }}{{ '»' if loop.last }}</span>{% endfor %}</blockquote>
 <h1 class="u2-h1 jr-prompt after-quote{% if quote.question|length > 80 %} long{% endif %}">{{ quote.question }}</h1>
 {% else %}
-{# строки цитат в условии разделены « / » (как в учебнике) — показываем каждую строку с новой строки #}
-<h1 class="u2-h1 jr-prompt{% if task.prompt|length > 80 %} long{% endif %}">{% for line in task.prompt.split(' / ') %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</h1>
+{# строки цитат в условии разделены « / » (как в учебнике) — показываем каждую строку с новой строки.
+    Задание 3 класса со звёздочкой: условие приходит без текстового маркера из банка, в начале заголовка —
+    SVG-значок с видимой подписью (star_badge): пилюля высотой в строку, поэтому условие и компактная
+    раскладка после первой ошибки (раздел 1.6.33 в u2.css) не сдвигаются #}
+<h1 class="u2-h1 jr-prompt{% if task.prompt|length > 80 %} long{% endif %}">{% if task.star %}{{ star_badge(true) }} {% endif %}{% for line in task.prompt.split(' / ') %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</h1>
 {% endif %}
 {% if task.truth_rows %}
 <table class="u2-table jr-truth">
@@ -40,7 +47,7 @@
 <div class="col-side">
 {% if res and res.ok %}
 <section class="u2-card u2-res ok">
-  <h2>Верно!</h2>
+  <h2>Верно!</h2>{{ level_note() }}
   <p>{{ res.explain }}</p>
   {% if res.note %}<p class="u2-hint">{{ res.note }}</p>{% endif %}
   {% if res.offer and res.theory_url %}
@@ -53,7 +60,7 @@
 </section>
 {% elif res and res.retry %}
 <section class="jr-try">
-  <h2>Почти! Попробуй ещё раз</h2>
+  <h2>Почти! Попробуй ещё раз</h2>{{ level_note() }}
   {% if res.theory_url %}<a class="u2-btn ghost jr-try-theory" href="{{ res.theory_url }}">Открыть теорию</a>{% endif %}
 </section>
 {% elif res and res.reveal %}
@@ -61,7 +68,7 @@
   <h2>Пока не так</h2>
   <p>Правильный ответ: <b>{{ res.answer }}</b></p>
   <p>{{ res.explain }}</p>
-  {% if res.note %}<p class="u2-hint">{{ res.note }}</p>{% endif %}
+  {% if res.note %}<p class="u2-hint">{{ res.note }}</p>{% endif %}{{ level_note() }}
   {% if res.offer and res.theory_url %}
   <p class="th-offer">Две ошибки подряд, стоит разобрать тему. <a class="u2-btn" href="{{ res.theory_url }}">Разобраться</a></p>
   {% endif %}

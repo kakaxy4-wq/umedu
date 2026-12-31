@@ -5,7 +5,7 @@ from datetime import date
 
 from test_app import _fam_csrf, client  # noqa: F401
 from test_grade4 import _csrf, _kind, _student, _umedu
-from test_primary import _child
+from test_primary import _child, _freeze_second_quarter
 
 from app.content import curriculum
 
@@ -374,6 +374,7 @@ def test_grade4_rejects_grade3_topics(client, monkeypatch):  # noqa: F811
     from app import primary
     from app.db import connect
     _umedu(monkeypatch)
+    _freeze_second_quarter(monkeypatch)
     sid = _student(client, "yaromir4x3")
     csrf = _csrf(client.get("/u2/today").text)
     for subject, topic in (("math", "m3div"),                      # тема 3 класса

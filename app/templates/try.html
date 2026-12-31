@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "u2/_icons.html" import subject_icon %}
+{% from "u2/_icons.html" import subject_icon, star_badge %}
 {# Пробное задание для гостя (app/try_web.py): публичная страница, ничего не пишет в базу. В task лежит только условие
    (try_pool.public): правильного ответа и разбора в HTML нет, пока гость не отправил ответ. Форма несёт лишь класс,
    предмет и номер в наборе пробных заданий. Скрипты и стили странице не нужны — поэтому инлайн здесь ничего нет. #}
@@ -50,7 +50,7 @@
     {% if task.points %}<span class="try-points">{{ task.points }} {{ 'балл' if task.points == 1 else 'балла' }}</span>{% endif %}
     <span class="try-count">задание {{ index + 1 }} из {{ count }}</span></p>
   {% if task.label %}<h1 class="try-h1" id="try-task-h">{{ task.heading }}</h1>
-  {% else %}<h1 class="try-h1" id="try-task-h">{% for line in task.lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</h1>{% endif %}
+  {% else %}<h1 class="try-h1" id="try-task-h">{% if task.star %}{{ star_badge() }} {% endif %}{% for line in task.lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</h1>{% endif %}
   {% for para in task.paragraphs %}<p class="try-p">{{ para }}</p>{% endfor %}
 
   {% if res %}

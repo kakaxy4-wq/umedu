@@ -199,12 +199,12 @@ def _subject_title(grade, subject, mod):
 def _item_for_task(task, subject, subject_title):
     mod = primary if task.get("grade") in (3, 4) else _junior()
     pub = mod.public(task)
-    return {
+    item = {
         "id": task["id"],
         "subject": subject,
         "subject_title": subject_title,
         "topic": task.get("topic", ""),
-        "prompt": task.get("prompt", ""),
+        "prompt": primary.shown_prompt(task),     # без маркера звёздочки: значок рисует шаблон по star
         "choices": pub.get("choices") or [],
         "numeric": bool(pub.get("numeric")),
         "letter": bool(pub.get("letter")),
@@ -213,6 +213,9 @@ def _item_for_task(task, subject, subject_title):
         "answer": str((task.get("accept") or [""])[0]),
         "explain": task.get("explain") or "",
     }
+    if primary.is_star(task):
+        item["star"] = True
+    return item
 
 
 def _row_to_result(row):
@@ -232,7 +235,8 @@ def _row_to_result(row):
         "total": total,
         "need": need_for(total),
         "passed": bool(row["passed"]) if "passed" in row.keys() else passed(right, total),
-        "items": items,
+        # для показа: итоги до 1.6.47 хранят маркер «★ » в условии (primary.shown_item убирает его)
+        "items": [primary.shown_item(it) for it in items],
     }
 
 
@@ -305,6 +309,7 @@ def submit(conn, sid, st, today, answers):
             "ok": ok,
             "answer": item["answer"],
             "explain": item.get("explain") or "",
+            **({"star": True} if item.get("star") else {}),
         })
     now = config.now().isoformat(timespec="seconds")
     is_passed = 1 if passed(right, len(stored)) else 0

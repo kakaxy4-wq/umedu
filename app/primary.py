@@ -108,10 +108,51 @@ def base_task_count(grade, subject, topic):
 
 def public(task):
     numeric = not task["choices"] and all(re.fullmatch(r"\d+", a) for a in task["accept"])
-    return {"id": task["id"], "grade": task["grade"], "subject": task["subject"], "topic": task["topic"],
-            "prompt": task["prompt"], "choices": task["choices"], "numeric": numeric,
-            "hint": task.get("hint", ""),
-            "letter": not task["choices"] and not numeric and all(len(a) == 1 for a in task["accept"])}
+    out = {"id": task["id"], "grade": task["grade"], "subject": task["subject"], "topic": task["topic"],
+           "prompt": shown_prompt(task), "choices": task["choices"], "numeric": numeric,
+           "hint": task.get("hint", ""),
+           "letter": not task["choices"] and not numeric and all(len(a) == 1 for a in task["accept"])}
+    if is_star(task):
+        out["star"] = True      # шаблон рисует значок с подписью (u2/_icons.html, star_badge)
+    return out
+
+
+# ------------------------------------------------------------------ звёздочка задания (3 класс, уровень 3)
+# Банк хранит маркер в условии: "prompt": ("★ " if star else "") + prompt (app/content/primary_grade3._card).
+# Хранимые данные не меняем (банк, выданные слоты, итоги проверок, заметки): для показа маркер убирается,
+# а его место занимает SVG-значок с подписью «Задание со звёздочкой».
+STAR_MARK = "★ "
+STAR_LABEL = "Задание со звёздочкой"
+
+
+def is_star(task):
+    """Задание со звёздочкой — только задание 3 класса уровня 3, чьё условие начинается с маркера «★ ».
+    Звезда в середине текста, «☆» или другой символ в начале, маркер у задания другого класса или уровня —
+    не звёздочка задания: условие показываем как есть."""
+    return (task.get("grade") == 3 and task.get("level") == 3
+            and str(task.get("prompt") or "").startswith(STAR_MARK))
+
+
+def shown_prompt(task):
+    """Условие для показа — без маркера звёздочки (значок шаблон рисует по public(task)["star"])."""
+    prompt = str(task.get("prompt") or "")
+    return prompt[len(STAR_MARK):] if is_star(task) else prompt
+
+
+def shown_item(item, id_key="id"):
+    """Сохранённая запись с условием в item["prompt"] (итог недельной проверки или вызова недели, заметка
+    «как думал») — копия для показа: условие без маркера «★ » и с признаком star. У записей до 1.6.47 признака
+    нет, и маркер лежит в тексте: он считается звёздочкой задания, только если id ведёт к заданию 3 класса
+    уровня 3. Запись без star возвращается с прежним текстом."""
+    out = dict(item)
+    task_id = out.get(id_key)
+    task = get_task(task_id) if isinstance(task_id, str) and task_id else None
+    if not out.get("star") and task and is_star(task) and str(out.get("prompt") or "").startswith(STAR_MARK):
+        out["star"] = True
+    if out.get("star"):
+        out["star"] = True
+        out["prompt"] = str(out.get("prompt") or "").removeprefix(STAR_MARK)
+    return out
 
 
 def get_task(task_id):
@@ -791,9 +832,42 @@ def summary(conn, sid, grade):
         t = get_task(r["task_id"])
         if not t or t["grade"] != grade:
             continue
-        recent.append({"prompt": t["prompt"], "ok": bool(r["ok"]), "topic": t["topic"],
-                       "title": SUBJECT_BY_ID[t["subject"]]["title"]})
+        recent.append({"prompt": shown_prompt(t), "ok": bool(r["ok"]), "topic": t["topic"],
+                       "title": SUBJECT_BY_ID[t["subject"]]["title"], "star": is_star(t)})
     return {"subjects": subjects, "recent": recent}
+
+
+# ------------------------------------------------------------------ уровень темы (3 класс)
+def topic_level(conn, sid, grade, subject, title):
+    """Уровень темы (1–LEVEL_MAX) по журналу ответов; только у 3 класса — другим классам уровней тем нет (None)."""
+    if grade != 3:
+        return None
+    return primary_difficulty.history(conn, sid, subject)[title].level
+
+
+def level_text(level):
+    """Подпись уровня темы на карточках: «Уровень темы: 2 из 3» — не «Уровень 2»: так написан уровень опыта (XP)."""
+    return "Уровень темы: %d из %d" % (level, primary_difficulty.LEVEL_MAX)
+
+
+def level_change(conn, sid, grade, subject, title, before):
+    """Строка для экрана результата — только когда этот ответ изменил уровень именно этой темы:
+    {"text": …, "up": True} при повышении, {"text": …, "up": False} при понижении; уровень прежний,
+    класс не 3 или before неизвестен — None. before — уровень темы до ответа (topic_level до записи попытки)."""
+    after = topic_level(conn, sid, grade, subject, title)
+    if before is None or after is None or before == after:
+        return None
+    top = primary_difficulty.LEVEL_MAX
+    if after > before:
+        return {"text": "Уровень темы повышен: %d из %d" % (after, top), "up": True}
+    return {"text": "Уровень темы: %d из %d, потренируемся ещё" % (after, top), "up": False}
+
+
+def focus_level_text(conn, sid, grade, subject, focus):
+    """«Уровень темы: N из 3» темы, которую сейчас проходим (3 класс); другим классам и предмету без темы — None."""
+    if grade != 3 or not focus:
+        return None
+    return level_text(primary_difficulty.history(conn, sid, subject)[focus["title"]].level)
 
 
 def _quarter_title(quarter):
@@ -856,7 +930,9 @@ def school_view(conn, sid, grade, today=None):
         shown = _chips_quarter(quarters, focus)
         subjects.append({**subj, "focus": focus, "quarters": quarters,
                          "now": shown["topics"] if shown else [],
-                         "later": [q for q in quarters if q is not shown]})
+                         "later": [q for q in quarters if q is not shown],
+                         # 3 класс: уровень темы, которую сейчас проходим (другим классам — None, строки нет)
+                         "level_text": focus_level_text(conn, sid, grade, subj["id"], focus)})
     return {"program": dict(program), "quarter": quarter, "quarter_title": _quarter_title(quarter), "subjects": subjects}
 
 
@@ -873,6 +949,12 @@ def subject_view(conn, sid, grade, subject_id, today=None):
     titles = _topic_titles(focus) if focus else set()
     for g in grouped:
         g["current"] = g["topic"] in titles
+    if grade == 3:
+        # уровень каждой темы (1–3) — на карточке темы; у других классов уровней тем нет, ключей нет
+        levels = primary_difficulty.history(conn, sid, subject_id)
+        for g in grouped:
+            g["level"] = levels[g["topic"]].level
+            g["level_text"] = level_text(g["level"])
     has_current = any(g["current"] for g in grouped)
     if has_current:
         grouped.sort(key=lambda g: (not g["current"],))

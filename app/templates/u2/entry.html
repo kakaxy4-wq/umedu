@@ -1,5 +1,6 @@
 {% extends "u2/base.html" %}
 {% from "u2/_task.html" import task_body %}
+{% from "u2/_icons.html" import star_badge %}
 {% block title %}Входная проверка: {{ topic }}{% endblock %}
 {% block main_class %} u2-task-page{% endblock %}   {# декор новогодней темы приглушён (u2-themes.css) #}
 {% block content %}
@@ -9,12 +10,14 @@
 <section class="u2-card entry-result {{ res.status }}">
   <h2>{{ 'знаю' if res.status == 'know' else 'нужно разобраться' }}</h2>
   <p>Верно {{ res.right }} из {{ res.total }}</p>
+  {# 3 класс: успешная проверка повышает уровень темы — строка только когда он действительно изменился #}
+  {% if level %}<p class="jr-level-note {{ 'is-up' if level.up else 'is-down' }}" role="status">{{ level.text }}</p>{% endif %}
 </section>
 <h2 class="u2-h2">Разбор по вопросам</h2>
 {% for d in res.detail %}
 <section class="u2-card entry-question">
   <h3>Вопрос {{ loop.index }} · <span class="entry-{{ 'right' if d.ok else 'wrong' }}">{{ 'Верно' if d.ok else 'Неверно' }}</span></h3>
-  {% if oge %}{{ task_body(d.prompt, d.variant|default({})) }}{% else %}<p>{{ d.prompt }}</p>{% endif %}
+  {% if oge %}{{ task_body(d.prompt, d.variant|default({})) }}{% else %}<p>{% if d.star %}{{ star_badge() }} {% endif %}{{ d.prompt }}</p>{% endif %}
   <p>Твой ответ: {{ d.given or '—' }}</p>
   {% if not d.ok %}<p>Правильный ответ: <b>{{ d.answer }}</b></p><p>{{ d.explain }}</p>{% endif %}
 </section>
@@ -39,7 +42,7 @@
     <div id="{{ name }}-prompt">
       {% if oge %}{{ task_body(q.text, q.variant) }}{% else %}
       {% if q.figure %}{{ task_body([], {'svg': q.figure}) }}{% endif %}
-      <p>{{ q.prompt }}</p>
+      <p>{% if q.star %}{{ star_badge() }} {% endif %}{{ q.prompt }}</p>
       {% endif %}
     </div>
     {% if not oge and q.choices %}

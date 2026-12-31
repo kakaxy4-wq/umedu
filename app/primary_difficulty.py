@@ -9,6 +9,8 @@ from . import learn_aid
 from .content import primary_gen
 from .content.primary_tasks import TASKS
 
+LEVEL_MIN, LEVEL_MAX = 1, 3     # уровень темы 3 класса: три верных подряд — выше, две ошибки подряд — ниже
+
 
 @dataclass
 class TopicProgress:
@@ -23,10 +25,10 @@ class TopicProgress:
         else:
             self.streak = min(0, self.streak) - 1
         if self.streak == 3:
-            self.level = min(3, self.level + 1)
+            self.level = min(LEVEL_MAX, self.level + 1)
             self.streak = 0
         elif self.streak == -2:
-            self.level = max(1, self.level - 1)
+            self.level = max(LEVEL_MIN, self.level - 1)
             self.streak = 0
 
 

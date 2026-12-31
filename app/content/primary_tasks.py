@@ -6,6 +6,8 @@
 Ответ — первое значение `accept`. Варианты `choices` — кнопки.
 """
 
+from .primary_grade3 import TASKS as EXTRA_GRADE3
+
 
 def _t(tid, grade, subject, topic, prompt, accept, explain, choices=(), expr=None):
     row = {"id": tid, "grade": grade, "subject": subject, "topic": topic, "prompt": prompt,
@@ -488,3 +490,5 @@ for _row in TASKS:
     elif _row["id"] in HINTS_3:
         _row["hint"] = HINTS_3[_row["id"]]
 del _row
+
+TASKS.extend(EXTRA_GRADE3)

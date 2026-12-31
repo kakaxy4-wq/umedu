@@ -153,8 +153,9 @@ def test_grade4_more_reaches_reading_on_third_extra_slot(client, monkeypatch):  
     _umedu(monkeypatch)
     assert [primary._slot_subject(s, 4) for s in range(10)] == [
         "math", "russian", "reading", "world", "math", "russian", "reading", "math", "russian", "reading"]
+    # В «Ещё» 3 класса теперь участвуют все три предмета: математика → русский → окружающий мир
     assert [primary._slot_subject(s, 3) for s in range(7)] == [
-        "math", "russian", "world", "math", "russian", "math", "russian"]
+        "math", "russian", "world", "math", "russian", "world", "math"]
     sid = _student(client, "yaromir4more")
     # кнопка «Ещё» трижды: счётчик дополнительных слотов знает про четвёртый базовый слот 4 класса
     csrf = _csrf(client.get("/u2/today").text)

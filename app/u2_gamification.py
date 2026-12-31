@@ -102,6 +102,8 @@ def _mastered_school_keys(conn, sid):
 
 
 def _school_topic_total(grade, subject, topic):
+    if grade == 3:
+        return max(1, primary.base_task_count(grade, subject, topic))
     mod = primary if primary.tasks_for(grade, subject) else junior
     total = len([t for t in mod.tasks_for(grade, subject) if t["topic"] == topic])
     return max(total, 1)

@@ -107,19 +107,22 @@ def test_migrate_production_schema(tmp_path, monkeypatch):
             "entry_check", "hint_log", "thought_note", "u2_star_award", "u2_xp_event", "u2_parent_prize", "sqlite_sequence",
             "user_recovery_code", "parent_recovery_code", "school_assignment", "school_weekly_check", "school_challenge",
         }
-        assert {k: after[k] for k in before if k != "u2_prefs"} == {k: before[k] for k in before if k != "u2_prefs"}
+        unchanged = before.keys() - {"primary_attempt", "u2_prefs"}
+        assert {k: after[k] for k in unchanged} == {k: before[k] for k in unchanged}
+        assert after["primary_attempt"] == before["primary_attempt"] + [(6, "hint_level", "INTEGER", 0, None, 0)]
         assert after["u2_prefs"] == before["u2_prefs"] + [
             (2, "bg_theme", "TEXT", 1, "''", 0),
             (3, "reduce_motion", "INTEGER", 1, "0", 0),
         ]
-        assert [tuple(conn.execute(f"SELECT * FROM {t}").fetchone()) for t in ("users", "primary_attempt")] == legacy_rows
+        assert tuple(conn.execute("SELECT * FROM users").fetchone()) == legacy_rows[0]
+        assert tuple(conn.execute("SELECT * FROM primary_attempt").fetchone()) == (*legacy_rows[1], None)
         snapshot = list(conn.iterdump())
     init_db()
     with connect() as conn:
         assert list(conn.iterdump()) == snapshot
 
 
-@pytest.mark.parametrize("grade,mod,number", [(4, primary, 3), (8, junior, 2)])
+@pytest.mark.parametrize("grade,mod,number", [(3, primary, 3), (4, primary, 3), (8, junior, 2)])
 def test_school_entry_and_plan(client, grade, mod, number):
     _child(client, grade, f"aid{grade}", "Ученик")
     sid = sid_of(f"aid{grade}")

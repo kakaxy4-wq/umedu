@@ -38,7 +38,7 @@ def test_tasks_are_checkable_and_in_range():
     for grade in (3, 4):
         for subject in ("math", "russian", "world"):
             n = primary.counts()[(grade, subject)]
-            assert 20 <= n <= 40, (grade, subject, n)
+            assert n >= 20 and (grade == 3 or n <= 40), (grade, subject, n)
     assert "Падежи" not in topics[(3, "russian")]
     assert "Падежи" in topics[(4, "russian")]
     assert {"Таблица умножения", "Деление", "Периметр и площадь"} <= topics[(3, "math")]
@@ -112,7 +112,7 @@ def test_primary_student_path(client, monkeypatch):  # noqa: F811
     assert [r[0] for r in connect().execute(
         "SELECT ok FROM primary_attempt WHERE student_id = ? ORDER BY id", (row["id"],))] == [0, 0, 1]
     prog = client.get("/u2/progress").text
-    assert "1 из 26" in prog
+    assert "1 из 54" in prog
     me = client.get("/u2/me").text
     assert "Меняет родитель" in me and "Класс: 3" in me
     assert client.post("/u2/me/grade", data={"csrf": csrf, "grade": 4}).status_code == 403

@@ -359,7 +359,7 @@ def test_russian_in_plan_balance(client, monkeypatch):
         task = get_task(ru["id"])
         with conn:
             record(conn, sid, task, True, task["accept"][0])
-    assert seen_gen >= 5 and seen_static >= 5, "чередование генератора и статики по русскому"
+    assert seen_gen == 3 and seen_static == 27, "после трёх словарных слов открывается сложная статика"
 
 
 def test_today_plan_alternates_gen_and_static(client, monkeypatch):

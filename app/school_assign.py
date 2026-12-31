@@ -55,7 +55,7 @@ def _mod_for_grade(grade):
 
 def _topics(mod, grade, subject):
     """Темы предмета класса: темы банка в его порядке, у начальной школы дальше — темы видов генератора,
-    которых в статике нет (литературное чтение 4 класса целиком, «Порядок действий» 3 класса)."""
+    которых в статике нет (например, литературное чтение 4 класса)."""
     topics = learn_aid.topics_of(mod, grade, subject)
     if mod is primary:
         topics += [primary._GEN_TOPICS[k] for k in primary._GEN_KINDS.get((grade, subject), ())
@@ -157,7 +157,10 @@ def get_for_student(conn, sid, assignment_id):
 def target_for(mod, grade, subject, topic):
     """Сколько разных заданий темы нужно решить: три; в короткой теме — сколько в ней статических заданий;
     теме только из генератора хватает трёх."""
-    n = sum(1 for t in mod.tasks_for(grade, subject) if t["topic"] == topic)
+    if grade == 3:
+        n = primary.base_task_count(grade, subject, topic)
+    else:
+        n = sum(1 for t in mod.tasks_for(grade, subject) if t["topic"] == topic)
     return min(TARGET, n) if n else TARGET
 
 

@@ -1412,7 +1412,7 @@ def u2_primary_subject(subject_id: str, request: Request, conn=Depends(get_db), 
         raise HTTPException(404)
     view = mod.subject_view(conn, sid, st["grade"], subject_id)
     entry_info = {}
-    if user["role"] == "student" and st["grade"] >= 4:
+    if user["role"] == "student":
         grade = st["grade"]
         scope = learn_aid.school_scope(grade, subject_id, mod is primary)
         status = learn_aid.status_map(conn, sid, scope)
@@ -1520,13 +1520,13 @@ def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: s
                  **_aid_ctx(conn, user, st, mod, task, closed=reveal))
 
 
-# Входная проверка темы (школа: 4 и 5–8 классы)
+# Входная проверка темы (школа: 3–8 классы)
 def _entry_target(conn, user, subject_id, n):
     found = _school_student(conn, user)
     if not found:
         raise HTTPException(404)
     sid, st, mod = found
-    if st["grade"] < 4 or not _primary_subject_ok(mod, st, subject_id):
+    if not _primary_subject_ok(mod, st, subject_id):
         raise HTTPException(404)
     topics = learn_aid.topics_of(mod, st["grade"], subject_id)
     if not n.isdigit() or not 1 <= int(n) <= len(topics):
@@ -1601,9 +1601,12 @@ async def u2_entry_submit(subject_id: str, n: str, request: Request, conn=Depend
         return back(url)
     detail = [{"prompt": t["prompt"], "given": g, "ok": ok, "answer": t["accept"][0], "explain": t["explain"]}
               for t, g, ok in zip(tasks, given, oks)]
+    practice = tasks[0]
+    if st["grade"] == 3:
+        practice = primary.grade3_topic_task(conn, sid, subject_id, topic)
     return _page(request, conn, user, "subjects", "u2/entry.html", topic=topic, check_id=cid, items=[],
                  res={**out, "detail": detail, "theory_url": _entry_theory(mod, st, subject_id, topic),
-                      "practice_url": "/u2/p/%s/%s" % (subject_id, tasks[0]["id"])},
+                      "practice_url": "/u2/p/%s/%s" % (subject_id, practice["id"])},
                  action="", back_url="/u2/p/%s" % subject_id, course=mod.SUBJECT_BY_ID[subject_id], oge=False)
 
 

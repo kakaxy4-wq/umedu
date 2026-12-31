@@ -124,10 +124,14 @@ def entry_finish(conn, sid, check_id, oks, answers):
     total = len(oks)
     right = sum(1 for o in oks if o)
     status = "know" if total - right <= KNOW_MAX_WRONG else "gap"
+    # В 3 классе результат проверки и ответ в ту же секунду меняют уровень по очереди.
+    finished = _now()
+    if row["scope"] in ("pr-math-3", "pr-russian-3", "pr-world-3"):
+        finished = datetime.now().astimezone().isoformat(timespec="microseconds")
     cur = conn.execute(
         "UPDATE entry_check SET finished_at = ?, right_count = ?, total = ?, status = ?, answers = ? "
         "WHERE id = ? AND student_id = ? AND finished_at IS NULL AND status IS NOT ?",
-        (_now(), right, total, status, json.dumps([str(a)[:100] for a in answers], ensure_ascii=False), row["id"], sid, STALE))
+        (finished, right, total, status, json.dumps([str(a)[:100] for a in answers], ensure_ascii=False), row["id"], sid, STALE))
     if not cur.rowcount:
         return None
     return {"right": right, "total": total, "status": status}

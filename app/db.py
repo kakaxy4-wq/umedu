@@ -508,7 +508,8 @@ CREATE TABLE IF NOT EXISTS primary_attempt (
     task_id TEXT NOT NULL,
     ok INTEGER NOT NULL,
     given TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    hint_level INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_primary_attempt_student ON primary_attempt(student_id, id);
 -- интервальное повторение младших классов: ошибка — завтра, верный ответ по расписанию
@@ -984,6 +985,8 @@ def init_db():
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_users_teacher ON users(teacher_id)")
         _ensure_parent_columns(conn)
+        if "hint_level" not in _columns(conn, "primary_attempt"):
+            conn.execute("ALTER TABLE primary_attempt ADD COLUMN hint_level INTEGER")
         _ensure_prefs_columns(conn)   # на новой базе u2_prefs уже с колонками из SCHEMA; на старой v2 — добавляем
         if conn.execute("SELECT COUNT(*) FROM rewards").fetchone()[0] == 0:
             conn.executemany("INSERT INTO rewards (emoji, title, cost) VALUES (?, ?, ?)", DEFAULT_REWARDS)

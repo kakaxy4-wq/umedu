@@ -20,8 +20,6 @@ TOPICS = {
     "world": ["Земля и страна", "Живая и неживая природа", "Животные и растения", "Вода и воздух", "Человек",
               "Безопасность"],
 }
-# темы только у генератора — на странице предмета у них нет карточки, теория открывается из задания
-GEN_ONLY = {"math": "Порядок действий", "russian": "Словарные слова"}
 EXAM = {"math": "jr-math-3", "russian": "jr-rus-3", "world": "jr-world-3"}
 # виды генератора 3 класса → тема
 KINDS = {"math": {"mul": "Таблица умножения", "div": "Деление", "ord": "Порядок действий"},
@@ -41,10 +39,8 @@ def test_every_grade3_topic_has_verified_theory_with_matching_topic():
         assert eid == EXAM[subject]
         keys = primary.topic_keys(3, subject)
         assert list(keys) == topics and list(keys.values()) == list(range(1, len(topics) + 1)), subject
-        # темы статики идут по банку, темы только генератора — последними (у окружающего мира их нет)
         static = list(dict.fromkeys(t["topic"] for t in primary.tasks_for(3, subject)))
-        gen_only = [GEN_ONLY[subject]] if subject in GEN_ONLY else []
-        assert list(keys)[:len(static)] == static and list(keys)[len(static):] == gen_only
+        assert list(keys) == static
         assert theory.keys_for(eid) == set(keys.values())
         for topic, key in keys.items():
             item = theory.get(eid, key)
@@ -88,7 +84,7 @@ def test_grade3_subject_page_shows_learn_link_for_every_static_topic(client, mon
     _student(client, "th3subj", grade=3)
     for subject, topics in TOPICS.items():
         page = client.get("/u2/p/%s" % subject).text
-        static = [t for t in topics if t != GEN_ONLY.get(subject)]
+        static = topics
         assert page.count('aria-label="Разобраться: ') == len(static), subject
         for topic in static:
             assert 'aria-label="Разобраться: %s"' % topic in page, (subject, topic)
@@ -118,8 +114,8 @@ def test_grade3_learn_page_opens_for_grade3_only(client, monkeypatch):  # noqa: 
             assert state["seen"] and state["streak"] == 0
     # прочитанная теория отмечена на странице предмета
     math = client.get("/u2/p/math").text
-    assert math.count("Разобраться ✓") == 6 and math.count("Разобраться: ") == 6
-    assert "Теория прочитана" in math and "6 из 6" in _text(math)
+    assert math.count("Разобраться ✓") == 7 and math.count("Разобраться: ") == 7
+    assert "Теория прочитана" in math and "7 из 7" in _text(math)
     # несуществующие номера и чужие классы/предметы
     for bad in ("/u2/learn/jr-math-3/8", "/u2/learn/jr-world-3/x", "/u2/learn/jr-read-3/1", "/u2/learn/jr-math-4/1",
                 "/u2/learn/jr-math-5/1"):
@@ -163,7 +159,7 @@ def test_grade3_two_wrong_in_a_row_offers_theory_static_and_generated(client, mo
 # ------------------------------------------------------------------ 4. вторая подсказка
 def test_grade3_static_tasks_have_own_second_hint_without_answer():
     generic = {primary._HINT_NUM, primary._HINT_CHOICE, primary._HINT_LETTER, primary._HINT_TEXT}
-    tasks = primary.tasks_for(3)
+    tasks = [t for t in primary.tasks_for(3) if t["id"] in HINTS_3]
     assert len(tasks) == 76 and {t["id"] for t in tasks} == set(HINTS_3)
     assert [t["id"] for t in tasks] == ["m3-%02d" % n for n in range(1, 27)] + ["r3-%02d" % n for n in range(1, 27)] \
         + ["w3-%02d" % n for n in range(1, 25)]
@@ -220,8 +216,8 @@ def test_grade4_and_junior_grades_are_untouched():
         eid = "jr-%s-4" % slug
         assert all(theory.get(eid, key) for key in theory.keys_for(eid))
         assert not [it for it in theory.all_items().values() if it["exam_id"] == eid and "3 класс" in it["source"]]
-    # счёт «Верно N из M» и пробел входной проверки — как раньше: у 3 класса только статика, без входных проверок
-    assert primary.COUNT_GEN_GRADES == (4,) and primary.GAP_FIRST_GRADES == (3,)
+    # В счёт «Верно N из M» третьеклассника входит только статика.
+    assert primary.COUNT_GEN_GRADES == (4,)
     assert primary._totals(3, "math", {"m3-01", "gen-mul-6-7"})[0] == 1
     # 5–8 классы — теория младшего пути, как раньше
     assert primary.exam_id_of(5, "math") is None and not primary.theory_key_exists("jr-math-5", 1)

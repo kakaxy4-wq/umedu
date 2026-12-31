@@ -586,3 +586,8 @@ def test_student_today_uses_genitive_issuer_labels(client, umedu):  # noqa: F811
     p = client.get(f"/family/child/{sid}").text
     assert "От учителя" in p
     assert "От вас" in p
+
+
+def test_grade3_completed_short_assignment_keeps_its_target():
+    assert school_assign.target_for(primary, 3, "world", "Человек") == 2
+    assert school_assign.target_for(primary, 3, "russian", "Словарные слова") == 3

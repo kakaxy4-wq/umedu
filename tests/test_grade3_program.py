@@ -190,7 +190,7 @@ def test_grade3_student_selects_topics_and_plan_follows(client, monkeypatch):  #
     plan, _ = plan_and_practice("math")
     assert [(it["subject"], it["extra"]) for it in plan["items"]] == [("math", False), ("russian", False), ("world", False)]
     before = {it["subject"]: it["id"] for it in plan["items"]}
-    assert before["math"] == "m3-01" and not any(i.startswith("gen-") for i in before.values())   # без выбора — как раньше
+    assert before["math"] == "m3-01" and _kind(before["russian"]) == "rud"
 
     # тема с генератором: «Деление»
     r = client.post("/u2/today/focus", data={"csrf": csrf, "subject": "math", "topic": "m3div"},
@@ -199,7 +199,7 @@ def test_grade3_student_selects_topics_and_plan_follows(client, monkeypatch):  #
     assert primary.get_pref(connect(), sid, "topic_math") == "m3div"
     plan, task = plan_and_practice("math")
     math = next(it for it in plan["items"] if it["subject"] == "math")
-    assert _kind(math["id"]) == "div" and math["id"] != before["math"]        # нерешённое задание заменено
+    assert math["id"] == before["math"]  # план уже выдан
     assert _kind(task["id"]) == "div" and (task["grade"], task["subject"]) == (3, "math")
     assert primary.check(task, task["accept"][0])
     assert {it["subject"]: it["id"] for it in plan["items"] if it["subject"] != "math"} == {
@@ -222,8 +222,7 @@ def test_grade3_student_selects_topics_and_plan_follows(client, monkeypatch):  #
         assert primary.get_pref(connect(), sid, "topic_" + subject) == tid
         plan, task = plan_and_practice(subject)
         slot = next(it for it in plan["items"] if it["subject"] == subject)
-        assert slot["id"] != before[subject] and slot["topic"] == title, subject   # задание плана заменено
-        assert not slot["id"].startswith("gen-")
+        assert slot["id"] == before[subject]  # выбор меняет только будущие выдачи
         assert task["id"] in primary.BY_ID and (task["topic"], task["grade"], task["subject"]) == (title, 3, subject)
         assert primary.check(task, task["accept"][0])
         redirect = client.get("/u2/p/%s/practice" % subject, follow_redirects=False)
@@ -340,7 +339,7 @@ def test_grade3_parent_chooses_topic_and_student_sees_it(client, monkeypatch):  
     with connect() as conn:
         plan = primary.today_plan(conn, sid, 3)
     assert [(it["subject"], it["topic"]) for it in plan["items"]] == [
-        ("math", "Деление"), ("russian", "Состав слова"), ("world", "Вода и воздух")]
+        ("math", "Деление"), ("russian", "Словарные слова"), ("world", "Вода и воздух")]
 
 
 def test_grade3_rejects_foreign_topics_and_keeps_csrf(client, monkeypatch):  # noqa: F811

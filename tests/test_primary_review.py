@@ -84,9 +84,10 @@ def test_plan_prioritizes_due_review(kid):
     # срок ещё завтра — план показывает новое
     world = [x for x in today_plan(conn, sid, 3, day)["items"] if x["subject"] == "world"][0]
     assert world["why"] == "новое"
-    # срок наступил — план показывает то же задание «повтори»
+    # срок наступил — повтор попадёт в новый план, уже выданный сохранится
     conn.execute("UPDATE primary_review SET due = date('now', '-1 day') WHERE student_id = ?", (sid,))
-    world = [x for x in today_plan(conn, sid, 3, day)["items"] if x["subject"] == "world"][0]
+    assert today_plan(conn, sid, 3, day)["items"][2]["id"] == world["id"]
+    world = today_plan(conn, sid, 3, day + timedelta(days=1))["items"][2]
     assert world["id"] == "w3-01" and world["why"] == "повтори"
 
 

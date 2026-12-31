@@ -8,7 +8,7 @@
 и «Дальше» после ответа берут задания этой темы — у генератора её видов, а у темы
 только из статики (окружающий мир 3 класса) — у её статических заданий. Пока тему
 не выбрали, идёт тема по умолчанию: у 4 класса — первой темы текущей четверти,
-у 3 класса, где темы без четвертей, — первая в списке.
+у 3 класса — первой темы с новыми заданиями на уровне ученика.
 
 Литературное чтение есть только у 4 класса, статических заданий у него нет — только карточки
 генератора-банка (primary_lit_banks): поэтому цель дня 4 класса — 4 задания, а пустой статический
@@ -18,7 +18,7 @@ import ast
 import re
 from datetime import timedelta
 
-from . import config, game, learn_aid, theory
+from . import config, game, learn_aid, primary_difficulty, theory
 from .content import curriculum
 from .content.primary_gen import KINDS_BY_SUBJECT as _GEN_KINDS
 from .content.primary_gen import TOPICS as _GEN_TOPICS
@@ -99,6 +99,11 @@ def check(task, given):
 
 def tasks_for(grade, subject=None):
     return [t for t in TASKS if t["grade"] == grade and (subject is None or t["subject"] == subject)]
+
+
+def base_task_count(grade, subject, topic):
+    """Размер базового банка для прежних целей назначений и наград за тему."""
+    return sum(1 for t in tasks_for(grade, subject) if t["topic"] == topic and t.get("level", 1) == 1)
 
 
 def public(task):
@@ -205,12 +210,15 @@ def get_focus_topic(conn, sid, grade, subject, today=None):
     topic = curriculum.topic_by_id(get_pref(conn, sid, "topic_" + subject))
     if topic and topic["program"] == program and topic["grade"] == grade and topic["subject"] == subject:
         return topic
+    if grade == 3 and has_subject(grade, subject):
+        task, _ = _pick_grade3(conn, sid, subject)
+        return next(t for t in curriculum.topics_for(program, grade, subject) if t["title"] == task["topic"])
     return curriculum.default_topic(program, grade, subject, today)
 
 
 def set_focus(conn, sid, grade, subject, topic_id, today=None):
     """Выбрать тему предмета. False — тема не из программы/класса/предмета (в базу не пишем).
-    Нерешённые сегодня задания этого предмета в плане дня заменяются: они будут по новой теме.
+    В 3 классе выбор действует со следующей выдачи. В 4 классе заменяются нерешённые базовые слоты.
     Вызывать внутри `with conn`."""
     if subject not in TOPIC_SUBJECTS:
         return False
@@ -221,6 +229,8 @@ def set_focus(conn, sid, grade, subject, topic_id, today=None):
     if get_pref(conn, sid, "topic_" + subject) == topic["id"]:
         return True                                   # тема та же — план дня не трогаем
     set_pref(conn, sid, "topic_" + subject, topic["id"], grade=grade, program=topic["program"])
+    if grade == 3:
+        return True  # выбранная тема применяется к следующим выдачам, уже выданные слоты закреплены
     today = today or config.today()
     solved = _solved_on(conn, sid, today)
     day = today.isoformat()
@@ -233,7 +243,7 @@ def set_focus(conn, sid, grade, subject, topic_id, today=None):
 
 def switch_program(conn, sid, grade, program_id, today=None):
     """Сменить программу класса: только если она есть для этого класса. Темы и нерешённые
-    слоты сегодняшнего плана сбрасываются, чтобы не тащить выбор из другой программы.
+    слоты сегодняшнего плана 4 класса сбрасываются. В 3 классе выданный план сохраняется.
     UI переключателя пока нет (одна программа «Школа России») — функция нужна, когда
     появится Петерсон. Вызывать внутри `with conn`."""
     prog = curriculum.PROGRAMS.get(program_id)
@@ -245,6 +255,8 @@ def switch_program(conn, sid, grade, program_id, today=None):
         return False
     conn.execute("DELETE FROM primary_pref WHERE student_id = ? AND key IN (%s)" % ",".join("?" * len(_TOPIC_KEYS)),
                  (sid, *_TOPIC_KEYS))
+    if grade == 3:
+        return True  # выбранная тема применяется к следующим выдачам, уже выданные слоты закреплены
     today = today or config.today()
     solved = _solved_on(conn, sid, today)
     day = today.isoformat()
@@ -286,9 +298,8 @@ def _due_review(conn, sid, grade):
 
 
 DAY_GOAL = 3                                   # цель дня 3 класса; у 4 класса — day_goal(4), по числу его предметов
-# слоты «Ещё» чередуют математику и русский (у 4 класса ещё литературное чтение), окружающий мир
-# остаётся одним базовым слотом
-EXTRA_ORDER = {3: ("math", "russian"), 4: ("math", "russian", "reading")}
+# Слоты «Ещё» третьеклассника обходят все три предмета.
+EXTRA_ORDER = {3: ("math", "russian", "world"), 4: ("math", "russian", "reading")}
 
 
 def day_goal(grade):
@@ -337,9 +348,29 @@ def _repeat_card(grade, subject, recent):
     return _gen_random(grade, subject, recent, tries=30) or _gen_random(grade, subject, ())
 
 
-# 3 класс: тема по умолчанию — просто первая в списке (четвертей нет), поэтому без явного выбора план дня
-# идёт как раньше — сначала пробел входной проверки, потом чередование генератора и статики с предпочтением темы
-GAP_FIRST_GRADES = (3,)
+def _pick_grade3(conn, sid, subject, *, reserved=(), due=(), topic=None):
+    if topic is not None:
+        topics = [topic]
+    else:
+        topics = curriculum.topics_for(get_program(conn, sid, 3), 3, subject)
+        pref = get_pref(conn, sid, "topic_" + subject)
+        topic = next((t for t in topics if t["id"] == pref), None)
+        if topic:
+            topics = [topic]
+        else:
+            status = learn_aid.status_map(conn, sid, learn_aid.school_scope(3, subject, True))
+            topics.sort(key=lambda t: status.get(t["title"]) != "gap")
+    return primary_difficulty.pick(conn, sid, subject, topics, pinned=bool(topic), reserved=reserved, due=due)
+
+
+def grade3_topic_task(conn, sid, subject, title):
+    """Тренировка конкретной темы после её теории или входной проверки."""
+    topics = curriculum.topics_for(get_program(conn, sid, 3), 3, subject)
+    focus = next((t for t in topics if t["title"] == title), None)
+    if focus:
+        task, _ = _pick_grade3(conn, sid, subject, topic=focus)
+        return task
+    return None
 
 
 def _pick_subject(conn, sid, grade, subj, done, due, focus=None, strict=False):
@@ -354,6 +385,8 @@ def _pick_subject(conn, sid, grade, subj, done, due, focus=None, strict=False):
     Предмет без статики (литературное чтение) — только генератор: сначала виды темы, потом весь
     предмет; когда всё решено или было в последних попытках — повторяем любую карточку предмета
     кроме самых последних попыток. None — только если у предмета нет ни статики, ни генератора."""
+    if grade == 3:
+        return _pick_grade3(conn, sid, subj["id"], reserved=done, due=due, topic=focus if strict else None)
     pool = tasks_for(grade, subj["id"])
     rev = next((t for t in due if t["subject"] == subj["id"]), None)
     if rev:
@@ -383,7 +416,7 @@ def _pick_subject(conn, sid, grade, subj, done, due, focus=None, strict=False):
             return _topic_repeat(topic_static, blocked), "повтори"
     status = learn_aid.status_map(conn, sid, learn_aid.school_scope(grade, subj["id"], True))
     fresh_all = learn_aid.order_by_status([t for t in pool if t["id"] not in done], status)
-    if not focus or grade in GAP_FIRST_GRADES:
+    if not focus:
         gap = learn_aid.gap_first(fresh_all, status)   # входная проверка: тема с пробелом идёт раньше остальных
         if gap:
             return gap, "новое"
@@ -408,32 +441,40 @@ def _pick_subject(conn, sid, grade, subj, done, due, focus=None, strict=False):
 def _day_rows(conn, sid, grade, today, extra=0):
     """Задания дня фиксируются при первом заходе и не подменяются: базовые слоты (предметы класса,
     у 4 класса с литературным чтением) плюс extra слотов «Ещё» (по теме, которую сейчас проходим,
-    математика → русский → литературное чтение).
-    Смена темы (set_focus) убирает нерешённые сегодня задания предмета — их место займут новые."""
+    в порядке EXTRA_ORDER).
+    В 4 классе смена темы (set_focus) убирает нерешённые сегодня задания предмета — их место займут новые."""
     day = today.isoformat()
     goal = day_goal(grade)
     want = goal + max(0, int(extra))
     kept, stale = {}, []
     for r in conn.execute("SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ?", (sid, day)):
         t = get_task(r["task_id"])
-        if t and t["grade"] == grade and t["subject"] == _slot_subject(r["slot"], grade):
+        # Ранее «Ещё» 3 класса чередовало только два предмета. Сохраняем такие слоты.
+        if t and t["grade"] == grade and ((grade == 3 and r["slot"] >= goal)
+                                          or t["subject"] == _slot_subject(r["slot"], grade)):
             kept[r["slot"]] = t
         elif r["slot"] < want:
             stale.append(r["slot"])
     if all(s in kept for s in range(want)):
         return [kept[s] for s in range(want)]
-    done = _solved(conn, sid)
+    done = _solved(conn, sid) if grade != 3 else set()
     due = _due_review(conn, sid, grade)
     picks = []
+    reserved = {t["id"] for t in kept.values()}
+    solved_today = _solved_on(conn, sid, today) if grade == 3 else set()
     for slot in range(want):
         task = kept.get(slot)
         if task is None:
             subject = _slot_subject(slot, grade)
-            focus, chosen = _chosen_focus(conn, sid, grade, subject, today)
-            used = done | {p["id"] for p in picks}
-            rest_due = [d for d in due if d["id"] not in used]
-            task, _why = _pick_subject(conn, sid, grade, SUBJECT_BY_ID[subject], used, rest_due,
-                                       focus=focus, strict=chosen or slot >= goal)
+            if grade == 3:
+                rest_due = [d for d in due if d["id"] not in solved_today]
+                task, _ = _pick_subject(conn, sid, grade, SUBJECT_BY_ID[subject], reserved, rest_due)
+            else:
+                focus, chosen = _chosen_focus(conn, sid, grade, subject, today)
+                used = done | {p["id"] for p in picks}
+                rest_due = [d for d in due if d["id"] not in used]
+                task, _why = _pick_subject(conn, sid, grade, SUBJECT_BY_ID[subject], used, rest_due,
+                                           focus=focus, strict=chosen or slot >= goal)
             if not task:
                 break
             if slot in stale:
@@ -447,6 +488,7 @@ def _day_rows(conn, sid, grade, today, extra=0):
                     existing = get_task(row["task_id"])
                     if existing is not None:
                         task = existing
+        reserved.add(task["id"])
         picks.append(task)
     return picks
 
@@ -460,19 +502,22 @@ def _solved_on(conn, sid, today):
 
 def today_plan(conn, sid, grade, today=None, extra=0):
     """Карточки дня: базовые (цель дня — day_goal(grade): у 3 класса три, у 4 класса четыре, с литературным
-    чтением) и, после кнопки «Ещё», дополнительные по математике, русскому и (4 класс) литературному чтению.
+    чтением) и дополнительные слоты после кнопки «Ещё».
     Задания фиксируются на день: после верных ответов по цели день закрыт, новые задания не подставляются.
     Повторение по расписанию и генераторы учитываются при подборе, «готово» видно после верного ответа."""
     today = today or config.today()
     goal = day_goal(grade)
     solved_today = _solved_on(conn, sid, today)
-    due = _due_review(conn, sid, grade)
+    repeat_ids = {t["id"] for t in _due_review(conn, sid, grade)}
+    if grade == 3:
+        repeat_ids.update(r[0] for r in conn.execute(
+            "SELECT DISTINCT task_id FROM primary_attempt WHERE student_id = ?", (sid,)))
     out = []
     gap_status = {}
     for task in _day_rows(conn, sid, grade, today, extra=extra):
         subj = SUBJECT_BY_ID[task["subject"]]
         done = task["id"] in solved_today
-        why = "готово" if done else next(("повтори" for t in due if t["id"] == task["id"]), None)
+        why = "готово" if done else ("повтори" if task["id"] in repeat_ids else None)
         if why is None:
             gaps = gap_status.get(task["subject"])
             if gaps is None:
@@ -502,8 +547,11 @@ def practice_task(conn, sid, grade, subject_id, today=None):
     у темы только из статики — её задания), без ожидания повторения — оно приходит планом дня.
     Предмету без тем в этом классе — обычное новое задание."""
     subj = SUBJECT_BY_ID.get(subject_id)
-    if not subj:
+    if not subj or not has_subject(grade, subject_id):
         return None
+    if grade == 3:
+        task, _ = _pick_grade3(conn, sid, subject_id)
+        return task
     focus, _chosen = _chosen_focus(conn, sid, grade, subject_id, today)
     task, _why = _pick_subject(conn, sid, grade, subj, _solved(conn, sid), [], focus=focus, strict=True)
     return task
@@ -587,13 +635,11 @@ def hint_for(task):
 def groups(grade, subject, solved, seen=()):
     """Темы предмета: задания, счёт «решено из всего» (у 4 класса с заданиями генератора темы) и
     «Разобраться» — если у темы есть теория (3 и 4 классы; seen — номера уже открытой теории)."""
-    out = []
+    by_topic = {}
     for t in tasks_for(grade, subject):
         item = {**public(t), "done": t["id"] in solved}
-        if not out or out[-1]["topic"] != t["topic"]:
-            out.append({"topic": t["topic"], "tasks": [item]})
-        else:
-            out[-1]["tasks"].append(item)
+        by_topic.setdefault(t["topic"], []).append(item)
+    out = [{"topic": title, "tasks": items} for title, items in by_topic.items()]
     counts = _topic_counts(grade, subject, solved)
     eid, keys = exam_id_of(grade, subject), topic_keys(grade, subject)
     for g in out:
@@ -624,7 +670,7 @@ def exam_id_of(grade, subject):
 
 def topic_keys(grade, subject):
     """Тема → номер теории: темы статики в порядке банка, затем темы генератора, которых в статике нет
-    (3 класс: порядок действий, словарные слова; у русского 4 класса: словарные слова, окончания прилагательных,
+    (у русского 4 класса: словарные слова, окончания прилагательных,
     спряжение, местоимения, синтаксис)."""
     if not exam_id_of(grade, subject):
         return {}
@@ -673,6 +719,8 @@ def first_open_for_theory(conn, sid, grade, subject, key):
     topic = next((t for t, k in topic_keys(grade, subject).items() if k == int(key)), None)
     if topic is None:
         return None
+    if grade == 3:
+        return grade3_topic_task(conn, sid, subject, topic)
     done = _solved(conn, sid)
     pool = [t for t in tasks_for(grade, subject) if t["topic"] == topic]
     fresh = next((t for t in pool if t["id"] not in done), None)
@@ -845,6 +893,9 @@ def answer(conn, sid, task, given, why=""):
     ok = check(task, given)
     scope = learn_aid.school_scope(task["grade"], task["subject"], True)
     note = record(conn, sid, task, ok, given, scope=scope, why=why)
+    if task["grade"] == 3:
+        nxt, _ = _pick_grade3(conn, sid, task["subject"], reserved=(task["id"],))
+        return ok, nxt, note
     focus = get_focus_topic(conn, sid, task["grade"], task["subject"])
     nxt = next_open(task["grade"], task["subject"], task["id"], _solved(conn, sid),
                     focus=focus, exclude=_recent(conn, sid))
@@ -853,9 +904,12 @@ def answer(conn, sid, task, given, why=""):
 
 def record(conn, sid, task, ok, given, *, scope=None, why=""):
     """Пишет попытку и ведёт расписание повторения. Возвращает пометку ученику или None."""
-    conn.execute(
+    if task["grade"] == 3 and not scope:
+        scope = learn_aid.school_scope(3, task["subject"], True)
+    created = config.now().isoformat() if task["grade"] == 3 else game.now_iso()
+    attempt = conn.execute(
         "INSERT INTO primary_attempt (student_id, task_id, ok, given, created_at) VALUES (?, ?, ?, ?, ?)",
-        (sid, task["id"], 1 if ok else 0, str(given or "")[:200], game.now_iso()))
+        (sid, task["id"], 1 if ok else 0, str(given or "")[:200], created))
     level = 0
     if scope:
         # Первая ошибка оставляет подсказку открытой для второй попытки.
@@ -865,6 +919,8 @@ def record(conn, sid, task, ok, given, *, scope=None, why=""):
             level = learn_aid.hint_used(conn, sid, scope, task["id"])
         if why:
             learn_aid.note_save(conn, sid, scope, task["id"], why, ok, level, topic=task["topic"], prompt=task["prompt"])
+    if task["grade"] == 3:
+        conn.execute("UPDATE primary_attempt SET hint_level = ? WHERE id = ?", (level, attempt.lastrowid))
     row = conn.execute("SELECT box, due FROM primary_review WHERE student_id = ? AND task_id = ?",
                        (sid, task["id"])).fetchone()
     if not ok:
@@ -980,7 +1036,7 @@ def _validate():
             # где этого предмета нет
             if not n and (subj not in has or _bank_cards(grade, subj)):
                 continue
-            if not 20 <= n <= 40:
+            if n < 20 or (grade == 4 and n > 40):
                 raise RuntimeError("число заданий %s %s: %s" % (grade, subj, n))
 
 

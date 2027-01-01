@@ -12,6 +12,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
+from . import school_formats
 from . import teacher_lesson
 from . import theory
 from . import account, auth, certificates, challenge, config, family, junior, labs, learn_aid, oge_drill, perevod, primary, recovery, russian, weekly_check
@@ -1492,11 +1493,16 @@ def u2_primary_hint(subject_id: str, task_id: str, conn=Depends(get_db), user=De
     return back("/u2/p/%s/%s#hints" % (subject_id, task["id"]))
 
 
+async def _school_form(request: Request):
+    return await request.form()
+
+
 @router.post("/p/{subject_id}/{task_id}", response_class=HTMLResponse)
-def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: str = Form(""), why: str = Form(""),
-                      conn=Depends(get_db), user=Depends(auth.check_csrf)):
+def u2_primary_answer(subject_id: str, task_id: str, request: Request, why: str = Form(""),
+                      form=Depends(_school_form), conn=Depends(get_db), user=Depends(auth.check_csrf)):
     only_student(user)
     sid, st, task, mod = _primary_task(conn, user, subject_id, task_id)
+    answer = school_formats.form_answer(task, form, "answer", mod.norm)
     with conn:
         why = learn_aid.clean_text(why)
         # 3 класс: уровень темы до ответа — строка об изменении уровня только если этот ответ его изменил
@@ -1596,7 +1602,7 @@ async def u2_entry_submit(subject_id: str, n: str, request: Request, conn=Depend
     tasks = _entry_form_tasks(mod, st["grade"], subject_id, topic, form.get("items"))
     if not tasks:
         return back(url)
-    given = [str(form.get("a%d" % i, ""))[:100] for i in range(len(tasks))]
+    given = [school_formats.form_answer(t, form, f"a{i}", mod.norm)[:100] for i, t in enumerate(tasks)]
     oks = [mod.check(t, g) for t, g in zip(tasks, given)]
     with conn:
         learn_aid.close_stale(conn, sid)          # лениво: строка, оставшаяся открытой после старта, — «хвост»
@@ -1610,7 +1616,7 @@ async def u2_entry_submit(subject_id: str, n: str, request: Request, conn=Depend
     if not out:
         return back(url)
     detail = [{**({"star": True} if primary.is_star(t) else {}), "prompt": primary.shown_prompt(t),
-               "given": g, "ok": ok, "answer": t["accept"][0], "explain": t["explain"]}
+               "figure": mod.public(t).get("figure"), "given": g, "ok": ok, "answer": t["accept"][0], "explain": t["explain"]}
               for t, g, ok in zip(tasks, given, oks)]
     practice = tasks[0]
     if st["grade"] == 3:

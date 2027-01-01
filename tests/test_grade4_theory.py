@@ -101,11 +101,16 @@ def test_counter_counts_generated_tasks_capped_by_topic():
     counts = primary._topic_counts(4, "math", solved)
     assert counts["Многозначные числа"] == (3, 4)
     assert counts["Умножение и деление"] == (1, 5)
-    assert counts["Доли"] == (4, 4)
+    assert counts["Доли"] == (5, 5)            # в теме пять заданий: четыре прежних и картинка picture4-01
+    # предел — размер темы: пока решённых долей меньше, счёт точный; рисунок считается обычным заданием
+    shares = {"gen-frac-1-2-%d" % n for n in range(2, 6, 2)}
+    assert primary._topic_counts(4, "math", shares)["Доли"] == (2, 5)
+    assert primary._topic_counts(4, "math", shares | {"picture4-01"})["Доли"] == (3, 5)
     done, total = primary._totals(4, "math", solved)
     assert (done, total) == (sum(d for d, _ in counts.values()), len(primary.tasks_for(4, "math")))
-    # 3 класс считает как раньше — только статику
+    # 3 класс считает как раньше — только статику (задания новых форматов входят в неё)
     assert primary._totals(3, "math", {"m3-01", "gen-mul-6-7"})[0] == 1
+    assert primary._totals(3, "math", {"match3-01"}) == (1, len(primary.tasks_for(3, "math")))
     # литературное чтение 4 класса — по-прежнему карточки банка
     assert primary._totals(4, "reading", {"gen-lchron-0"})[0] == 1
 
@@ -120,6 +125,15 @@ def test_counter_on_pages_moves_after_generated_answer(client, monkeypatch):  # 
     client.post("/u2/p/math/%s" % task["id"], data={"csrf": csrf, "answer": "68 683"})
     assert "Верно 1 из %d" % total in _text(client.get("/u2/p/math").text)
     assert "1 из %d" % total in _text(client.get("/u2/subjects").text)
+    # задание нового формата — обычное задание темы: решённая картинка двигает счёт темы, предмета и «Уроков»
+    picture = primary.get_task("picture4-01")
+    client.post("/u2/p/math/%s" % picture["id"], data={"csrf": csrf, "answer": picture["accept"][0]})
+    page = client.get("/u2/p/math")
+    assert "Верно 2 из %d" % total in _text(page.text)
+    assert "2 из %d" % total in _text(client.get("/u2/subjects").text)
+    shares = next(g for g in page.context["view"]["groups"] if g["topic"] == picture["topic"])
+    assert (shares["done"], shares["total"]) == (1, 5)
+    assert next(t for t in shares["tasks"] if t["id"] == picture["id"])["done"]
 
 
 # ------------------------------------------------------------------ 3. вторая подсказка

@@ -123,10 +123,8 @@ def _preferred_topics(conn, sid, grade, subject, mod, today):
 
 
 def _subject_pool(grade, subject, mod, rng):
-    if mod is not primary:
-        return list(mod.tasks_for(grade, subject))
-    static = list(primary.tasks_for(grade, subject))
-    if static:
+    static = [t for t in mod.tasks_for(grade, subject) if not t.get("format")]
+    if static or mod is not primary:
         return static
     out, seen = [], set()
     for _ in range(60):
@@ -134,7 +132,8 @@ def _subject_pool(grade, subject, mod, rng):
         if not task:
             break
         seen.add(task["id"])
-        out.append(task)
+        if not task.get("format"):
+            out.append(task)
     return out
 
 

@@ -4,6 +4,7 @@
 Ответ — первое значение `accept`. Варианты `choices` — кнопки.
 Десятичные дроби принимаем и с запятой, и с точкой.
 """
+from .school_format_tasks import JUNIOR as FORMAT_TASKS
 from .bank_figures import FIGURES
 from .junior_inf8 import make_tasks as informatics_tasks
 from .junior_math5 import make_tasks as math5_tasks
@@ -4135,3 +4136,5 @@ TASKS.extend(eng6_tasks(_t))
 TASKS.extend(eng7_tasks(_t))
 # Английский язык 8 класса (1.6.44): грамматика
 TASKS.extend(eng8_tasks(_t))
+
+TASKS.extend(FORMAT_TASKS)

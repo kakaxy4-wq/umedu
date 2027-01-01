@@ -153,7 +153,7 @@ def theme_for(grade, today):
 
 
 def _pool_for(grade, subject, mod):
-    return list(mod.tasks_for(grade, subject))
+    return [t for t in mod.tasks_for(grade, subject) if not t.get("format")]
 
 
 def _topics_of(candidate):

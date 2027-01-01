@@ -1244,12 +1244,31 @@ html.u2 :is(a, button, summary, input, select, textarea, [tabindex], [contentedi
 .jr-star .ui-ico { width: 16px; height: 16px; }
 .jr-star:not(.is-text) { width: 24px; height: 24px; padding: 0; border-radius: 50%; justify-content: center; }
 .jr-star:not(.is-text) .jr-star-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.jr-level-chip { white-space: nowrap; }                                   /* «…: 1 из 3» не рвётся внутри чипа: чип переносится целиком */
+.u2-chip.jr-level-chip { white-space: nowrap; font: 600 15px/1.35 var(--body);
+  background: var(--color-surface-subtle); color: var(--color-link); }                                   /* «…: 1 из 3» не рвётся внутри чипа: чип переносится целиком */
 html.u2.junior .jr-topic-level { margin: -6px 0 14px; font: 600 15px/1.35 var(--body); color: var(--muted); }
 html.u2 .u2-main :is(.u2-card, .jr-try) p.jr-level-note { margin: 8px 0 0; font-weight: 700; }
 html.u2 .u2-main :is(.u2-card, .jr-try) p.jr-level-note.is-up { color: var(--good-fg); }
 html.u2 .u2-main :is(.u2-card, .jr-try) p.jr-level-note.is-down { color: var(--mid-fg); }
 html.u2 .u2-main .jr-try p.jr-level-note { flex: 1 1 100%; margin: 0; }   /* «Почти!» на телефоне: строка под заголовком */
+
+
+/* Вся карточка варианта нажимается, в том числе при переносе длинного текста. */
+.jr-choices, .jr-match, .jr-odd { display: grid; gap: 8px; }
+.jr-choice-label, .jr-match label { display: flex; align-items: center; gap: 12px; min-height: 48px;
+  padding: 10px 14px; border: 2px solid var(--line); border-radius: 16px;
+  background: var(--card); color: var(--text); font: 600 17px/1.35 var(--body); }
+.jr-choice-label { cursor: pointer; }
+.jr-choice-label input { flex: none; margin: 0; }
+.jr-choice-label span, .jr-match span { min-width: 0; overflow-wrap: anywhere; }
+.jr-choice-label:focus-within, .jr-choice-label:hover { border-color: var(--color-link); }
+.jr-match { margin-block: 12px; }
+.jr-match label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.jr-match select { width: 100%; min-width: 0; min-height: 44px; padding: 4px; font: inherit;
+  color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.jr-format-label { margin: 0 0 8px; color: var(--color-link); font-weight: 700; }
+.jr-odd { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block: 12px; }
+html.u2.junior .jr-odd .jr-choice { margin: 0; text-align: center; min-height: 56px; padding: 12px; }
 
 /* ===== 1.6.33: после первой ошибки на телефоне «Подсказка 2 · полная» видна целиком =====
    На 375×812 после первой ошибки («Почти! Попробуй ещё раз», main.jr-retry в jr_task.html) всё, что выше

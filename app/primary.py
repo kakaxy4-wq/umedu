@@ -18,6 +18,7 @@ import ast
 import re
 from datetime import timedelta
 
+from . import school_formats
 from . import config, game, learn_aid, primary_difficulty, theory
 from .content import curriculum
 from .content.primary_gen import KINDS_BY_SUBJECT as _GEN_KINDS
@@ -103,7 +104,8 @@ def tasks_for(grade, subject=None):
 
 def base_task_count(grade, subject, topic):
     """Размер базового банка для прежних целей назначений и наград за тему."""
-    return sum(1 for t in tasks_for(grade, subject) if t["topic"] == topic and t.get("level", 1) == 1)
+    return sum(1 for t in tasks_for(grade, subject) if t["topic"] == topic and t.get("level", 1) == 1
+               and not t.get("format"))
 
 
 def public(task):
@@ -114,6 +116,7 @@ def public(task):
            "letter": not task["choices"] and not numeric and all(len(a) == 1 for a in task["accept"])}
     if is_star(task):
         out["star"] = True      # шаблон рисует значок с подписью (u2/_icons.html, star_badge)
+    out.update(school_formats.public(task))
     return out
 
 
@@ -378,6 +381,15 @@ def _first_fresh(groups, done):
     return None
 
 
+def _next_format(topic_tasks, previous_id, skip):
+    """После обычного задания предложить ещё не решённые пары, карточки или рисунок той же темы."""
+    previous = get_task(previous_id)
+    if previous and not previous.get("format"):
+        return next((t for t in topic_tasks if t.get("format") and t["topic"] == previous["topic"]
+                     and t["id"] not in skip), None)
+    return None
+
+
 def _topic_repeat(tasks, blocked):
     """Повтор, когда в теме всё решено: задание не из последних попыток, если выбор есть."""
     return next((t for t in tasks if t["id"] not in blocked), tasks[0] if tasks else None)
@@ -428,15 +440,18 @@ def _pick_subject(conn, sid, grade, subj, done, due, focus=None, strict=False):
     кроме самых последних попыток. None — только если у предмета нет ни статики, ни генератора."""
     if grade == 3:
         return _pick_grade3(conn, sid, subj["id"], reserved=done, due=due, topic=focus if strict else None)
-    pool = tasks_for(grade, subj["id"])
-    rev = next((t for t in due if t["subject"] == subj["id"]), None)
+    pool = _course_tasks(grade, subj["id"])
+    rev = next((t for t in due if t["subject"] == subj["id"] and not t.get("format")), None)
     if rev:
         return rev, "повтори"
-    blocked = set(_recent(conn, sid))
+    recent = _recent(conn, sid)
+    blocked = set(recent)
     exclude = set(done) | blocked
     can_gen = _gen_has(grade, subj["id"])
     kinds = curriculum.kinds_for(focus) if focus else ()
     topic_static = [t for t in pool if focus and t["topic"] in _topic_titles(focus)]
+
+
 
     def gen_topic():
         return _gen_random(grade, subj["id"], exclude, kinds=kinds) if (kinds and can_gen) else None
@@ -675,10 +690,11 @@ def hint_for(task):
 
 def groups(grade, subject, solved, seen=()):
     """Темы предмета: задания, счёт «решено из всего» (у 4 класса с заданиями генератора темы) и
-    «Разобраться» — если у темы есть теория (3 и 4 классы; seen — номера уже открытой теории)."""
+    «Разобраться» — если у темы есть теория (3 и 4 классы; seen — номера уже открытой теории).
+    Новые форматы (пары/лишнее/картинка) есть в списке темы и считаются в прогрессе."""
     by_topic = {}
     for t in tasks_for(grade, subject):
-        item = {**public(t), "done": t["id"] in solved}
+        item = {**public(t), "done": t["id"] in solved, "format": t.get("format")}
         by_topic.setdefault(t["topic"], []).append(item)
     out = [{"topic": title, "tasks": items} for title, items in by_topic.items()]
     counts = _topic_counts(grade, subject, solved)
@@ -686,6 +702,8 @@ def groups(grade, subject, solved, seen=()):
     for g in out:
         g["done"], g["total"] = counts.get(g["topic"], (0, len(g["tasks"])))
         g["pct"] = round(100 * g["done"] / g["total"]) if g["total"] else 0
+        g["next_id"] = next((t["id"] for t in g["tasks"] if not t["done"]), g["tasks"][0]["id"])
+        g["state"] = "done" if g["done"] == g["total"] else "progress" if g["done"] else "new"
         key = keys.get(g["topic"])
         lesson = theory.get(eid, key) if eid and key else None
         g["theory"] = ({"href": "/u2/learn/%s/%s" % (eid, key), "seen": str(key) in seen,
@@ -798,20 +816,37 @@ def _gen_by_topic(solved, grade, subject):
     return out
 
 
-def _topic_counts(grade, subject, solved):
-    """Тема статики → (решено, всего). Всего — число статических заданий темы; у 4 класса решённые
-    задания генератора той же темы добавляются к решённым, но не больше, чем «всего»."""
+def _course_tasks(grade, subject=None):
+    """Базовые задания курса без дополнительных форматов для плана дня и цепочки 'Дальше'."""
+    return [t for t in tasks_for(grade, subject) if not t.get("format")]
+
+
+def _topic_counts(grade, subject, solved, pool=None):
+    """Тема статики → (решено, всего). Всего — все задания темы, новых форматов (пары, лишнее, картинка)
+    в том числе: они открываются из списка темы и считаются как обычные задания. У 4 класса решённые
+    задания генератора той же темы добавляются к решённым, но не больше, чем «всего». pool — считать эти
+    задания вместо всех заданий предмета."""
     gen = _gen_by_topic(solved, grade, subject) if grade in COUNT_GEN_GRADES else {}
     raw = {}
-    for t in tasks_for(grade, subject):
+    for t in tasks_for(grade, subject) if pool is None else pool:
         d, n = raw.get(t["topic"], (0, 0))
         raw[t["topic"]] = (d + (t["id"] in solved), n + 1)
     return {topic: (min(n, d + gen.get(topic, 0)), n) for topic, (d, n) in raw.items()}
 
 
+def course_counts(grade, subject, solved):
+    """Тема → (решено, всего) по обычным заданиям темы, без новых форматов: так «Верно N из M» считал тему
+    до 1.6.48, и по этому счёту слабая тема родителя закрыта (app/weak_topics.py) — ученик, отработавший тему
+    до появления пар, «лишнего» и картинки, не получает её в слабые снова. У 4 класса решённые задания генератора
+    темы идут в счёт так же, как в счётчике страницы; у темы только из заданий новых форматов — все её задания."""
+    every = _topic_counts(grade, subject, solved)
+    base = _topic_counts(grade, subject, solved, _course_tasks(grade, subject))
+    return {**every, **base}
+
+
 def _totals(grade, subject, solved):
-    """(решено, всего) предмета: статические задания (у 4 класса — с заданиями генератора их тем) плюс
-    карточки генератора-банка, если он есть."""
+    """(решено, всего) предмета — те же задания, что в счёте тем: вся статика, новых форматов в том числе
+    (у 4 класса — с заданиями генератора их тем), плюс карточки генератора-банка, если он есть."""
     pool = tasks_for(grade, subject)
     done = sum(d for d, _n in _topic_counts(grade, subject, solved).values())
     cards = _bank_cards(grade, subject)
@@ -1044,8 +1079,12 @@ def next_open(grade, subject, current_id, solved, focus=None, exclude=()):
     skip = solved | set(exclude or ())
     kinds = curriculum.kinds_for(focus) if focus else ()
     pool = tasks_for(grade, subject)
+    topic_pool = [t for t in pool if t["topic"] in _topic_titles(focus)] if focus else pool
+    if grade == 4:
+        varied = _next_format(topic_pool, current_id, skip)
+        if varied:
+            return varied
     if focus and not kinds:
-        topic_pool = [t for t in pool if t["topic"] in _topic_titles(focus)]
         return _topic_next(topic_pool, current_id, solved, set(exclude or ()))
     if current_id.startswith("gen-") or kinds:
         nxt = _gen_random(grade, subject, skip, tries=6, kinds=kinds or None)
@@ -1094,6 +1133,7 @@ def _validate():
     for t in TASKS:
         if t["grade"] not in (3, 4) or t["subject"] not in SUBJECT_BY_ID:
             raise RuntimeError(t["id"])
+        school_formats.validate(t, norm)
         if not t["prompt"] or not t["explain"] or not t["accept"]:
             raise RuntimeError(t["id"])
         if t["choices"] and t["accept"][0] not in t["choices"]:

@@ -103,7 +103,7 @@ def pick(conn, sid, subject, topics, *, pinned=False, reserved=(), due=()):
         title = topic["title"]
         state = progress[title]
         cards = [t for t in STATIC.values() if t["subject"] == subject and t["topic"] == title]
-        pool = [t["id"] for t in cards if t.get("level", 1) == state.level]
+        pool = [t["id"] for t in cards if t.get("level", 1) == state.level and not t.get("format")]
         fresh = [tid for tid in pool if tid not in state.last_seen and tid not in reserved]
         if state.level == 1 and topic["kinds"]:
             variants = [tid for kind in topic["kinds"] for tid in GENERATED[kind]]
@@ -118,7 +118,7 @@ def pick(conn, sid, subject, topics, *, pinned=False, reserved=(), due=()):
             # На верхнем уровне в теме одна задача со звездой. Между её повторами
             # закрепляем другие открытые задачи этой темы.
             if len(pool) == 1:
-                pool.extend(t["id"] for t in cards if t.get("level", 1) == state.level - 1)
+                pool.extend(t["id"] for t in cards if t.get("level", 1) == state.level - 1 and not t.get("format"))
             repeat_pool = [(tid, state.last_seen.get(tid, 0)) for tid in pool]
 
     if repeat_pool:

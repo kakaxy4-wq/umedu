@@ -1,0 +1,16 @@
+{% macro format_label(task) -%}
+{% if task.format %}<p class="jr-format-label">{{ {'match': 'Соедини пары', 'odd': 'Найди лишнее', 'picture': 'Задание по картинке'}[task.format] }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro match_fields(task, name) -%}
+<div class="jr-match">
+  {% for left in task.left %}
+  <label><span>{{ left }}</span>
+    <select name="{{ name }}_{{ loop.index0 }}" required>
+      <option value="">Выбери пару</option>
+      {% for option in task.options %}<option value="{{ option }}">{{ option }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endfor %}
+</div>
+{%- endmacro %}

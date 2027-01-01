@@ -35,7 +35,7 @@ BANKS собирается строго в порядке SECTION_TITLES (пор
     не используйте её; лучше вопрос об авторе, жанре или главном герое, чем сомнительная деталь.
 """
 
-TYPES = ("text", "author", "genre", "hero", "word", "moral", "order")
+TYPES = ("text", "author", "genre", "hero", "word", "moral", "order", "odd")
 
 # вид (раздел учебника) → название раздела; порядок — как в учебнике, по четвертям
 SECTION_TITLES = {
@@ -374,8 +374,9 @@ def _validate():
                                "вопросов: %s" % kind)
         positions = set()
         for qtype, prompt, choices, answer, hint, explain in bank:
-            if (qtype not in TYPES or len(choices) != 3 or answer not in choices
-                    or len({_key(c) for c in choices}) != 3):
+            count = 4 if qtype == "odd" else 3
+            if (qtype not in TYPES or len(choices) != count or answer not in choices
+                    or len({_key(c) for c in choices}) != count):
                 raise RuntimeError("карточка с ошибкой в кнопках или виде вопроса: " + prompt)
             if (not prompt or not hint or not explain or _key(answer) not in _key(explain)
                     or _key(answer) in _key(hint)):

@@ -53,6 +53,8 @@ def test_tasks_and_punctuation():
     expected[(6, "eng")] = 24  # 4 темы по 6 заданий (1.6.42)
     expected[(7, "eng")] = 24  # 4 темы по 6 заданий (1.6.43)
     expected[(8, "eng")] = 24  # 4 темы по 6 заданий (1.6.44)
+    for grade in (5, 6, 7, 8):
+        expected[grade, "math"] += 3  # пары, лишнее и рисунок
     assert junior.counts() == expected
     topics = {}
     for t in junior.TASKS:

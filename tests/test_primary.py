@@ -128,7 +128,7 @@ def test_primary_student_path(client, monkeypatch):  # noqa: F811
     assert [r[0] for r in connect().execute(
         "SELECT ok FROM primary_attempt WHERE student_id = ? ORDER BY id", (row["id"],))] == [0, 0, 1]
     prog = client.get("/u2/progress").text
-    assert "1 из 54" in prog
+    assert "1 из 59" in prog    # 54 задания математики 3 класса и пять заданий новых форматов (1.6.48)
     me = client.get("/u2/me").text
     assert "Меняет родитель" in me and "Класс: 3" in me
     assert client.post("/u2/me/grade", data={"csrf": csrf, "grade": 4}).status_code == 403

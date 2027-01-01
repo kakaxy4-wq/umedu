@@ -13,15 +13,18 @@
    поэтому тема «ждёт повторения», а когда ребёнок её выравнивает, уходит из списка сама.
 2. Последняя сданная входная проверка темы (entry_check, школьные темы 4–8 классов) с итогом
    «нужно разобраться». Признак снимается, когда проверку пересдали с итогом «знаю» или когда тема
-   отработана — решены все её задания, как это считает страница предмета.
+   отработана — решены все её обычные задания (у 4 класса задания генератора темы идут в счёт), как
+   считала страница предмета до 1.6.48. Задания новых форматов (пары, «лишнее», картинка) — дополнительные:
+   на странице предмета они в счётчике темы вместе с обычными, а слабую тему закрывают обычные — отработанная
+   раньше тема не становится слабой снова, и одних новых форматов для закрытия мало.
 
 Одна ошибка на задании — не слабая тема: возможно, ребёнок тут же исправился на второй попытке.
 Оценок, процентов и сравнений с другими детьми нет — только темы и что ждёт повторения. Ответов
 и входных проверок ещё не было — блока на странице нет; они есть, а слабых тем нет — одна спокойная строка.
 
 Новых таблиц нет: считаем по primary_attempt, primary_review, entry_check и темам заданий
-(primary.get_task / junior.get_task). Экзаменационный путь (ОГЭ, ЕГЭ) здесь не показывается — у него
-свои карточки прогноза и слабых номеров.
+(primary.get_task / junior.get_task, счёт тем без новых форматов — course_counts). Экзаменационный путь
+(ОГЭ, ЕГЭ) здесь не показывается — у него свои карточки прогноза и слабых номеров.
 """
 from . import junior, learn_aid, primary, students
 
@@ -78,7 +81,8 @@ def _waiting(conn, sid, mod, grade):
 
 
 def _gaps(conn, sid, mod, grade, subject_id, is_primary):
-    """Темы предмета, где последняя входная проверка — «нужно разобраться», и тема ещё не отработана."""
+    """Темы предмета, где последняя входная проверка — «нужно разобраться», а обычные задания темы решены
+    ещё не все (mod.course_counts — тот же счёт темы, что до заданий новых форматов 1.6.48)."""
     scope = learn_aid.school_scope(grade, subject_id, is_primary)
     status = {r[0]: r[1] for r in conn.execute(
         "SELECT topic, status FROM entry_check WHERE student_id = ? AND scope = ? AND finished_at IS NOT NULL "
@@ -87,9 +91,9 @@ def _gaps(conn, sid, mod, grade, subject_id, is_primary):
     if not bad:
         return set()
     known = set(learn_aid.topics_of(mod, grade, subject_id))
-    groups = {g["topic"]: g for g in mod.subject_view(conn, sid, grade, subject_id)["groups"]}
+    counts = mod.course_counts(grade, subject_id, mod._solved(conn, sid))
     return {(subject_id, t) for t in bad
-            if t in known and not (groups[t]["total"] and groups[t]["done"] >= groups[t]["total"])}
+            if t in known and not (counts[t][1] and counts[t][0] >= counts[t][1])}
 
 
 def _has_data(conn, sid, scopes):

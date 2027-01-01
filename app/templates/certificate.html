@@ -43,26 +43,37 @@
   .c-foot .sign { text-align: center; min-width: 70mm; }
   .c-foot .line { border-top: .4mm solid #1d1838; padding-top: 1.5mm; color: #6b6690; font-size: 3.6mm; }
   .c-foot .who { font-weight: 700; margin-bottom: 1mm; }
+  @media screen and (max-width: 700px) {
+    .challenge-sheet { width: 100%; height: auto; padding: 8px; zoom: 1 !important; }
+    .challenge-sheet .frame { padding: 20px 12px; border-width: 4px; }
+    .challenge-sheet .c-main { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+    .challenge-sheet .c-heading { font-size: 32px; }
+    .challenge-sheet .c-name { font-size: 26px; padding-inline: 0; }
+    .challenge-sheet .c-given, .challenge-sheet .c-reason { font-size: 18px; }
+    .challenge-sheet .c-foot { flex-wrap: wrap; justify-content: center; gap: 16px; }
+    .challenge-sheet .sign { min-width: 0; }
+  }
+  .c-emoji svg { width: 1em; height: 1em; color: #875300; }
   @media print {
     html, body { background: #fff; }
     .cert-tools { display: none; }
     .sheet-wrap { padding: 0; overflow: visible; }
-    .sheet { box-shadow: none; margin: 0; }
+    .sheet { zoom: 1 !important; box-shadow: none; margin: 0; }
   }
 </style>
 </head>
 <body>
 <div class="cert-tools">
-  <button class="btn" data-print>🖨️ Печать / сохранить PDF</button>
+  <button class="btn" data-print>Печать / сохранить PDF</button>
   <a class="btn btn-ghost" href="{{ back_url or ('/u2/challenge' if cert.kind == 'challenge' else '/certificates') }}">{% if cert.kind == 'challenge' %}← К вызову недели{% else %}← Все сертификаты{% endif %}</a>
   <span class="muted">В настройках печати: альбомная ориентация, поля — «нет», включить фон.</span>
 </div>
 <div class="sheet-wrap">
-  <div class="sheet sheet-fit">
+  <div class="sheet sheet-fit{% if cert.kind == 'challenge' %} challenge-sheet{% endif %}">
     <div class="frame">
       <div class="c-main">
       <div class="c-site">{% if cert.kind == 'challenge' %}{{ site_name }}{% else %}🐍 {{ site_name }} · курс Python{% endif %}</div>
-      <div class="c-emoji">{{ cert.emoji }}</div>
+      <div class="c-emoji">{% if cert.kind == 'challenge' %}{% from "u2/_icons.html" import star_icon %}{{ star_icon() }}{% else %}{{ cert.emoji }}{% endif %}</div>
       <h1 class="c-heading">{{ cert.heading }}</h1>
       <div class="c-given">{{ 'награждается' if cert.kind in ('custom', 'challenge') else 'выдан' }}</div>
       <p class="c-name">{{ holder }}</p>

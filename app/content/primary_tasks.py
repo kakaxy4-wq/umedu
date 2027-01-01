@@ -6,6 +6,7 @@
 Ответ — первое значение `accept`. Варианты `choices` — кнопки.
 """
 
+from .school_format_tasks import PRIMARY as FORMAT_TASKS
 from .primary_grade3 import TASKS as EXTRA_GRADE3
 
 
@@ -492,3 +493,5 @@ for _row in TASKS:
 del _row
 
 TASKS.extend(EXTRA_GRADE3)
+
+TASKS.extend(FORMAT_TASKS)

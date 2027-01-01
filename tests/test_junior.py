@@ -53,6 +53,7 @@ def test_tasks_and_punctuation():
     expected[(6, "eng")] = 24  # 4 темы по 6 заданий (1.6.42)
     expected[(7, "eng")] = 24  # 4 темы по 6 заданий (1.6.43)
     expected[(8, "eng")] = 24  # 4 темы по 6 заданий (1.6.44)
+    expected[(5, "bio")] = 24  # 4 темы по 6 заданий (1.6.49)
     for grade in (5, 6, 7, 8):
         expected[grade, "math"] += 3  # пары, лишнее и рисунок
     assert junior.counts() == expected
@@ -637,7 +638,7 @@ _SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" role="img"
 def test_grade8_geom_subject_scaffold(monkeypatch):
     """Каркас геометрии 8 класса без заданий: предмет, id теории, subjects_for, проверка рисунков SVG."""
     from app import junior
-    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng"]
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng", "bio"]
     assert junior.SUBJECT_BY_ID["geom"]["title"] == "Геометрия"
     assert junior.exam_id_of(8, "geom") == "jr-geom-8"
     assert junior.exam_id_of(8, "russian") == "jr-rus-8" and junior.exam_id_of(5, "math") == "jr-math-5"
@@ -645,8 +646,8 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
     assert not junior.theory_key_exists("jr-foo-8", 1) and not junior.theory_key_exists("jr-geom-9", 1)
     assert junior.theory_key_exists("jr-math-8", 1) and junior.theory_key_exists("jr-rus-8", 1)
     assert junior.theory_key_exists("jr-geom-8", 1)
-    # в 5–6 геометрии нет; в 7 — физика дополнительно; в 8 геометрия появляется, когда есть задания
-    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
+    # в 5–6 геометрии нет; в 5 — биология, в 7 — физика дополнительно; в 8 геометрия появляется, когда есть задания
+    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng", "bio"]
     assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "eng"]
     assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "eng"]
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf", "eng"]
@@ -692,14 +693,14 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
 def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
     """Каркас химии и физики 8 класса без заданий: предметы, id теории, subjects_for, теория и проверка."""
     from app import junior, theory
-    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng"]
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng", "bio"]
     assert (junior.SUBJECT_BY_ID["phys"]["title"], junior.SUBJECT_BY_ID["phys"]["emoji"]) == ("Физика", "⚡")
     assert (junior.SUBJECT_BY_ID["chem"]["title"], junior.SUBJECT_BY_ID["chem"]["emoji"]) == ("Химия", "🧪")
     assert junior.exam_id_of(8, "chem") == "jr-chem-8"
     assert junior.exam_id_of(8, "phys") == "jr-phys-8"
 
-    # в 5–6 новых предметов нет; физика — в 7–8, химия/геометрия/информатика — в 8
-    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
+    # в 5–6 новых предметов нет; биология — в 5, физика — в 7–8, химия/геометрия/информатика — в 8
+    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng", "bio"]
     assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "eng"]
     assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "eng"]
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf", "eng"]
@@ -732,7 +733,7 @@ def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         theory.parse(tmp_path / "jr-chem9-01.md")
     with pytest.raises(ValueError):
-        theory.parse(tmp_path / "jr-bio8-01.md")
+        theory.parse(tmp_path / "jr-hist8-01.md")
 
     # _validate: chem/inf — только 8 класс, phys — 7–8 класс, и целые темы по 20; пусто — норма
     original = junior.TASKS
@@ -771,7 +772,7 @@ def test_grade8_quadrilaterals_block():
     assert junior.theory_key_exists("jr-geom-8", 1) and theory.get("jr-geom-8", 1)["topic"] == "Четырёхугольники"
     assert len({t["prompt"] for t in qd}) == 24 and len({t["accept"][0] for t in qd}) == 24
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf", "eng"]
-    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
+    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng", "bio"]
     for t in qd:
         first = t["accept"][0]
         assert "expr" in t, t["id"]

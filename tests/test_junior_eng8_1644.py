@@ -41,7 +41,7 @@ def _csrf(page):
 def test_grade8_english_subject_topics_and_theory(client, monkeypatch):  # noqa: F811
     _umedu(monkeypatch)
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf", "eng"]
-    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
+    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng", "bio"]
     assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "eng"]
     assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "eng"]
 

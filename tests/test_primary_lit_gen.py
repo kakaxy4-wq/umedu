@@ -39,7 +39,7 @@ def test_section_titles_cover_all_sections():
     assert tuple(BANKS) == tuple(SECTION_TITLES) == KINDS              # все разделы собраны в порядке учебника
     assert all(title and title == title.strip() for title in SECTION_TITLES.values())
     assert all(kind.isascii() and kind.isalnum() for kind in SECTION_TITLES)   # вид — латиница без дефисов
-    assert set(TYPES) == {"text", "author", "genre", "hero", "word", "moral", "order"}
+    assert set(TYPES) == {"text", "author", "genre", "hero", "word", "moral", "order", "odd"}
     assert SECTION_TITLES["lchron"] == "Летописи, былины, жития" and SECTION_TITLES["lclas"] == "Чудесный мир классики"
 
 
@@ -73,11 +73,12 @@ def test_every_card_builds_the_same_task_by_id():
             assert t["qtype"] == qtype and "type" not in t, task_id
 
 
-def test_choices_are_three_distinct_and_answer_is_inside():
+def test_choices_are_distinct_and_answer_is_inside():
     for t in _all_tasks():
         answer = t["accept"][0]
-        assert len(t["choices"]) == 3 and answer in t["choices"], t["id"]
-        assert len({_key(c) for c in t["choices"]}) == 3, "кнопки совпадают после norm: " + t["id"]
+        size = 4 if t["qtype"] == "odd" else 3
+        assert len(t["choices"]) == size and answer in t["choices"], t["id"]
+        assert len({_key(c) for c in t["choices"]}) == size, "кнопки совпадают после norm: " + t["id"]
         assert all(c and c == c.strip() and len(c) <= 60 for c in t["choices"]), t["id"]
         # norm: регистр и пробелы не мешают принять верный ответ
         assert primary.check(t, answer) and primary.check(t, "  %s  " % answer.upper()), t["id"]

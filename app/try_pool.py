@@ -51,7 +51,7 @@ _pools = {}
 def _plain_school(task):
     """Школьное задание без рисунка, таблицы истинности и особых форматов: целое число, одна буква или варианты
     ответа; условие короткое. « / » внутри условия без кнопок — строки стихов, им нужен особый показ."""
-    if task.get("figure") or task.get("truth_rows"):
+    if task.get("format") or task.get("figure") or task.get("truth_rows"):
         return False
     prompt = task["prompt"]
     if len(prompt) > MAX_PROMPT or (" / " in prompt and not task["choices"]):

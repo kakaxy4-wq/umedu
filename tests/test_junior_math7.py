@@ -43,7 +43,7 @@ def junior7(client, monkeypatch):  # noqa: F811
 
 def test_grade7_old_topics_untouched():
     tasks = junior.tasks_for(7, "math")
-    assert len(tasks) == 88  # 24 старых + 4×16 новых заданий
+    assert len(tasks) == 91  # 24 базовых + 4×16 + 3 задания новых форматов
     assert [t["id"] for t in tasks[:24]] == [f"jm7-{n:02d}" for n in range(1, 25)]
     for i, t in enumerate(tasks[:24]):
         key = i // 6 + 1
@@ -93,7 +93,7 @@ def test_grade7_math_block(n, prefix, topic):
 
 @pytest.mark.parametrize("field", ["prompt", "hint", "explain"])
 def test_grade7_unique_texts(field):
-    tasks = junior.tasks_for(7, "math")[24:]
+    tasks = junior.tasks_for(7, "math")[24:88]
     texts = {t[field] for t in tasks}
     assert len(texts) == 64
     ids = {t["id"] for t in tasks}
@@ -127,11 +127,11 @@ def test_grade7_theory_card(n, prefix, topic):
 def test_grade7_subject_page_lists_all_topics(client, junior7):  # noqa: F811
     """Страница математики: восемь тем, у каждой «Разобраться» и «Входная проверка», у новых — по 16 заданий."""
     page = client.get("/u2/p/math")
-    assert page.status_code == 200 and "Верно 0 из 88" in page.text
+    assert page.status_code == 200 and "Верно 0 из 91" in page.text
     groups = page.context["view"]["groups"]
     assert [g["topic"] for g in groups] == [OLD_TOPICS[n] for n in (1, 2, 3, 4)] + [t for _n, _p, t in MATH7_TOPICS]
     assert [g["theory_key"] for g in groups] == list(range(1, 9))
-    assert [g["total"] for g in groups] == [6, 6, 6, 6, 16, 16, 16, 16] and page.context["view"]["total"] == 88
+    assert [g["total"] for g in groups] == [7, 7, 7, 6, 16, 16, 16, 16] and page.context["view"]["total"] == 91
     for g in groups[:4]:                                                  # старые темы — по 6 заданий и свои карточки 1–4
         assert g["total"] == 6 and g["state"] == "new"
         assert g["theory"]["href"] == "/u2/learn/jr-math-7/%d" % g["theory_key"]
@@ -240,9 +240,10 @@ def test_grade7_day_plan_unchanged_for_fresh_student(junior7):
     assert junior.next_open(7, "math", "jm7fs-16", set())["id"] == "jm7lf-01"
     assert junior.next_open(7, "math", "jm7lf-16", set()) is None
     order = [t["id"] for t in junior.tasks_for(7, "math")]               # «Дальше» всегда следующее задание банка …
-    for current, following in zip(order, order[1:]):
+    course = [t["id"] for t in junior.tasks_for(7, "math") if not t.get("format")]
+    for current, following in zip(course, course[1:]):
         assert junior.next_open(7, "math", current, set())["id"] == following, current
-    assert junior.next_open(7, "math", "jm7st-01", set(order[:40]))["id"] == "jm7mn-01"   # … решённые перескакиваются
+    assert junior.next_open(7, "math", "jm7st-01", set(course[:40]))["id"] == "jm7mn-01"   # … решённые перескакиваются
 
 
 @pytest.mark.parametrize("n,prefix,topic", MATH7_TOPICS)

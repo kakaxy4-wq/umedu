@@ -101,13 +101,13 @@ def test_grade6_old_topics_untouched():
     """Первые 24 задания и их темы на месте: ключи теории 1–4 не сдвинулись, новые блоки — только в конце."""
     math6 = junior.tasks_for(6, "math")
     assert [t["id"] for t in math6[:24]] == OLD6
-    assert [t["id"] for t in math6][24:] == [t["id"] for t in NEW] and len(NEW) == 64
+    assert [t["id"] for t in math6][24:88] == [t["id"] for t in NEW] and len(NEW) == 64
     assert list(junior.topic_keys(6, "math")) == [OLD_TOPICS[n] for n in (1, 2, 3, 4)] + [t for _n, _p, t in MATH6_TOPICS]
     assert [junior.BY_ID[tid]["topic"] for tid in OLD6] == [OLD_TOPICS[(n - 1) // 6 + 1] for n in range(1, 25)]
     assert [junior.theory_key_of(junior.BY_ID[tid]) for tid in OLD6] == [1] * 6 + [2] * 6 + [3] * 6 + [4] * 6
     counts = junior.counts()
     # В 7 классе с 1.6.17 — 24 старых + 4×16 новых заданий.
-    assert (counts[(5, "math")], counts[(6, "math")], counts[(7, "math")], counts[(8, "math")]) == (88, 88, 88, 144)
+    assert (counts[(5, "math")], counts[(6, "math")], counts[(7, "math")], counts[(8, "math")]) == (91, 91, 91, 147)
     assert counts[(6, "russian")] == 88 and [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "eng"]
     ids = [t["id"] for t in junior.TASKS]
     assert len(set(ids)) == len(ids) and ids.index("jm6-24") < ids.index("jm6nd-01") < ids.index("jm6eq-16")
@@ -242,11 +242,11 @@ def test_grade6_theory_card(n, prefix, topic):
 def test_grade6_subject_page_lists_all_topics(client, junior6):  # noqa: F811
     """Страница математики: восемь тем, у каждой «Разобраться» и «Входная проверка», у новых — по 16 заданий."""
     page = client.get("/u2/p/math")
-    assert page.status_code == 200 and "Верно 0 из 88" in page.text
+    assert page.status_code == 200 and "Верно 0 из 91" in page.text
     groups = page.context["view"]["groups"]
     assert [g["topic"] for g in groups] == [OLD_TOPICS[n] for n in (1, 2, 3, 4)] + [t for _n, _p, t in MATH6_TOPICS]
     assert [g["theory_key"] for g in groups] == list(range(1, 9))
-    assert [g["total"] for g in groups] == [6, 6, 6, 6, 16, 16, 16, 16] and page.context["view"]["total"] == 88
+    assert [g["total"] for g in groups] == [6, 8, 7, 6, 16, 16, 16, 16] and page.context["view"]["total"] == 91
     for g in groups[:4]:                                                  # старые темы — по 6 заданий и свои карточки 1–4
         assert g["total"] == 6 and g["state"] == "new"
         assert g["theory"]["href"] == "/u2/learn/jr-math-6/%d" % g["theory_key"]
@@ -355,9 +355,10 @@ def test_grade6_day_plan_unchanged_for_fresh_student(junior6):
     assert junior.next_open(6, "math", "jm6rn-16", set())["id"] == "jm6eq-01"
     assert junior.next_open(6, "math", "jm6eq-16", set()) is None
     order = [t["id"] for t in junior.tasks_for(6, "math")]               # «Дальше» всегда следующее задание банка …
-    for current, following in zip(order, order[1:]):
+    course = [t["id"] for t in junior.tasks_for(6, "math") if not t.get("format")]
+    for current, following in zip(course, course[1:]):
         assert junior.next_open(6, "math", current, set())["id"] == following, current
-    assert junior.next_open(6, "math", "jm6nd-01", set(order[:40]))["id"] == "jm6pp-01"   # … решённые перескакиваются
+    assert junior.next_open(6, "math", "jm6nd-01", set(course[:40]))["id"] == "jm6pp-01"   # … решённые перескакиваются
 
 
 @pytest.mark.parametrize("n,prefix,topic", MATH6_TOPICS)

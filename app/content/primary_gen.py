@@ -629,6 +629,8 @@ def _card(kind, bank, parts, subject="russian"):
         return None
     t = _row(kind, 4, prompt, answer, hint, explain, subject=subject)
     t["choices"] = list(choices)
+    if qtype == "odd":
+        t["format"] = "odd"
     if qtype:
         t["qtype"] = qtype
     t["id"] = "gen-%s-%d" % (kind, i)

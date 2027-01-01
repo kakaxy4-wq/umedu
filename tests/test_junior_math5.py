@@ -112,13 +112,13 @@ def test_grade5_old_topics_untouched():
     """Первые 24 задания и их темы на месте: ключи теории 1–4 не сдвинулись, новые блоки — только в конце."""
     math5 = junior.tasks_for(5, "math")
     assert [t["id"] for t in math5[:24]] == OLD5
-    assert [t["id"] for t in math5][24:] == [t["id"] for t in NEW] and len(NEW) == 64
+    assert [t["id"] for t in math5][24:88] == [t["id"] for t in NEW] and len(NEW) == 64
     assert list(junior.topic_keys(5, "math")) == [OLD_TOPICS[n] for n in (1, 2, 3, 4)] + [t for _n, _p, t in MATH5_TOPICS]
     assert [junior.theory_key_of(junior.BY_ID[tid]) for tid in OLD5] == [1] * 6 + [2] * 6 + [3] * 6 + [4] * 6
     counts = junior.counts()
     # (6, "math") с 1.6.16 — 88: 24 старых + 4×16 новых тем математики 6 класса (jm6nd, jm6pp, jm6rn, jm6eq)
     # В 7 классе с 1.6.17 — 24 старых + 4×16 новых заданий.
-    assert (counts[(5, "math")], counts[(6, "math")], counts[(7, "math")], counts[(8, "math")]) == (88, 88, 88, 144)
+    assert (counts[(5, "math")], counts[(6, "math")], counts[(7, "math")], counts[(8, "math")]) == (91, 91, 91, 147)
     assert counts[(5, "russian")] == 98 and [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng"]
     ids = [t["id"] for t in junior.TASKS]
     assert len(set(ids)) == len(ids) and ids.index("jm5-24") < ids.index("jm5dv-01") < ids.index("jm5tx-16")

@@ -1,6 +1,7 @@
 {% extends "u2/base.html" %}
 {% from "u2/_icons.html" import subject_icon, star_badge %}
 {% from "u2/_aid.html" import hints_block, why_field %}
+{% from "u2/_school_formats.html" import format_label, match_fields %}
 {% block title %}{{ course.title }}{% endblock %}
 {# u2-task-page: декор новогодней темы приглушён (u2-themes.css). jr-retry — «Почти! Попробуй ещё раз» (первая
    ошибка): на телефоне в этом состоянии блоки компактнее, а поле и «Проверить» стоят в одну строку, чтобы
@@ -19,6 +20,7 @@
    (обёртки без рамок) задание точь-в-точь как было; подсказка на десктопе раскрывается под кнопкой — не толкает поле. #}
 <div class="two-col jr-task{% if task.figure %} has-fig{% endif %}">
 <div class="col-main">
+{{ format_label(task) }}
 {% if task.figure %}
 {# рисунок к условию — статический SVG из банка, проверен junior.figure_ok (белый список тегов), поэтому |safe #}
 <figure class="jr-figure">{{ task.figure|safe }}</figure>
@@ -85,10 +87,15 @@
   <input type="hidden" name="csrf" value="{{ user.csrf }}">
   <p class="side-h desk-only">Твой ответ</p>
   {{ why_field() }}
-  {% if task.choices %}
+  {% if task.format == 'match' %}
+    {{ match_fields(task, 'answer') }}
+    <button class="u2-btn">Проверить</button>
+  {% elif task.choices %}
+    {% if task.format == 'odd' %}<div class="jr-odd">{% endif %}
     {% for c in task.choices %}
     <button class="jr-choice" name="answer" value="{{ c }}">{{ c }}</button>
     {% endfor %}
+    {% if task.format == 'odd' %}</div>{% endif %}
   {% else %}
   {# Поле и «Проверить» — одна строка ответа (.jr-answer): на телефоне она всплывает над нижней панелью целиком
      (.jr-dock, u2.css 1.6.10); на десктопе обёртка без рамки (display: contents) — раскладка панели прежняя. #}

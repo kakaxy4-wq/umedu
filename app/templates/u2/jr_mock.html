@@ -56,8 +56,7 @@
       autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" required></label>
   </section>
   {% endfor %}
-  {# .jr-dock: на телефоне кнопка сдачи прилипает над нижней панелью (u2.css 1.6.10), как «Проверить» #}
-  {% if user.role == 'student' %}<div class="u2-actions jr-dock jr-mock-dock"><button class="u2-btn">Сдать и посмотреть результат</button></div>{% endif %}
+  {% if user.role == 'student' %}<div class="u2-actions jr-mock-dock"><button class="u2-btn">Сдать и посмотреть результат</button></div>{% endif %}
 </form>
 <script src="/static/js/weekly-check-timer.js?v={{ v }}"></script>
 {% endif %}

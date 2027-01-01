@@ -9,6 +9,7 @@
 import ast
 import re
 
+from . import school_formats
 from . import config, figure_safe, learn_aid, theory
 from .content.junior_gen import count_solved as _gen_count
 from .content.junior_gen import has_kinds as _gen_has
@@ -80,6 +81,11 @@ def tasks_for(grade, subject=None):
     return [t for t in TASKS if t["grade"] == grade and (subject is None or t["subject"] == subject)]
 
 
+def _course_tasks(grade, subject=None):
+    """Базовые задания курса без дополнительных форматов (пары/лишнее/картинка)."""
+    return [t for t in tasks_for(grade, subject) if not t.get("format")]
+
+
 def subjects_for(grade):
     """Предметы, у которых есть задания этого класса, в порядке плана дня. Предмет появляется только там,
     где есть его задания (например, физика — в 7–8 классах, геометрия, химия и информатика — в 8 классе)."""
@@ -118,8 +124,7 @@ def public(task):
            "letter": not task["choices"] and not numeric and all(len(a) == 1 for a in task["accept"])}
     if task.get("truth_rows"):
         out["truth_rows"] = task["truth_rows"]
-    if task.get("figure") and figure_ok(task["figure"]):
-        out["figure"] = task["figure"]   # в шаблон идёт через |safe — поэтому только после figure_ok
+    out.update(school_formats.public(task))
     return out
 
 
@@ -493,13 +498,14 @@ def groups(grade, subject, solved, seen=()):
         lesson = theory.get(eid, key)
         done = sum(t["done"] for t in tasks)
         total = len(tasks)
+        next_task = next((t for t in tasks if not t["done"]), tasks[0])
         out.append({
             "topic": topic, "tasks": tasks, "exam_id": eid, "theory_key": key, "has_theory": bool(lesson),
             "theory": {"href": f"/u2/learn/{eid}/{key}", "seen": str(key) in seen,
                        "minutes": lesson["minutes"]} if lesson else None,
-            "done": done, "total": total, "pct": round(100 * done / total),
+            "done": done, "total": total, "pct": round(100 * done / total) if total else 0,
             "state": "done" if done == total else "progress" if done else "new",
-            "next_id": next((t["id"] for t in tasks if not t["done"]), tasks[0]["id"]),
+            "next_id": next_task["id"],
         })
     return out
 
@@ -559,13 +565,22 @@ def next_open(grade, subject, current_id, solved):
         nxt = _gen_random(grade, subject, set(solved) | {current_id}, tries=6)
         if nxt:
             return nxt
-        for t in tasks_for(grade, subject):
+        for t in _course_tasks(grade, subject):
             if t["id"] not in solved:
                 return t
         return None
-    pool = tasks_for(grade, subject)
+    pool = _course_tasks(grade, subject)
     ids = [t["id"] for t in pool]
     if current_id not in ids:
+        task = get_task(current_id)
+        if task and task.get("format") and task["grade"] == grade and task["subject"] == subject:
+            topic_pool = [t for t in pool if t["topic"] == task["topic"]]
+            nxt = next((t for t in topic_pool if t["id"] not in solved and t["id"] != current_id), None)
+            if nxt:
+                return nxt
+            nxt = next((t for t in pool if t["id"] not in solved and t["id"] != current_id), None)
+            if nxt:
+                return nxt
         return None
     rest = pool[ids.index(current_id) + 1:]
     for t in rest:
@@ -599,6 +614,7 @@ def _validate():
         seen.add(t["id"])
         if t["grade"] not in (5, 6, 7, 8) or t["subject"] not in SUBJECT_BY_ID:
             raise RuntimeError(t["id"])
+        school_formats.validate(t, norm)
         if not t["prompt"] or not t["explain"] or not t["accept"]:
             raise RuntimeError(t["id"])
         if t["choices"] and t["accept"][0] not in t["choices"]:

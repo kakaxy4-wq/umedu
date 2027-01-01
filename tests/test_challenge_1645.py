@@ -369,11 +369,16 @@ def test_parent_sees_status_and_gramota_link(client, monkeypatch):
     assert "рейтинг" not in p2.text.lower()
     assert "место" not in p2.text.lower()
     assert "лучше, чем" not in p2.text.lower()
-    # родитель может открыть грамоту
+    cert = next(row for row in p2.text.split('class="card cert-item">')[1:]
+                if "Вызов недели пройден" in row.split("</div>")[0]).split("</div>")[0]
+    assert cert.count("<svg") == cert.count('aria-hidden="true"') == 2
+    assert "🏅" not in cert and "🖨" not in cert
+    assert 'aria-label="Открыть: Вызов недели пройден (в новой вкладке)"' in cert
     week = _week()
     g = client.get("/family/child/%d/certificate/challenge/%s" % (sid, week))
     assert g.status_code == 200
-    assert "Грамота" in g.text
+    assert "Грамота" in g.text and "data-print" in g.text
+    assert f'href="/family/child/{sid}/certificate/challenge/{week}"' in cert
 
     # новая неделя: ребёнок ещё не сдавал, но прошлый результат есть — показываем прошлый отдельно
     _umedu(monkeypatch, today=SATURDAY + timedelta(days=7))
@@ -445,4 +450,4 @@ def test_jr_mock_timer_external_script():
 
 
 def test_version():
-    assert config.VERSION == "1.6.48"
+    assert config.VERSION == "1.6.49"

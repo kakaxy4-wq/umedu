@@ -1478,6 +1478,11 @@ def u2_primary_task(subject_id: str, task_id: str, request: Request, conn=Depend
     if misses == 1:
         res = {"ok": False, "reveal": False, "retry": True, "answer": "",
                "explain": "", "given": "", "next_id": None, "offer": False, "theory_url": _jr_theory_url(mod, task)}
+        if task.get("format") == "match":
+            last = conn.execute("SELECT ok, given FROM primary_attempt WHERE student_id = ? AND task_id = ? "
+                                "ORDER BY id DESC LIMIT 1", (sid, task_id)).fetchone()
+            if last and not last["ok"] and last["given"]:
+                res["pairs"] = school_formats.saved_pair_feedback(task, last["given"])
     return _page(request, conn, user, "today", "u2/jr_task.html", task={**mod.public(task), "hint": ""}, res=res,
                  quote=primary.split_quote(primary.shown_prompt(task)), course=mod.SUBJECT_BY_ID[subject_id],
                  grade=st["grade"], **_aid_ctx(conn, user, st, mod, task))
@@ -1502,7 +1507,7 @@ def u2_primary_answer(subject_id: str, task_id: str, request: Request, why: str 
                       form=Depends(_school_form), conn=Depends(get_db), user=Depends(auth.check_csrf)):
     only_student(user)
     sid, st, task, mod = _primary_task(conn, user, subject_id, task_id)
-    answer = school_formats.form_answer(task, form, "answer", mod.norm)
+    answer, pairs = school_formats.form_response(task, form, "answer", mod.norm)
     with conn:
         why = learn_aid.clean_text(why)
         # 3 класс: уровень темы до ответа — строка об изменении уровня только если этот ответ его изменил
@@ -1526,7 +1531,8 @@ def u2_primary_answer(subject_id: str, task_id: str, request: Request, why: str 
                  res={"ok": ok, "reveal": reveal, "retry": not ok and not reveal,
                       "answer": task["accept"][0] if reveal else "",
                       "explain": task["explain"] if reveal else "",
-                      "note": note, "given": answer, "next_id": nxt["id"] if nxt and reveal else None,
+                      "pairs": pairs if not ok else [], "note": note, "given": answer,
+                      "next_id": nxt["id"] if nxt and reveal else None,
                       "offer": bool(offer), "theory_url": theory_url, "why_saved": bool(why),
                       "topic_level": level},
                  **_aid_ctx(conn, user, st, mod, task, closed=reveal))
@@ -1602,7 +1608,8 @@ async def u2_entry_submit(subject_id: str, n: str, request: Request, conn=Depend
     tasks = _entry_form_tasks(mod, st["grade"], subject_id, topic, form.get("items"))
     if not tasks:
         return back(url)
-    given = [school_formats.form_answer(t, form, f"a{i}", mod.norm)[:100] for i, t in enumerate(tasks)]
+    responses = [school_formats.form_response(t, form, f"a{i}", mod.norm) for i, t in enumerate(tasks)]
+    given = [answer[:100] for answer, _ in responses]
     oks = [mod.check(t, g) for t, g in zip(tasks, given)]
     with conn:
         learn_aid.close_stale(conn, sid)          # лениво: строка, оставшаяся открытой после старта, — «хвост»
@@ -1616,8 +1623,9 @@ async def u2_entry_submit(subject_id: str, n: str, request: Request, conn=Depend
     if not out:
         return back(url)
     detail = [{**({"star": True} if primary.is_star(t) else {}), "prompt": primary.shown_prompt(t),
-               "figure": mod.public(t).get("figure"), "given": g, "ok": ok, "answer": t["accept"][0], "explain": t["explain"]}
-              for t, g, ok in zip(tasks, given, oks)]
+               "figure": mod.public(t).get("figure"), "given": g, "ok": ok, "pairs": pairs if not ok else [],
+               "answer": t["accept"][0], "explain": t["explain"]}
+              for t, g, ok, (_, pairs) in zip(tasks, given, oks, responses)]
     practice = tasks[0]
     if st["grade"] == 3:
         practice = primary.grade3_topic_task(conn, sid, subject_id, topic)

@@ -22,18 +22,37 @@ def public(task):
     return fields
 
 
-def form_answer(task, form, name, norm):
+def _pair_feedback(task, selected):
+    return [{"left": left, "selected": value, "wrong": value != right}
+            for (left, right), value in zip(task["pairs"], selected, strict=True)]
+
+
+def form_response(task, form, name, norm):
     if task.get("format") != "match":
-        return str(form.get(name, ""))
+        return str(form.get(name, "")), []
     options = {norm(value): value for _, value in task["pairs"]}
-    chosen = []
-    for i, (left, _) in enumerate(task["pairs"]):
+    selected = []
+    for i in range(len(task["pairs"])):
         values = form.getlist(f"{name}_{i}")
-        right = options.get(norm(values[0])) if len(values) == 1 else None
-        if right is None:
-            return ""
-        chosen.append((left, right))
-    return pair_text(chosen)
+        selected.append(options.get(norm(values[0])) if len(values) == 1 else None)
+    rows = _pair_feedback(task, selected)
+    answer = pair_text((row["left"], row["selected"]) for row in rows) if all(selected) else ""
+    return answer, rows
+
+
+def saved_pair_feedback(task, answer):
+    """В журнале хранится текст пар. Восстанавливаем выбор только из полной записи."""
+    choices = {right for _, right in task["pairs"]}
+    parts = answer.split("; ")
+    if len(parts) != len(task["pairs"]):
+        return []
+    selected = []
+    for (left, _), part in zip(task["pairs"], parts):
+        label, sep, value = part.partition(" → ")
+        if not sep or label != left or value not in choices:
+            return []
+        selected.append(value)
+    return _pair_feedback(task, selected)
 
 
 def validate(task, norm):

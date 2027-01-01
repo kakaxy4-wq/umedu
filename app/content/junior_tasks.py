@@ -15,6 +15,7 @@ from .junior_eng5 import make_tasks as eng5_tasks
 from .junior_eng6 import make_tasks as eng6_tasks
 from .junior_eng7 import make_tasks as eng7_tasks
 from .junior_eng8 import make_tasks as eng8_tasks
+from .junior_bio5 import make_tasks as bio5_tasks
 from .junior_rus5 import make_tasks as rus5_tasks
 from .junior_rus6 import make_tasks as rus6_tasks
 from .junior_rus7 import make_tasks as rus7_tasks
@@ -4136,5 +4137,7 @@ TASKS.extend(eng6_tasks(_t))
 TASKS.extend(eng7_tasks(_t))
 # Английский язык 8 класса (1.6.44): грамматика
 TASKS.extend(eng8_tasks(_t))
+
+TASKS.extend(bio5_tasks(_t))
 
 TASKS.extend(FORMAT_TASKS)

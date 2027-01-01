@@ -128,7 +128,7 @@ def test_grade5_has_no_phys(client, monkeypatch):  # noqa: F811
         plan = junior.today_plan(conn, sid, 5, extra=junior.day_extra(conn, sid, grade=5))
     assert "phys" not in _main_subjects(plan)
     assert "phys" not in _extra_subjects(plan)
-    assert set(_main_subjects(plan)) == {"math", "russian", "eng"}
+    assert set(_main_subjects(plan)) == {"math", "russian", "eng", "bio"}
 
 
 def test_parent_lead_mentions_phys_for_grade7_not_grade5(client, monkeypatch):  # noqa: F811
@@ -144,5 +144,5 @@ def test_parent_lead_mentions_phys_for_grade7_not_grade5(client, monkeypatch):  
     conn = connect()
     id5 = conn.execute("SELECT id FROM users WHERE username='lead5'").fetchone()[0]
     card5 = client.get("/family/child/%d" % id5).text
-    assert "Математика, русский и английский, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card5
+    assert "Математика, русский, английский и биология, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card5
     assert "физика" not in card5.lower()

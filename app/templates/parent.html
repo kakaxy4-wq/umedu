@@ -376,9 +376,10 @@
 <div class="cert-list">
   {% for c in certs %}
   <div class="card cert-item">
-    <span class="check-emoji">{{ c.emoji }}</span>
+    <span class="check-emoji">{% if c.kind == 'challenge' %}{{ ui_icon('medal') }}{% else %}{{ c.emoji }}{% endif %}</span>
     <span class="check-body"><b>{{ c.title }}</b><small class="muted">{{ c.heading }} · {{ c.date|dt(False) }}</small></span>
-    <a class="btn btn-small" href="{{ cert_base }}/certificate/{{ c.kind }}/{{ c.ref }}" target="_blank" rel="noopener">🖨️ Открыть</a>
+    <a class="btn btn-small" href="{{ cert_base }}/certificate/{{ c.kind }}/{{ c.ref }}" target="_blank" rel="noopener"
+       aria-label="Открыть: {{ c.title }} (в новой вкладке)">{{ ui_icon('printer') }} Открыть</a>
   </div>
   {% endfor %}
 </div>

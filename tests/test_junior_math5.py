@@ -233,19 +233,37 @@ def test_grade5_theory_card(n, prefix, topic):
 # ------------------------------------------------------------------ пятиклассник в приложении
 
 def test_grade5_subject_page_lists_all_topics(client, junior5):  # noqa: F811
-    """Страница математики: восемь тем, у каждой «Разобраться» и «Входная проверка», у новых — по 16 заданий."""
+    """Страница математики: восемь тем, у каждой «Разобраться» и «Входная проверка», у новых — по 16 заданий.
+    Пары, «лишнее» и картинка лежат в прежних темах и считаются вместе с ними — решение такого задания двигает счёт."""
     page = client.get("/u2/p/math")
-    assert page.status_code == 200 and "Верно 0 из 88" in page.text
+    assert page.status_code == 200 and "Верно 0 из 91" in page.text
     groups = page.context["view"]["groups"]
     assert [g["topic"] for g in groups] == [OLD_TOPICS[n] for n in (1, 2, 3, 4)] + [t for _n, _p, t in MATH5_TOPICS]
     assert [g["theory_key"] for g in groups] == list(range(1, 9))
-    assert [g["total"] for g in groups] == [6, 6, 6, 6, 16, 16, 16, 16] and page.context["view"]["total"] == 88
+    assert [g["total"] for g in groups] == [6, 7, 7, 7, 16, 16, 16, 16] and page.context["view"]["total"] == 91
+    for g in groups[:4]:                                     # старые темы — по 6 прежних заданий, новые форматы — тем же счётом
+        assert sum(1 for t in g["tasks"] if not t.get("format")) == 6 and g["state"] == "new"
+        assert g["theory"]["href"] == "/u2/learn/jr-math-5/%d" % g["theory_key"]
+    assert [(t["id"], g["topic"]) for g in groups[:4] for t in g["tasks"] if t.get("format")] == [
+        ("match5-01", OLD_TOPICS[2]), ("odd5-01", OLD_TOPICS[3]), ("picture5-01", OLD_TOPICS[4])]
     for g in groups[4:]:
         assert g["state"] == "new" and g["next_id"] == g["tasks"][0]["id"]
         assert g["theory"]["href"] == "/u2/learn/jr-math-5/%d" % g["theory_key"] and not g["theory"]["seen"]
         assert f'href="{g["theory"]["href"]}"' in page.text and f'href="/u2/entry/math/{g["theory_key"]}"' in page.text
     assert page.text.count("<summary>Все задания (16)</summary>") == 4
+    assert page.text.count("<summary>Все задания (7)</summary>") == 3
     assert page.context["view"]["resume"]["href"] == "/u2/p/math/jm5-01"   # начало курса не сдвинулось
+    # решённое задание нового формата считается в теме, в предмете и на «Уроках»
+    odd = junior.BY_ID["odd5-01"]
+    token = _csrf(client.get("/u2/p/math/" + odd["id"]))
+    result = client.post("/u2/p/math/" + odd["id"], data={"csrf": token, "answer": odd["accept"][0]})
+    assert result.status_code == 200 and result.context["res"]["ok"]
+    page = client.get("/u2/p/math")
+    assert "Верно 1 из 91" in page.text
+    decimals = next(g for g in page.context["view"]["groups"] if g["topic"] == odd["topic"])
+    assert (decimals["done"], decimals["total"], decimals["state"]) == (1, 7, "progress")
+    assert page.context["view"]["resume"]["label"] == "Продолжить: " + odd["topic"]
+    assert "Верно 1 из 91" in client.get("/u2/subjects").text
 
 
 @pytest.mark.parametrize("n,prefix,topic", MATH5_TOPICS)

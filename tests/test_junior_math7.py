@@ -125,21 +125,25 @@ def test_grade7_theory_card(n, prefix, topic):
 # ------------------------------------------------------------------ семиклассник в приложении
 
 def test_grade7_subject_page_lists_all_topics(client, junior7):  # noqa: F811
-    """Страница математики: восемь тем, у каждой «Разобраться» и «Входная проверка», у новых — по 16 заданий."""
+    """Страница математики: восемь тем, у каждой «Разобраться» и «Входная проверка», у новых — по 16 заданий.
+    Пары, «лишнее» и картинка лежат в прежних темах и считаются вместе с ними."""
     page = client.get("/u2/p/math")
     assert page.status_code == 200 and "Верно 0 из 91" in page.text
     groups = page.context["view"]["groups"]
     assert [g["topic"] for g in groups] == [OLD_TOPICS[n] for n in (1, 2, 3, 4)] + [t for _n, _p, t in MATH7_TOPICS]
     assert [g["theory_key"] for g in groups] == list(range(1, 9))
     assert [g["total"] for g in groups] == [7, 7, 7, 6, 16, 16, 16, 16] and page.context["view"]["total"] == 91
-    for g in groups[:4]:                                                  # старые темы — по 6 заданий и свои карточки 1–4
-        assert g["total"] == 6 and g["state"] == "new"
+    for g in groups[:4]:                                     # старые темы — по 6 прежних заданий, новые форматы — тем же счётом
+        assert sum(1 for t in g["tasks"] if not t.get("format")) == 6 and g["state"] == "new"
         assert g["theory"]["href"] == "/u2/learn/jr-math-7/%d" % g["theory_key"]
+    assert [(t["id"], g["topic"]) for g in groups[:4] for t in g["tasks"] if t.get("format")] == [
+        ("odd7-01", OLD_TOPICS[1]), ("match7-01", OLD_TOPICS[2]), ("picture7-01", OLD_TOPICS[3])]
     for g in groups[4:]:
         assert g["state"] == "new" and g["next_id"] == g["tasks"][0]["id"]
         assert g["theory"]["href"] == "/u2/learn/jr-math-7/%d" % g["theory_key"] and not g["theory"]["seen"]
         assert f'href="{g["theory"]["href"]}"' in page.text and f'href="/u2/entry/math/{g["theory_key"]}"' in page.text
     assert page.text.count("<summary>Все задания (16)</summary>") == 4
+    assert page.text.count("<summary>Все задания (7)</summary>") == 3
     assert page.context["view"]["resume"]["href"] == "/u2/p/math/jm7-01"   # начало курса не сдвинулось
 
 

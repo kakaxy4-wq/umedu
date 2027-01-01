@@ -822,7 +822,8 @@ def _course_tasks(grade, subject=None):
 
 
 def _topic_counts(grade, subject, solved):
-    """Тема статики → (решено, всего). Всего — число статических заданий темы; у 4 класса решённые
+    """Тема статики → (решено, всего). Всего — все задания темы, новых форматов (пары, лишнее, картинка)
+    в том числе: они открываются из списка темы и считаются как обычные задания. У 4 класса решённые
     задания генератора той же темы добавляются к решённым, но не больше, чем «всего»."""
     gen = _gen_by_topic(solved, grade, subject) if grade in COUNT_GEN_GRADES else {}
     raw = {}
@@ -833,9 +834,9 @@ def _topic_counts(grade, subject, solved):
 
 
 def _totals(grade, subject, solved):
-    """(решено, всего) предмета: статические задания (у 4 класса — с заданиями генератора их тем) плюс
-    карточки генератора-банка, если он есть."""
-    pool = _course_tasks(grade, subject)
+    """(решено, всего) предмета — те же задания, что в счёте тем: вся статика, новых форматов в том числе
+    (у 4 класса — с заданиями генератора их тем), плюс карточки генератора-банка, если он есть."""
+    pool = tasks_for(grade, subject)
     done = sum(d for d, _n in _topic_counts(grade, subject, solved).values())
     cards = _bank_cards(grade, subject)
     if cards:

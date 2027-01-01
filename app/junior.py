@@ -1,8 +1,9 @@
 """Младший путь umedu: 5–8 класс без ОГЭ/ЕГЭ.
 
-Математика и русский во всех классах, физика — в 7–8 классах, геометрия, химия и информатика — в 8 классе
-(предмет появляется в плане дня, «Уроках» и «Я» только тогда, когда у класса есть его задания: subjects_for).
-Ответы в тех же таблицах, что у 3–4 класса (primary_attempt / primary_review / primary_day), id заданий не пересекаются.
+Математика, русский и английский во всех классах, физика — в 7–8 классах, биология — в 5 классе, геометрия, химия
+и информатика — в 8 классе (предмет появляется в плане дня, «Уроках» и «Я» только тогда, когда у класса есть его
+задания: subjects_for). Ответы в тех же таблицах, что у 3–4 класса (primary_attempt / primary_review / primary_day),
+id заданий не пересекаются.
 Теория «Разобраться» и правило двух ошибок — через app.theory.
 Лимит 15 минут на предмет — рекомендация: план дня этой длины, кнопка «Ещё» даёт практику сверх плана.
 """
@@ -39,12 +40,14 @@ SUBJECTS = (
     {"id": "russian", "title": "Русский язык", "emoji": "📖"},
     {"id": "inf", "title": "Информатика", "emoji": "💻"},
     {"id": "eng", "title": "Английский язык", "emoji": "🔤"},
+    {"id": "bio", "title": "Биология", "emoji": "🌿"},
 )
 SUBJECT_BY_ID = {s["id"]: s for s in SUBJECTS}
 BY_ID = {t["id"]: t for t in TASKS}
 # id предмета → слово в id теории и в ссылке (jr-math-8, jr-geom-8, jr-phys-8, jr-chem-8, jr-rus-8);
 # _SUBJECT_BY_SLUG — обратный
-_EXAM_SLUG = {"math": "math", "russian": "rus", "geom": "geom", "phys": "phys", "chem": "chem", "inf": "inf", "eng": "eng"}
+_EXAM_SLUG = {"math": "math", "russian": "rus", "geom": "geom", "phys": "phys", "chem": "chem", "inf": "inf",
+              "eng": "eng", "bio": "bio"}
 _SUBJECT_BY_SLUG = {v: k for k, v in _EXAM_SLUG.items()}
 
 # Как у начальной школы: ОГЭ, Python, игры и модели скрыты.
@@ -103,7 +106,8 @@ def course_counts(grade, subject, solved):
 
 def subjects_for(grade):
     """Предметы, у которых есть задания этого класса, в порядке плана дня. Предмет появляется только там,
-    где есть его задания (например, физика — в 7–8 классах, геометрия, химия и информатика — в 8 классе)."""
+    где есть его задания (например, биология — в 5 классе, физика — в 7–8 классах, геометрия, химия
+    и информатика — в 8 классе)."""
     return tuple(s for s in SUBJECTS if tasks_for(grade, s["id"]))
 
 
@@ -657,7 +661,7 @@ def _validate():
                 raise RuntimeError("пример не сходится: %s (%s → %s, ждут %s)" % (t["id"], t["expr"], got, t["accept"]))
     cnt = counts()
     # Новые предметы младшего пути: целые темы по N заданий. Пока заданий нет — пусто это норма.
-    per_topic = {"geom": 24, "chem": 20, "phys": 20, "inf": 20, "eng": 6}
+    per_topic = {"geom": 24, "chem": 20, "phys": 20, "inf": 20, "eng": 6, "bio": 6}
     for grade in (5, 6, 7, 8):
         for subj in SUBJECT_BY_ID:
             n = cnt.get((grade, subj), 0)
@@ -670,6 +674,10 @@ def _validate():
                 if subj in ("chem", "inf") and grade != 8:
                     if n:
                         raise RuntimeError("%s есть только в 8 классе: %s заданий в %s классе" % (subj, n, grade))
+                    continue
+                if subj == "bio" and grade != 5:
+                    if n:
+                        raise RuntimeError("%s есть только в 5 классе: %s заданий в %s классе" % (subj, n, grade))
                     continue
                 if subj == "eng" and grade not in (5, 6, 7, 8):
                     if n:

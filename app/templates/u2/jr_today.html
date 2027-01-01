@@ -1,5 +1,5 @@
 {% extends "u2/base.html" %}
-{% from "u2/_icons.html" import subject_icon, ui_icon %}
+{% from "u2/_icons.html" import subject_icon, ui_icon, star_badge %}
 {% block title %}Сегодня{% endblock %}
 {% block main_class %}{% if day.groups is defined %} jr-today{% endif %} two-col-page{% endblock %}
 {% macro subject_cards(groups) %}
@@ -65,7 +65,7 @@
     {{ subject_icon(hero.subject) }}
     <div class="u2-hero-copy">
       <p class="u2-hero-subject">{{ hero.subject_title }}</p>
-      <h2>{{ hero.item.prompt }}</h2>
+      <h2>{% if hero.item.star %}{{ star_badge() }} {% endif %}{{ hero.item.prompt }}</h2>
     </div>
   </div>
   <div class="u2-hero-actions">
@@ -125,7 +125,7 @@
 <a class="u2-card u2-link jr-card{% if it.over %} jr-over{% endif %}" href="{{ it.href or ('/u2/p/' ~ it.subject ~ '/' ~ it.id) }}">
   <div class="u2-card-head"><h2 class="u2-title">{{ subject_icon(it.subject) }} <span>{{ it.subject_title }}</span></h2>
     <span class="u2-chip">{{ 'готово' if it.done else it.why }}{% if it.minutes %} · {{ it.minutes }} мин{% endif %}</span></div>
-  <p class="jr-prompt">{% if it.done %}<span class="jr-ok" aria-hidden="true">✓</span> {% endif %}{{ it.prompt }}</p>
+  <p class="jr-prompt">{% if it.done %}<span class="jr-ok" aria-hidden="true">✓</span> {% endif %}{% if it.star %}{{ star_badge() }} {% endif %}{{ it.prompt }}</p>
   {% if not it.done %}<span class="jr-plan-action u2-btn-primary">Решать →</span>{% endif %}
 </a>
 {% endfor %}
@@ -190,6 +190,8 @@
     </div>
     {% endif %}
     {% if s.focus %}<p class="jr-chosen">Выбрано: {{ s.focus.title }}</p>{% endif %}
+    {# 3 класс: уровень темы, которую сейчас проходим (1–3) — «Уровень темы: N из 3», не «Уровень N» опыта #}
+    {% if s.level_text %}<p class="jr-topic-level">{{ s.level_text }}</p>{% endif %}
     {% if s.later %}
     <details class="jr-details"><summary>Другие четверти</summary>
       {% for q in s.later %}

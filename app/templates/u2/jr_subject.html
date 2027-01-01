@@ -1,5 +1,5 @@
 {% extends "u2/base.html" %}
-{% from "u2/_icons.html" import subject_icon %}
+{% from "u2/_icons.html" import subject_icon, star_badge %}
 {% from "u2/_aid.html" import status_chip %}
 {# Ссылка входной проверки и её отметка держатся вместе: на десктопе переносятся строкой как одно целое.
    Пробел между ними такой же, как был: на телефоне (display: contents) строка не меняется ни на пиксель. #}
@@ -16,6 +16,9 @@
      aria-label="Разобраться: {{ g.topic }}{% if g.theory.seen %} (прочитано){% endif %}">Разобраться{% if g.theory.seen %} ✓{% endif %}</a>
   {% endif %}
 {% endmacro %}
+{# 3 класс: на карточке каждой темы — её уровень (1–3), «Уровень темы: N из 3»; формулировка не «Уровень N»,
+   чтобы не путать с уровнем опыта (XP) в полосе прогресса. Другим классам level_text не приходит (primary.subject_view). #}
+{% macro level_chip(g) %}{% if g.level_text %} <span class="u2-chip jr-level-chip">{{ g.level_text }}</span>{% endif %}{% endmacro %}
 {% block title %}{{ view.subject.title }}{% endblock %}
 {% block main_class %}{% if view.program is undefined %} jr-subject{% endif %} two-col-page{% endblock %}
 {% macro progress(pct, label) %}
@@ -149,20 +152,20 @@
 {% endif %}
 {% for g in view.groups %}
 {% if g.current or not view.has_current %}
-<h2 class="u2-h2">{{ g.topic }}{% if g.current %} <span class="u2-chip">эту тему</span>{% endif %}</h2>
+<h2 class="u2-h2">{{ g.topic }}{% if g.current %} <span class="u2-chip">эту тему</span>{% endif %}{{ level_chip(g) }}</h2>
 {{ entry_link(g.topic) }}{{ theory_link(g) }}
 <ul class="jr-list">
   {% for t in g.tasks %}
-  <li><a href="/u2/p/{{ view.subject.id }}/{{ t.id }}">{% if t.done %}<span class="jr-ok" aria-hidden="true">✓</span>{% endif %}{{ t.prompt }}</a></li>
+  <li><a href="/u2/p/{{ view.subject.id }}/{{ t.id }}">{% if t.done %}<span class="jr-ok" aria-hidden="true">✓</span>{% endif %}{% if t.star %}{{ star_badge() }} {% endif %}{{ t.prompt }}</a></li>
   {% endfor %}
 </ul>
 {% else %}
 <details class="jr-details">
-  <summary>{{ g.topic }}</summary>
+  <summary>{{ g.topic }}{{ level_chip(g) }}</summary>
   {{ entry_link(g.topic) }}{{ theory_link(g) }}
   <ul class="jr-list">
     {% for t in g.tasks %}
-    <li><a href="/u2/p/{{ view.subject.id }}/{{ t.id }}">{% if t.done %}<span class="jr-ok" aria-hidden="true">✓</span>{% endif %}{{ t.prompt }}</a></li>
+    <li><a href="/u2/p/{{ view.subject.id }}/{{ t.id }}">{% if t.done %}<span class="jr-ok" aria-hidden="true">✓</span>{% endif %}{% if t.star %}{{ star_badge() }} {% endif %}{{ t.prompt }}</a></li>
     {% endfor %}
   </ul>
 </details>

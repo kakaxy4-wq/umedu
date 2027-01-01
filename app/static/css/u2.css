@@ -1225,6 +1225,32 @@ html.u2 :is(a, button, summary, input, select, textarea, [tabindex], [contentedi
   .jr-assign-item .jr-plan-action { margin-left: 0; width: 100%; justify-content: center; }
 }
 
+/* ===== 1.6.47: задания 3 класса со звёздочкой и уровень темы =====
+   «Задание со звёздочкой» — задание 3 класса верхнего уровня (primary.is_star). Маркер «★ » из условия убран:
+   его место заняла SVG-звезда (та же, что в полосе прогресса, star_icon) с подписью — макрос star_badge
+   в u2/_icons.html. На экране задания подпись видна (.is-text — пилюля в начале заголовка высотой в строку,
+   поэтому условие не сдвигается и компактная раскладка после первой ошибки — раздел 1.6.33 в конце файла —
+   не меняется); в списках, плане дня, итогах проверок и заметках (.jr-star без .is-text) — круглый значок,
+   подпись скрыта визуально и читается через role="img" + aria-label. Золотой тон — токены предупреждения
+   (--mid-fg на --color-warn-bg): читается в светлой, тёмной и новогодней теме. Обёртка inline-flex не шире
+   строки: на 375 значок переносится вместе с текстом условия, горизонтальной прокрутки нет.
+   Уровень темы (1–3): чип на карточке темы — обычный .u2-chip; строка «Уровень темы: N из 3» под «Выбрано»
+   на «Сегодня» (.jr-topic-level); на экране ответа — строка об изменении уровня (primary.level_change), только
+   когда ответ его изменил: повышение зелёным (.is-up), понижение янтарным (.is-down). Селекторы через
+   html.u2 .u2-main — чтобы в новогодней теме правилом «p в карточке приглушён» (u2-themes.css) строка не серела. */
+.jr-star { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 10px 3px 8px; border-radius: 999px;
+  vertical-align: middle; white-space: nowrap; font-weight: 600; font-size: 13px; line-height: 1.35;
+  color: var(--mid-fg); background: var(--color-warn-bg); }
+.jr-star .ui-ico { width: 16px; height: 16px; }
+.jr-star:not(.is-text) { width: 24px; height: 24px; padding: 0; border-radius: 50%; justify-content: center; }
+.jr-star:not(.is-text) .jr-star-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.jr-level-chip { white-space: nowrap; }                                   /* «…: 1 из 3» не рвётся внутри чипа: чип переносится целиком */
+html.u2.junior .jr-topic-level { margin: -6px 0 14px; font: 600 15px/1.35 var(--body); color: var(--muted); }
+html.u2 .u2-main :is(.u2-card, .jr-try) p.jr-level-note { margin: 8px 0 0; font-weight: 700; }
+html.u2 .u2-main :is(.u2-card, .jr-try) p.jr-level-note.is-up { color: var(--good-fg); }
+html.u2 .u2-main :is(.u2-card, .jr-try) p.jr-level-note.is-down { color: var(--mid-fg); }
+html.u2 .u2-main .jr-try p.jr-level-note { flex: 1 1 100%; margin: 0; }   /* «Почти!» на телефоне: строка под заголовком */
+
 /* ===== 1.6.33: после первой ошибки на телефоне «Подсказка 2 · полная» видна целиком =====
    На 375×812 после первой ошибки («Почти! Попробуй ещё раз», main.jr-retry в jr_task.html) всё, что выше
    строки ответа, занимало больше окна: карточка «Почти!» (134 px), две подсказки и прилипшая строка ответа

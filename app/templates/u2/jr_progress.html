@@ -1,5 +1,5 @@
 {% extends "u2/base.html" %}
-{% from "u2/_icons.html" import subject_icon %}
+{% from "u2/_icons.html" import subject_icon, star_badge %}
 {% block title %}Успехи{% endblock %}
 {% block main_class %} two-col-page{% endblock %}
 {% block content %}
@@ -35,7 +35,7 @@
   {% set n = hint_stats.answers %}
   <p>За 14 дней подсказка была в {{ n }} {{ 'ответе' if n % 10 == 1 and n % 100 != 11 else 'ответах' }}</p>
   {% for note in notes %}
-  <p><b>{{ note.prompt }}</b></p><p class="aid-note">{{ note.text }}</p>
+  <p><b>{% if note.star %}{{ star_badge() }} {% endif %}{{ note.prompt }}</b></p><p class="aid-note">{{ note.text }}</p>
   {% endfor %}
 </section>
 {% endif %}

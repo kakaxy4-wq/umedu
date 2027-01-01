@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import self_note %}
 {% from "_macros.html" import oge_forecast, perevod_forecast %}
-{% from "u2/_icons.html" import subject_icon, ui_icon %}
+{% from "u2/_icons.html" import subject_icon, ui_icon, star_badge %}
 {% block title %}Успехи: {{ st.display_name }}{% endblock %}
 {% block body_class %}{% if umedu2 %}umedu-auth{% endif %}{% endblock %}
 {% block main_class %}{% if in_family or (school and fam) %} two-col-page{% endif %}{% endblock %}
@@ -227,6 +227,8 @@
     </div>
     {% endif %}
     {% if s.focus %}<p class="jr-chosen">Выбрано: {{ s.focus.title }}</p>{% endif %}
+    {# 3 класс: уровень темы, которую сейчас проходим (1–3) — «Уровень темы: N из 3», не «Уровень N» опыта #}
+    {% if s.level_text %}<p class="jr-topic-level">{{ s.level_text }}</p>{% endif %}
     {% if s.later %}
     <details class="jr-details"><summary>Другие четверти</summary>
       {% for q in s.later %}
@@ -403,7 +405,7 @@
 <section class="card parent-aid">
   <h2>Как думал ребёнок</h2>
   <ul>{% for n in aid.notes %}
-    <li><b>{{ n.prompt }}</b><p>{{ n.text }}</p>
+    <li><b>{% if n.star %}{{ star_badge() }} {% endif %}{{ n.prompt }}</b><p>{{ n.text }}</p>
       <small>{{ 'Верно' if n.ok else 'Неверно' }} · {{ ['Без подсказки', 'Подсказка 1 · намёк', 'Подсказка 2 · полная'][n.hints] }}</small></li>
   {% endfor %}</ul>
 </section>
@@ -412,7 +414,7 @@
 <h2>Последние успехи</h2>
 {% if primary and jr and jr.recent %}
 {% set wins = jr.recent|selectattr('ok')|list %}
-{% if wins %}<ul class="feed">{% for r in wins %}<li><b class="plus">Верно</b> {{ r.title }} · {{ r.topic }} <small class="muted">{{ r.prompt|truncate(70, False, '…', 0) }}</small></li>{% endfor %}</ul>
+{% if wins %}<ul class="feed">{% for r in wins %}<li><b class="plus">Верно</b> {{ r.title }} · {{ r.topic }} <small class="muted">{% if r.star %}{{ star_badge() }} {% endif %}{{ r.prompt|truncate(70, False, '…', 0) }}</small></li>{% endfor %}</ul>
 {% else %}<p class="muted">Верных ответов пока нет. Ошибки в этот список не попадают.</p>{% endif %}
 {% elif recent %}
 <ul class="feed">{% for e in recent if e.amount >= 0 %}<li><b class="plus">+{{ e.amount }}</b> {{ e.reason }} <small class="muted">{{ e.created_at|dt }}</small></li>{% else %}<li class="muted">Пока нет начислений. Списания сюда не попадают.</li>{% endfor %}</ul>

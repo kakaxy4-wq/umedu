@@ -1478,8 +1478,8 @@ def u2_primary_task(subject_id: str, task_id: str, request: Request, conn=Depend
         res = {"ok": False, "reveal": False, "retry": True, "answer": "",
                "explain": "", "given": "", "next_id": None, "offer": False, "theory_url": _jr_theory_url(mod, task)}
     return _page(request, conn, user, "today", "u2/jr_task.html", task={**mod.public(task), "hint": ""}, res=res,
-                 quote=primary.split_quote(task["prompt"]), course=mod.SUBJECT_BY_ID[subject_id], grade=st["grade"],
-                 **_aid_ctx(conn, user, st, mod, task))
+                 quote=primary.split_quote(primary.shown_prompt(task)), course=mod.SUBJECT_BY_ID[subject_id],
+                 grade=st["grade"], **_aid_ctx(conn, user, st, mod, task))
 
 
 @router.post("/p/{subject_id}/{task_id}/hint")
@@ -1499,6 +1499,8 @@ def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: s
     sid, st, task, mod = _primary_task(conn, user, subject_id, task_id)
     with conn:
         why = learn_aid.clean_text(why)
+        # 3 класс: уровень темы до ответа — строка об изменении уровня только если этот ответ его изменил
+        was = primary.topic_level(conn, sid, st["grade"], task["subject"], task["topic"])
         result = mod.answer(conn, sid, task, answer, why=why)
         ok, nxt, note = result[:3]
         offer = result[3] if len(result) > 3 else False
@@ -1507,16 +1509,20 @@ def u2_primary_answer(subject_id: str, task_id: str, request: Request, answer: s
             offer = primary.theory_offer(conn, sid, task, ok)
         reveal = ok or mod.trailing_misses(conn, sid, task["id"]) >= 2
         u2_gamification.record_school_attempt(conn, sid, task, ok, today=config.today())
+        level = (primary.level_change(conn, sid, st["grade"], task["subject"], task["topic"], was)
+                 if mod is primary else None)
     # первая ошибка — «Почти!»: ответ не раскрываем и расписание повторения не озвучиваем
     note = note if reveal else None
     theory_url = _jr_theory_url(mod, task)
     return _page(request, conn, user, "today", "u2/jr_task.html", task={**mod.public(task), "hint": ""},
-                 quote=primary.split_quote(task["prompt"]), course=mod.SUBJECT_BY_ID[subject_id], grade=st["grade"],
+                 quote=primary.split_quote(primary.shown_prompt(task)), course=mod.SUBJECT_BY_ID[subject_id],
+                 grade=st["grade"],
                  res={"ok": ok, "reveal": reveal, "retry": not ok and not reveal,
                       "answer": task["accept"][0] if reveal else "",
                       "explain": task["explain"] if reveal else "",
                       "note": note, "given": answer, "next_id": nxt["id"] if nxt and reveal else None,
-                      "offer": bool(offer), "theory_url": theory_url, "why_saved": bool(why)},
+                      "offer": bool(offer), "theory_url": theory_url, "why_saved": bool(why),
+                      "topic_level": level},
                  **_aid_ctx(conn, user, st, mod, task, closed=reveal))
 
 
@@ -1594,12 +1600,17 @@ async def u2_entry_submit(subject_id: str, n: str, request: Request, conn=Depend
     oks = [mod.check(t, g) for t, g in zip(tasks, given)]
     with conn:
         learn_aid.close_stale(conn, sid)          # лениво: строка, оставшаяся открытой после старта, — «хвост»
+        # 3 класс: успешная проверка повышает уровень темы с 1 до 2 — строка только при реальном изменении
+        was = primary.topic_level(conn, sid, st["grade"], subject_id, topic) if mod is primary else None
         out, cid = learn_aid.entry_submit(conn, sid, scope, topic, [t["id"] for t in tasks], oks, given, attempt)
         if out and out["status"] == "gap" and mod is junior:
             junior.update_day_after_gap(conn, sid, st["grade"], subject_id, topic)
+        level = (primary.level_change(conn, sid, st["grade"], subject_id, topic, was)
+                 if out and mod is primary else None)
     if not out:
         return back(url)
-    detail = [{"prompt": t["prompt"], "given": g, "ok": ok, "answer": t["accept"][0], "explain": t["explain"]}
+    detail = [{**({"star": True} if primary.is_star(t) else {}), "prompt": primary.shown_prompt(t),
+               "given": g, "ok": ok, "answer": t["accept"][0], "explain": t["explain"]}
               for t, g, ok in zip(tasks, given, oks)]
     practice = tasks[0]
     if st["grade"] == 3:
@@ -1607,6 +1618,7 @@ async def u2_entry_submit(subject_id: str, n: str, request: Request, conn=Depend
     return _page(request, conn, user, "subjects", "u2/entry.html", topic=topic, check_id=cid, items=[],
                  res={**out, "detail": detail, "theory_url": _entry_theory(mod, st, subject_id, topic),
                       "practice_url": "/u2/p/%s/%s" % (subject_id, practice["id"])},
+                 level=level,
                  action="", back_url="/u2/p/%s" % subject_id, course=mod.SUBJECT_BY_ID[subject_id], oge=False)
 
 

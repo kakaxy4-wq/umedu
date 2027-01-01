@@ -3,9 +3,24 @@
 КодКвест без CQ_UMEDU2 и ХимЛаб эти классы не предлагают.
 """
 import re
+from datetime import date, datetime
 
 from app import config
+from app.content import curriculum
 from test_app import _fam_csrf, client, login  # noqa: F401
+
+
+def _freeze_second_quarter(monkeypatch):
+    fixed_now = datetime(2026, 12, 31, 12, tzinfo=config.TZ)
+
+    class FixedDate(date):
+        @classmethod
+        def today(cls):
+            return fixed_now.date()
+
+    monkeypatch.setattr(curriculum, "date", FixedDate)
+    monkeypatch.setattr(config, "now", lambda: fixed_now)
+    monkeypatch.setattr(config, "today", FixedDate.today)
 
 
 def test_grades_follow_umedu_flag(monkeypatch):
@@ -66,6 +81,7 @@ def _child(client, grade, login_name, name):
 
 def test_primary_student_path(client, monkeypatch):  # noqa: F811
     from app.db import connect
+    _freeze_second_quarter(monkeypatch)
     monkeypatch.setattr(config, "UMEDU2", True)
     monkeypatch.setattr(config, "CHEM_SITE", False)
     monkeypatch.setattr(config, "SIGNUP", True)

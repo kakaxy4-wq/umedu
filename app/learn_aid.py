@@ -317,7 +317,10 @@ def note_save(conn, sid, scope, task_id, text, ok, hints, topic="", prompt=""):
 
 
 def notes_recent(conn, sid, limit=20):
-    return [dict(r) for r in conn.execute(
+    """Последние заметки — как их показывают (страницы ученика и родителя): условие задания 3 класса
+    приходит без маркера звёздочки и с признаком star (primary.shown_item); в базе заметка не меняется."""
+    from . import primary  # лениво: primary сам импортирует learn_aid
+    return [primary.shown_item(dict(r), id_key="task_id") for r in conn.execute(
         "SELECT id, scope, task_id, topic, prompt, text, ok, hints, created_at FROM thought_note "
         "WHERE student_id = ? ORDER BY id DESC LIMIT ?", (sid, limit))]
 

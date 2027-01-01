@@ -606,3 +606,15 @@ body.umedu-auth .try-cta .try-btns { display: flex; flex-wrap: wrap; gap: 10px; 
   body.umedu-auth .try-answer input { flex: none; width: 100%; max-width: none; }
   body.umedu-auth .try-answer .btn { width: 100%; }
 }
+
+/* ---------- 1.6.47: значок «Задание со звёздочкой» (задания 3 класса верхнего уровня) на /try и в успехах ребёнка
+   в кабинете родителя — тот же, что в /u2 (u2.css, .jr-star): SVG-звезда и подпись, здесь в токенах этой темы,
+   золотой тон — цвет ожидания (--wait-fg). В списках значок круглый, подпись скрыта визуально (aria-label).
+   Строка уровня темы под «Выбрано» — как на «Сегодня» у ученика. */
+body.umedu-auth .jr-star { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 10px 3px 8px;
+  border-radius: 999px; vertical-align: middle; white-space: nowrap; font-weight: 600; font-size: 13px; line-height: 1.35;
+  color: var(--wait-fg); background: color-mix(in srgb, var(--wait-fg) 14%, var(--card)); }
+body.umedu-auth .jr-star .ui-ico { width: 16px; height: 16px; }
+body.umedu-auth .jr-star:not(.is-text) { width: 24px; height: 24px; padding: 0; border-radius: 50%; justify-content: center; }
+body.umedu-auth .jr-star:not(.is-text) .jr-star-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+body.umedu-auth .jr-topic-level { margin: -8px 0 12px; font-weight: 600; color: var(--muted); }

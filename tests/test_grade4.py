@@ -6,7 +6,7 @@ from pathlib import Path
 
 from app import config
 from test_app import _fam_csrf, client, login  # noqa: F401
-from test_primary import _child
+from test_primary import _child, _freeze_second_quarter
 
 
 def _umedu(monkeypatch):
@@ -131,6 +131,7 @@ def test_grade4_foreign_topic_csrf_and_no_raw_input(client, monkeypatch):  # noq
     from app import primary
     from app.db import connect
     _umedu(monkeypatch)
+    _freeze_second_quarter(monkeypatch)
     sid = _student(client, "yaromir4x")
     csrf = _csrf(client.get("/u2/today").text)
     raw = '"><script>alert(1)</script>'

@@ -110,7 +110,6 @@ def _miss_twice(sid, task):
         junior.answer(conn, sid, task, "___нет___")
 
 
-# ------------------------------------------------------------------ предмет, банк, теория
 def test_biology_is_a_grade5_subject_with_four_topics_and_theory():
     assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng", "bio"]
     assert (junior.SUBJECT_BY_ID["bio"]["title"], junior.SUBJECT_BY_ID["bio"]["emoji"]) == ("Биология", "🌿")
@@ -167,7 +166,6 @@ def test_validate_keeps_biology_in_grade5_only(monkeypatch):
     junior._validate()
 
 
-# ------------------------------------------------------------------ страницы ученика 5 класса
 def test_grade5_student_pages_lessons_theory_and_answers(client, monkeypatch):  # noqa: F811
     _umedu(monkeypatch)
     _child(client, 5, "bio5", "Аня")
@@ -249,7 +247,6 @@ def test_gap_on_biology_topic_goes_to_day_plan_and_parent_sees_it(client, monkey
     assert LEAD5 in page and "Биология · %s — по входной проверке нужно разобраться" % topic in page
 
 
-# ------------------------------------------------------------------ план дня: свежий и сохранённый до биологии
 def test_fresh_grade5_plan_has_biology(client, monkeypatch):  # noqa: F811
     _umedu(monkeypatch)
     _child(client, 5, "freshbio", "Даша")
@@ -362,7 +359,6 @@ def test_biology_review_returns_to_plan_and_to_parent(client, monkeypatch):  # n
     assert [(it["id"], it["why"]) for it in bio] == [(task["id"], "повтори")]
 
 
-# ------------------------------------------------------------------ задания от родителя и учителя
 def test_parent_and_teacher_can_assign_biology_topics(client, monkeypatch):  # noqa: F811
     _umedu(monkeypatch)
     _child(client, 5, "assignbio", "Гриша")
@@ -408,7 +404,6 @@ def test_parent_and_teacher_can_assign_biology_topics(client, monkeypatch):  # n
         assert ok.status_code == 200 and "Верно" in ok.text
 
 
-# ------------------------------------------------------------------ недельная проверка и вызов недели без биологии
 def test_weekly_check_and_challenge_keep_old_subjects(client, monkeypatch):  # noqa: F811
     _umedu(monkeypatch)
     _child(client, 5, "wcbio", "Вася")
@@ -427,7 +422,6 @@ def test_weekly_check_and_challenge_keep_old_subjects(client, monkeypatch):  # n
         assert "bio" not in [c[0] for c in candidates] and "eng" not in [c[0] for c in candidates], grade
 
 
-# ------------------------------------------------------------------ списки предметов на сайте и иконки
 def test_biology_in_site_lists_trial_and_icons(client, monkeypatch):  # noqa: F811
     _umedu(monkeypatch)
     monkeypatch.setattr(theme, "THEME", "public")
@@ -464,7 +458,6 @@ def test_biology_in_site_lists_trial_and_icons(client, monkeypatch):  # noqa: F8
         assert ".u2-sub-ico.bio" in (css_dir / name).read_text()
 
 
-# ------------------------------------------------------------------ мелочи релиза
 def test_picture3_03_explanation_and_version():
     task = primary.get_task("picture3-03")
     assert task["accept"] == ["4"]

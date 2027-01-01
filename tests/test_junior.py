@@ -699,7 +699,7 @@ def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
     assert junior.exam_id_of(8, "chem") == "jr-chem-8"
     assert junior.exam_id_of(8, "phys") == "jr-phys-8"
 
-    # в 5–6 новых предметов нет; биология — в 5, физика — в 7–8, химия/геометрия/информатика — в 8
+    # биология — в 5, физика — в 7–8, химия/геометрия/информатика — в 8
     assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng", "bio"]
     assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "eng"]
     assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "eng"]

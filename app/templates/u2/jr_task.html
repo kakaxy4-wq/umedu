@@ -1,7 +1,7 @@
 {% extends "u2/base.html" %}
 {% from "u2/_icons.html" import subject_icon, star_badge %}
 {% from "u2/_aid.html" import hints_block, why_field %}
-{% from "u2/_school_formats.html" import format_label, match_fields %}
+{% from "u2/_school_formats.html" import format_label, match_fields, match_errors %}
 {% block title %}{{ course.title }}{% endblock %}
 {# u2-task-page: декор новогодней темы приглушён (u2-themes.css). jr-retry — «Почти! Попробуй ещё раз» (первая
    ошибка): на телефоне в этом состоянии блоки компактнее, а поле и «Проверить» стоят в одну строку, чтобы
@@ -68,6 +68,7 @@
 {% elif res and res.reveal %}
 <section class="u2-card u2-res bad">
   <h2>Пока не так</h2>
+  {% if res.pairs %}{{ match_errors(res.pairs) }}{% endif %}
   <p>Правильный ответ: <b>{{ res.answer }}</b></p>
   <p>{{ res.explain }}</p>
   {% if res.note %}<p class="u2-hint">{{ res.note }}</p>{% endif %}{{ level_note() }}
@@ -88,7 +89,7 @@
   <p class="side-h desk-only">Твой ответ</p>
   {{ why_field() }}
   {% if task.format == 'match' %}
-    {{ match_fields(task, 'answer') }}
+    {{ match_fields(task, 'answer', res.pairs if res else none) }}
     <button class="u2-btn">Проверить</button>
   {% elif task.choices %}
     {% if task.format == 'odd' %}<div class="jr-odd">{% endif %}

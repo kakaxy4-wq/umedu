@@ -2,15 +2,26 @@
 {% if task.format %}<p class="jr-format-label">{{ {'match': 'Соедини пары', 'odd': 'Найди лишнее', 'picture': 'Задание по картинке'}[task.format] }}</p>{% endif %}
 {%- endmacro %}
 
-{% macro match_fields(task, name) -%}
+{% macro match_fields(task, name, feedback=none) -%}
 <div class="jr-match">
   {% for left in task.left %}
-  <label><span>{{ left }}</span>
-    <select name="{{ name }}_{{ loop.index0 }}" required>
+  {% set row = feedback[loop.index0] if feedback else none %}
+  {% set error_id = name ~ '_' ~ loop.index0 ~ '_error' %}
+  <label{% if row and row.wrong %} class="jr-match-wrong"{% endif %}><span>{{ left }}</span>
+    <select name="{{ name }}_{{ loop.index0 }}" required{% if row and row.wrong %} aria-invalid="true" aria-describedby="{{ error_id }}"{% endif %}>
       <option value="">Выбери пару</option>
-      {% for option in task.options %}<option value="{{ option }}">{{ option }}</option>{% endfor %}
+      {% for option in task.options %}<option value="{{ option }}"{% if row and row.selected == option %} selected{% endif %}>{{ option }}</option>{% endfor %}
     </select>
+    {% if row and row.wrong %}<small id="{{ error_id }}">Проверь эту пару</small>{% endif %}
   </label>
   {% endfor %}
 </div>
+{%- endmacro %}
+
+{% macro match_errors(rows) -%}
+<ul class="jr-match-errors">
+  {% for row in rows if row.wrong %}
+  <li><b>{{ row.left }}</b>: {{ row.selected or 'нет ответа' }} (неверно)</li>
+  {% endfor %}
+</ul>
 {%- endmacro %}

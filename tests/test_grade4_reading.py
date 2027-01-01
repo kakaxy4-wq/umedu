@@ -220,12 +220,13 @@ def test_reading_progress_counts_generator_cards(client, monkeypatch):  # noqa: 
     sid = _student(client, "yaromir4sum")
     quarters = {t["quarter"] for t in curriculum.topics_for("school_russia", 4, "reading")}
     with connect() as conn:
-        assert primary.tasks_for(4, "reading") == [] and primary.groups(4, "reading", set()) == []
+        assert primary.tasks_for(4, "reading") == []
         subj = _reading(conn, sid)
         assert (subj["done"], subj["total"], subj["title"], subj["emoji"]) == (0, CARDS, "Литературное чтение", "📚")
         assert [s["id"] for s in primary.summary(conn, sid, 4)["subjects"]] == ["math", "russian", "reading", "world"]
         view = primary.subject_view(conn, sid, 4, "reading")
-        assert (view["done"], view["total"], view["groups"]) == (0, CARDS, [])
+        assert (view["done"], view["total"]) == (0, CARDS)
+        assert {t["id"] for group in view["groups"] for t in group["tasks"]} == set(_all_ids())
         assert view["program"]["authors"]["reading"] == "Л. Ф. Климанова, В. Г. Горецкий"
         assert view["focus"] and len(view["quarters"]) == len(quarters)
         assert [s["id"] for s in primary.school_view(conn, sid, 4)["subjects"]] == ["math", "russian", "reading"]
@@ -320,6 +321,28 @@ def test_reading_topic_choice_student_and_parent_and_rejects(client, monkeypatch
                         data={"csrf": _fam_csrf(card), "subject": bad_subject, "topic": bad_topic},
                         follow_redirects=False)
         assert r.status_code in (400, 404)
+
+
+def test_fable_task_opens_from_its_topic(client, monkeypatch):
+    from app import primary
+    from app.db import connect
+
+    _umedu(monkeypatch)
+    sid = _student(client, "fable4")
+    with connect() as db:
+        assert primary.set_focus(db, sid, 4, "reading", "r4fable")
+    page = client.get("/u2/p/reading")
+    assert "Тренировать эту тему" in page.text
+    group = next(group for group in page.context["view"]["groups"] if group["current"])
+    assert group["topic"] == "Басни Крылова (повторение)"
+    tid = "gen-lfable-20"
+    url = f"/u2/p/reading/{tid}"
+    section = page.text.split(f'<h2 class="u2-h2">{group["topic"]}', 1)[1].split("</ul>", 1)[0]
+    assert f'href="{url}"' in section
+    task_page = client.get(url)
+    assert task_page.status_code == 200 and "Найди лишнее" in task_page.text
+    assert client.get("/u2/p/math/" + tid).status_code == 404
+    assert url not in client.get("/u2/p/math").text
 
 
 def test_reading_answer_route_counts(client, monkeypatch):  # noqa: F811

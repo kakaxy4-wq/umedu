@@ -1,7 +1,7 @@
 {% extends "u2/base.html" %}
 {% from "u2/_task.html" import task_body %}
 {% from "u2/_icons.html" import star_badge %}
-{% from "u2/_school_formats.html" import format_label, match_fields %}
+{% from "u2/_school_formats.html" import format_label, match_fields, match_errors %}
 {% block title %}Входная проверка: {{ topic }}{% endblock %}
 {% block main_class %} u2-task-page{% endblock %}   {# декор новогодней темы приглушён (u2-themes.css) #}
 {% block content %}
@@ -21,6 +21,7 @@
   {% if oge %}{{ task_body(d.prompt, d.variant|default({})) }}{% else %}<p>{% if d.star %}{{ star_badge() }} {% endif %}{{ d.prompt }}</p>{% endif %}
   {% if d.figure %}{{ task_body([], {'svg': d.figure}) }}{% endif %}
   <p>Твой ответ: {{ d.given or '—' }}</p>
+  {% if d.pairs %}{{ match_errors(d.pairs) }}{% endif %}
   {% if not d.ok %}<p>Правильный ответ: <b>{{ d.answer }}</b></p><p>{{ d.explain }}</p>{% endif %}
 </section>
 {% endfor %}

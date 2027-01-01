@@ -34,8 +34,7 @@ def test_task_http(client, monkeypatch, grade):
         fmt = task["format"]
         tid = task["id"]
         url = f'/u2/p/{task["subject"]}/{tid}'
-        if task is not READING:  # карточки чтения выдаёт генератор выбранного раздела
-            assert f'href="{url}"' in client.get(f'/u2/p/{task["subject"]}').text
+        assert f'href="{url}"' in client.get(f'/u2/p/{task["subject"]}').text
         page = client.get(url)
         assert page.status_code == 200 and LABEL[fmt] in page.text
         assert not {"pairs", "explain", "accept"} & page.context["task"].keys()
@@ -63,8 +62,18 @@ def test_task_http(client, monkeypatch, grade):
         retry = client.post(url, data={"csrf": csrf, **wrong})
         assert retry.context["res"]["retry"] and not retry.context["res"]["answer"]
         assert task["explain"] not in unescape(retry.text)
+        if fmt == "match":
+            assert task["accept"][0] not in unescape(retry.text)
+            assert retry.text.count('aria-invalid="true"') == 1
+            assert 'aria-describedby="answer_0_error"' in retry.text
+            assert 'id="answer_0_error">Проверь эту пару' in retry.text
+            selected = re.findall(r'<option value="([^"]+)" selected>', retry.text)
+            assert [unescape(v) for v in selected] == [rights[1], *rights[1:]]
         hint = client.post(url + "/hint", data={"csrf": csrf})
         assert hint.status_code == 200 and task["explain"] not in unescape(hint.text)
+        if fmt == "match":
+            assert re.findall(r'<option value="([^"]+)" selected>', hint.text) == selected
+            assert 'aria-describedby="answer_0_error"' in hint.text
         reveal = client.post(url, data={"csrf": csrf, **second})
         assert reveal.context["res"]["reveal"] and not reveal.context["res"]["ok"]
         assert escape(task["accept"][0]) in reveal.text
@@ -78,6 +87,47 @@ def test_task_http(client, monkeypatch, grade):
                               (sid, "school_ok:" + tid)).fetchone()[0] > 0
             note = learn_aid.notes_recent(db, sid, 1)[0]
             assert (note["task_id"], note["text"], note["prompt"]) == (tid, "Проверил по правилу.", task["prompt"])
+
+
+def test_match_html_hides_solution_before_reveal(client, monkeypatch):
+    csrf = _prepare(client, monkeypatch, 4)
+    task = primary.get_task("match4-01")
+    url = "/u2/p/math/" + task["id"]
+    pairs = task["pairs"]
+    swapped = [(pairs[0][0], pairs[1][1]), (pairs[1][0], pairs[0][1]), pairs[2]]
+    initial = client.get(url).text
+    with monkeypatch.context() as change:
+        change.setitem(task, "pairs", swapped)
+        change.setitem(task, "accept", [school_formats.pair_text(swapped)])
+        assert client.get(url).text == initial
+
+    # Перестановка ключа для двух ошибочных строк не должна менять даже скрытые поля и скрипты.
+    data = {f"answer_{i}": pairs[2][1] for i in range(3)}
+    retry = client.post(url, data={"csrf": csrf, **data})
+    assert retry.context["res"]["retry"] and retry.text.count('aria-invalid="true"') == 2
+    resumed = client.get(url).text
+    monkeypatch.setitem(task, "pairs", swapped)
+    monkeypatch.setitem(task, "accept", [school_formats.pair_text(swapped)])
+    assert client.get(url).text == resumed
+    with connect() as db:
+        db.execute("DELETE FROM primary_attempt WHERE student_id=? AND task_id=?", (sid_of(), task["id"]))
+    assert client.post(url, data={"csrf": csrf, **data}).text == retry.text
+
+
+@pytest.mark.parametrize("mod,tid", [(primary, "match4-01"), (junior, "match6-01")])
+def test_match_invalid_and_normalized_fields(mod, tid):
+    from starlette.datastructures import FormData
+
+    task = mod.get_task(tid)
+    rights = [r for _, r in task["pairs"]]
+    fields = [(f"a_{i}", "  " + right.upper() + ".") for i, right in enumerate(rights)]
+    given, rows = school_formats.form_response(task, FormData(fields), "a", mod.norm)
+    assert mod.check(task, given) and not any(row["wrong"] for row in rows)
+    for malformed in ([], [("a_1", "чужой вариант")], [fields[1], fields[1]]):
+        given, rows = school_formats.form_response(task, FormData([fields[0], *malformed, fields[2]]), "a", mod.norm)
+        assert given == "" and not mod.check(task, given)
+        assert [r["wrong"] for r in rows] == [False, True, False]
+        assert [r["selected"] for r in rows] == [rights[0], None, rights[2]]
 
 
 def test_star_and_daily_paths(client, monkeypatch):
@@ -153,6 +203,15 @@ def test_entry_formats(client, monkeypatch, tid):
     if "figure" in task:
         assert task["figure"] in result.text
     assert task["prompt"] in result.text
+    if task["format"] == "match":
+        i = batch.index(task)
+        data["attempt"] = 1
+        data[f"a{i}_0"] = task["pairs"][1][1]
+        retry = client.post(url, data=data)
+        assert retry.context["res"]["right"] == len(batch) - 1
+        errors = re.search(r'<ul class="jr-match-errors">(.*?)</ul>', retry.text, re.S)[1]
+        assert errors.count("<li>") == 1
+        assert f'<b>{task["pairs"][0][0]}</b>: {task["pairs"][1][1]} (неверно)' in errors
 
 
 def test_separate_pools_and_validation():
@@ -239,6 +298,16 @@ def test_mobile_layout_in_browser(client, monkeypatch):
             page.evaluate("document.fonts.ready")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
+        task = primary.get_task("match3-02")
+        url = "/u2/p/russian/match3-02"
+        form = {**_fields(task), "answer_0": task["pairs"][1][1]}
+        client.post(url, data={"csrf": csrf, **form})
+        visit(url)
+        row = page.locator("label.jr-match-wrong")
+        assert row.count() == 1 and row.get_by_text("Проверь эту пару").is_visible()
+        assert row.locator("select").input_value() == task["pairs"][1][1]
+        assert row.locator("select").bounding_box()["width"] >= 200
+
         for width in (375, 1280):
             page.set_viewport_size({"width": width, "height": 812})
             for tid in ("match3-02", "odd3-02", "picture3-02"):
@@ -254,7 +323,11 @@ def test_mobile_layout_in_browser(client, monkeypatch):
         visit("/u2/challenge/gramota/" + _week())
         assert page.locator(".sheet").evaluate("el => Number(getComputedStyle(el).zoom)") >= .6
         assert page.locator(".c-name").evaluate("el => parseFloat(getComputedStyle(el).fontSize)") >= 20
+        page.evaluate("window.print = () => { document.body.dataset.printed = 'yes' }")
+        page.get_by_role("button", name="Печать / сохранить PDF").click()
+        assert page.locator("body").get_attribute("data-printed") == "yes"
         page.emulate_media(media="print")
+        assert page.locator(".cert-tools").is_hidden()
         assert page.locator(".sheet").evaluate("el => el.offsetWidth > 1100 && Number(getComputedStyle(el).zoom) === 1")
         page.emulate_media(media="screen")
         client.post("/logout")

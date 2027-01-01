@@ -51,8 +51,7 @@ def _junior():
 def _subjects(grade):
     if grade in (3, 4):
         return primary.subjects_for(grade)
-    # Английский (1.6.41) и биология (1.6.49) в пробник не входят: состав заданий не должен меняться
-    # у уже начатой проверки, поэтому предметы, появившиеся позже, сюда не добавляем.
+    # Состав уже начатого пробника должен оставаться прежним.
     return [s for s in _junior().subjects_for(grade) if s["id"] not in ("eng", "bio")]
 
 

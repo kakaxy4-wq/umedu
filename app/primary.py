@@ -692,12 +692,16 @@ def groups(grade, subject, solved, seen=()):
     """Темы предмета: задания, счёт «решено из всего» (у 4 класса с заданиями генератора темы) и
     «Разобраться» — если у темы есть теория (3 и 4 классы; seen — номера уже открытой теории).
     Новые форматы (пары/лишнее/картинка) есть в списке темы и считаются в прогрессе."""
+    pool = tasks_for(grade, subject)
+    for kind in _GEN_KINDS.get((grade, subject), ()):
+        if kind in _LIT_BANKS:
+            pool.extend(get_task(f"gen-{kind}-{i}") for i in range(len(_LIT_BANKS[kind])))
     by_topic = {}
-    for t in tasks_for(grade, subject):
+    for t in pool:
         item = {**public(t), "done": t["id"] in solved, "format": t.get("format")}
         by_topic.setdefault(t["topic"], []).append(item)
     out = [{"topic": title, "tasks": items} for title, items in by_topic.items()]
-    counts = _topic_counts(grade, subject, solved)
+    counts = _topic_counts(grade, subject, solved, pool)
     eid, keys = exam_id_of(grade, subject), topic_keys(grade, subject)
     for g in out:
         g["done"], g["total"] = counts.get(g["topic"], (0, len(g["tasks"])))

@@ -4138,7 +4138,6 @@ TASKS.extend(eng7_tasks(_t))
 # Английский язык 8 класса (1.6.44): грамматика
 TASKS.extend(eng8_tasks(_t))
 
-# Биология 5 класса (1.6.49): введение, признаки живого, клетка и микроскоп, царства
 TASKS.extend(bio5_tasks(_t))
 
 TASKS.extend(FORMAT_TASKS)

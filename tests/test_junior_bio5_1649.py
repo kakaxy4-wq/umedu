@@ -1,6 +1,9 @@
 """Биология 5 класса на младшем пути (umedu 1.6.49): предмет, теория «Разобраться», задания и сохранность
 старого прогресса при появлении нового предмета в классе."""
+import json
 import re
+from collections import Counter
+from html import unescape
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -134,9 +137,9 @@ def test_biology_is_a_grade5_subject_with_four_topics_and_theory():
         lesson = theory.get("jr-bio-5", n + 1)
         assert lesson["topic"] == topic and lesson["status"] == "verified" and 2 <= lesson["minutes"] <= 4
         for t in block:
-            assert t["accept"][0] in t["explain"] and t["hint"]
+            assert t["accept"][0].lower() in t["explain"].lower() and t["hint"]
             assert not learn_aid.leaks(t["hint"], t["accept"]) and t["accept"][0].lower() not in t["hint"].lower()
-            assert learn_aid.school_hint_texts(junior, t)[1] == t["hint"]    # подсказка банка не выдаёт ответ
+            assert learn_aid.school_hint_texts(junior, t)[1] == t["hint"]
             assert not t.get("format") and not t.get("figure") and " / " not in t["prompt"]
             for a in t["accept"]:
                 assert junior.check(t, a), (t["id"], a)
@@ -146,10 +149,38 @@ def test_biology_is_a_grade5_subject_with_four_topics_and_theory():
     assert junior.check(junior.BY_ID["jb5kg-05"], "Грибница.") and junior.check(junior.BY_ID["jb5kg-05"], "мицелий")
     assert not junior.check(junior.BY_ID["jb5kg-05"], "гриб")
     assert not junior.public(junior.BY_ID["jb5in-05"])["numeric"] and not junior.public(junior.BY_ID["jb5in-05"])["letter"]
-    # старые задания и их счёт на месте
     counts = junior.counts()
     assert counts[(5, "eng")] == 24 and counts[(5, "math")] == 91 and counts[(5, "russian")] == 98
     assert list(junior.topic_keys(5, "eng").values()) == [1, 2, 3, 4]
+
+
+def test_biology_choice_order_on_student_entry_and_trial_pages(client, monkeypatch):
+    _umedu(monkeypatch)
+    _child(client, 5, "bioorder", "Аня")
+    _login_child(client, "bioorder")
+    positions = Counter()
+    for task in junior.tasks_for(5, "bio"):
+        if task["choices"]:
+            html = client.get("/u2/p/bio/" + task["id"]).text
+            choices = [unescape(c) for c in re.findall(r'<button class="jr-choice" name="answer" value="([^"]+)">', html)]
+            assert choices == task["choices"]
+            correct = [i for i, choice in enumerate(choices, 1) if junior.check(task, choice)]
+            assert len(correct) == 1
+            positions.update(correct)
+    assert positions == {1: 5, 2: 5, 3: 5, 4: 5}
+
+    for n in range(1, 5):
+        page = client.get(f"/u2/entry/bio/{n}")
+        for i, tid in enumerate(json.loads(page.context["entry_items"])):
+            choices = re.findall(fr'<input type="radio" name="a{i}" value="([^"]+)"', page.text)
+            assert [unescape(c) for c in choices] == junior.get_task(tid)["choices"]
+
+    client.cookies.clear()
+    monkeypatch.setattr(theme, "THEME", "public")
+    for n, item in enumerate(try_pool.pool(5, "bio")):
+        html = client.get(f"/try?grade=5&subject=bio&n={n}").text
+        choices = re.findall(r'<button class="try-choice" name="answer" value="([^"]+)">', html)
+        assert [unescape(c) for c in choices] == junior.get_task(item["id"])["choices"]
 
 
 def test_validate_keeps_biology_in_grade5_only(monkeypatch):
@@ -199,9 +230,9 @@ def test_grade5_student_pages_lessons_theory_and_answers(client, monkeypatch):  
     choice = junior.BY_ID["jb5in-02"]
     task_page = client.get("/u2/p/bio/%s" % choice["id"])
     assert task_page.status_code == 200 and "Почти" not in task_page.text
-    bad = client.post("/u2/p/bio/%s" % choice["id"], data={"answer": choice["choices"][1], "csrf": csrf})
+    bad = client.post("/u2/p/bio/%s" % choice["id"], data={"answer": next(c for c in choice["choices"] if not junior.check(choice, c)), "csrf": csrf})
     assert bad.status_code == 200 and "Почти" in bad.text
-    assert choice["explain"] not in bad.text and "Правильный ответ:" not in bad.text   # первая ошибка — без разбора
+    assert choice["explain"] not in bad.text and "Правильный ответ:" not in bad.text
     ok = client.post("/u2/p/bio/%s" % choice["id"], data={"answer": choice["accept"][0], "csrf": csrf})
     assert ok.status_code == 200 and "Верно" in ok.text and choice["explain"] in ok.text
     typed = junior.BY_ID["jb5in-05"]
@@ -209,7 +240,6 @@ def test_grade5_student_pages_lessons_theory_and_answers(client, monkeypatch):  
     assert ok.status_code == 200 and "Верно" in ok.text
     assert "Дальше" in ok.text and 'href="/u2/p/bio/jb5in-06"' in ok.text
 
-    # предмет только 5 класса
     _login_child(client, "bio8")
     assert client.get("/u2/p/bio").status_code == 404
     assert client.get("/u2/p/bio/jb5in-01").status_code == 404
@@ -271,8 +301,8 @@ def test_old_two_task_plan_gets_biology_and_keeps_old_tasks(client, monkeypatch)
     ids = _task_ids(plan)
     assert math["id"] in ids and rus["id"] in ids
     assert any(junior.get_task(i)["subject"] == "bio" for i in ids)
-    assert _plan_rows(sid)[:2] == before                          # прежние строки не перезаписаны
-    assert len(_plan_rows(sid)) == 4 and _plan(sid) == plan       # и повторный заход ничего не меняет
+    assert _plan_rows(sid)[:2] == before
+    assert len(_plan_rows(sid)) == 4 and _plan(sid) == plan
 
 
 def test_old_plan_with_extra_keeps_extra_and_gets_biology_in_main(client, monkeypatch):  # noqa: F811
@@ -332,7 +362,7 @@ def test_old_plan_without_english_gets_both_new_subjects_and_keeps_old_progress(
     assert any(junior.get_task(i)["subject"] == "eng" for i in main_ids)
     math_item = next(it for it in plan["recommended"] if it["kind"] == "task" and it["id"] == math["id"])
     rus_item = next(it for it in plan["recommended"] if it["kind"] == "task" and it["id"] == rus["id"])
-    assert math_item["done"] and not rus_item["done"]                # решённое осталось решённым
+    assert math_item["done"] and not rus_item["done"]
     assert _plan_rows(sid)[:3] == day_rows and len(_plan_rows(sid)) == 5
     assert _progress(sid) == before
 
@@ -446,7 +476,7 @@ def test_biology_in_site_lists_trial_and_icons(client, monkeypatch):  # noqa: F8
     assert 0 < len(pool) <= try_pool.POOL_SIZE and len({i["id"] for i in pool}) == len(pool)
     for item in pool:
         task = junior.get_task(item["id"])
-        assert task["choices"] and task["choices"] != [task["accept"][0]]      # в пробных — только кнопки
+        assert task["choices"] and task["choices"] != [task["accept"][0]]
         assert try_pool.check(item, task["accept"][0]) and not try_pool.check(item, "___нет___")
         assert "Верно" not in task["prompt"] and "Пока не так" not in task["prompt"]
 

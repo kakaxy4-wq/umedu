@@ -10,7 +10,7 @@ from contextlib import closing
 
 import pytest
 
-from app import config, family, parent_bot, primary, students, weak_topics
+from app import config, family, junior, parent_bot, primary, students, weak_topics
 from app.db import connect
 from test_app import _fam_csrf, client  # noqa: F401
 from test_primary import _child
@@ -68,6 +68,11 @@ def _block(html):
     """Блок «Что стоит повторить» целиком или пустая строка, если блока нет."""
     m = re.search(r'<section class="card parent-weak".*?</section>', html, re.S)
     return m.group() if m else ""
+
+
+def _group(mod, sid, grade, subject, topic):
+    """Карточка темы на странице предмета: done/total — все задания темы, новых форматов (пары, «лишнее», картинка) в том числе."""
+    return next(g for g in mod.subject_view(connect(), sid, grade, subject)["groups"] if g["topic"] == topic)
 
 
 # строка блока про задания в расписании повторения — только при weak.waiting > 0. Говорит о заданиях, которые ждут
@@ -165,12 +170,21 @@ def test_entry_check_gap_until_retaken_or_worked_through(client, umedu):  # noqa
     assert block.count("<li>") == 2                                         # обе темы на месте
     assert "Входные проверки" in page                                       # прежний блок входных проверок на месте
 
-    for tid in ("m4-18", "m4-19", "m4-20", "m4-21", "m4-22"):               # тема отработана: решены все задания
+    for tid in ("m4-18", "m4-19", "m4-20", "m4-21", "m4-22"):               # тема отработана — обычные задания решены
         _answers(sid, tid, [1])
     assert [t["topic"] for t in weak_topics.view(connect(), _student(sid))["topics"]] == ["Доли"]
     page = client.get("/family/child/%d" % sid).text
     assert "Единицы измерения" not in _block(page)                          # тема ушла из блока (в чипах школы она остаётся)
     assert DAY_PLAN_LINE not in page and OLD_DAY_PLAN_LINE not in page     # осталась тема только по входной проверке
+    # с 1.6.48 в теме есть пары и «лишнее»: счётчик на странице предмета считает их вместе с обычными,
+    # а слабую тему они не держат — решили и их, тема по-прежнему закрыта
+    units = _group(primary, sid, 4, "math", "Единицы измерения")
+    assert (units["done"], units["total"]) == (5, 7)
+    for tid in ("match4-01", "odd4-01"):
+        _answers(sid, tid, [1])
+    units = _group(primary, sid, 4, "math", "Единицы измерения")
+    assert (units["done"], units["total"], units["state"]) == (7, 7, "done")
+    assert "Единицы измерения" not in [t["topic"] for t in weak_topics.view(connect(), _student(sid))["topics"]]
 
     _answers(sid, "m4-10", [0, 0])                                         # и повтор: оба признака в одной строке
     view = weak_topics.view(connect(), _student(sid))
@@ -183,6 +197,38 @@ def test_entry_check_gap_until_retaken_or_worked_through(client, umedu):  # noqa
     _entry(sid, "pr-math-4", "Доли", status="know", day="2026-12-08")       # пересдал входную — остался только повтор
     view = weak_topics.view(connect(), _student(sid))
     assert [(t["topic"], t["waiting"], t["gap"]) for t in view["topics"]] == [("Доли", 1, False)]
+
+
+def test_new_format_tasks_alone_do_not_close_a_gap_topic(client, umedu):  # noqa: F811
+    """Задания новых форматов (пары, «лишнее», картинка) — дополнительные: тема с итогом «нужно разобраться»
+    остаётся слабой, пока не решены её обычные задания, даже если все новые форматы решены. Условие закрытия то же,
+    что до 1.6.48: у 4 класса задания генератора темы идут в счёт вместе с обычными, у 5–8 классов — нет."""
+    _child(client, 4, "dima4", "Дима")
+    sid = _sid("dima4")
+    _entry(sid, "pr-math-4", "Единицы измерения")
+    for tid in ("match4-01", "odd4-01"):                                   # решены оба задания новых форматов темы
+        _answers(sid, tid, [1])
+    units = _group(primary, sid, 4, "math", "Единицы измерения")
+    assert (units["done"], units["total"], units["state"]) == (2, 7, "progress")   # счётчик страницы — все задания
+    assert [(t["topic"], t["gap"]) for t in weak_topics.view(connect(), _student(sid))["topics"]] == [
+        ("Единицы измерения", True)]
+    for tid in ("m4-18", "m4-19", "m4-20"):                                # три обычных из пяти — мало
+        _answers(sid, tid, [1])
+    assert [t["topic"] for t in weak_topics.view(connect(), _student(sid))["topics"]] == ["Единицы измерения"]
+    for tid in ("gen-units-km2m-2", "gen-units-kg2g-2"):                   # и два генератора темы — как до 1.6.48
+        _answers(sid, tid, [1])
+    assert weak_topics.view(connect(), _student(sid)) == {"topics": [], "waiting": 0}
+    assert _group(primary, sid, 4, "math", "Единицы измерения")["state"] == "done"
+
+    _child(client, 5, "zoya5", "Зоя")                                      # младший путь — то же правило
+    sid = _sid("zoya5")
+    _entry(sid, "jr-math-5", "Обыкновенные дроби")
+    _answers(sid, "match5-01", [1])
+    assert [t["topic"] for t in weak_topics.view(connect(), _student(sid))["topics"]] == ["Обыкновенные дроби"]
+    for tid in ("jm5-07", "jm5-08", "jm5-09", "jm5-10", "jm5-11", "jm5-12"):
+        _answers(sid, tid, [1])
+    assert weak_topics.view(connect(), _student(sid)) == {"topics": [], "waiting": 0}
+    assert _group(junior, sid, 5, "math", "Обыкновенные дроби")["state"] == "done"
 
 
 # ------------------------------------------------------------------ смешанный список: темы с повторами и только по входной проверке

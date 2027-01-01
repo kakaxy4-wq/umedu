@@ -821,16 +821,27 @@ def _course_tasks(grade, subject=None):
     return [t for t in tasks_for(grade, subject) if not t.get("format")]
 
 
-def _topic_counts(grade, subject, solved):
+def _topic_counts(grade, subject, solved, pool=None):
     """Тема статики → (решено, всего). Всего — все задания темы, новых форматов (пары, лишнее, картинка)
     в том числе: они открываются из списка темы и считаются как обычные задания. У 4 класса решённые
-    задания генератора той же темы добавляются к решённым, но не больше, чем «всего»."""
+    задания генератора той же темы добавляются к решённым, но не больше, чем «всего». pool — считать эти
+    задания вместо всех заданий предмета."""
     gen = _gen_by_topic(solved, grade, subject) if grade in COUNT_GEN_GRADES else {}
     raw = {}
-    for t in tasks_for(grade, subject):
+    for t in tasks_for(grade, subject) if pool is None else pool:
         d, n = raw.get(t["topic"], (0, 0))
         raw[t["topic"]] = (d + (t["id"] in solved), n + 1)
     return {topic: (min(n, d + gen.get(topic, 0)), n) for topic, (d, n) in raw.items()}
+
+
+def course_counts(grade, subject, solved):
+    """Тема → (решено, всего) по обычным заданиям темы, без новых форматов: так «Верно N из M» считал тему
+    до 1.6.48, и по этому счёту слабая тема родителя закрыта (app/weak_topics.py) — ученик, отработавший тему
+    до появления пар, «лишнего» и картинки, не получает её в слабые снова. У 4 класса решённые задания генератора
+    темы идут в счёт так же, как в счётчике страницы; у темы только из заданий новых форматов — все её задания."""
+    every = _topic_counts(grade, subject, solved)
+    base = _topic_counts(grade, subject, solved, _course_tasks(grade, subject))
+    return {**every, **base}
 
 
 def _totals(grade, subject, solved):

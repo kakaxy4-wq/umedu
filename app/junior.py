@@ -86,6 +86,21 @@ def _course_tasks(grade, subject=None):
     return [t for t in tasks_for(grade, subject) if not t.get("format")]
 
 
+def course_counts(grade, subject, solved):
+    """Тема → (решено, всего) по обычным заданиям темы, без новых форматов: так тема считалась отработанной
+    до 1.6.48, и по этому счёту слабая тема родителя закрыта (app/weak_topics.py) — ученик, отработавший тему
+    до появления пар, «лишнего» и картинки, не получает её в слабые снова. У темы только из заданий новых
+    форматов — все её задания."""
+    by_topic = {}
+    for t in tasks_for(grade, subject):
+        by_topic.setdefault(t["topic"], []).append(t)
+    out = {}
+    for topic, tasks in by_topic.items():
+        base = [t for t in tasks if not t.get("format")] or tasks
+        out[topic] = (sum(t["id"] in solved for t in base), len(base))
+    return out
+
+
 def subjects_for(grade):
     """Предметы, у которых есть задания этого класса, в порядке плана дня. Предмет появляется только там,
     где есть его задания (например, физика — в 7–8 классах, геометрия, химия и информатика — в 8 классе)."""

@@ -89,6 +89,12 @@ def test_star_and_daily_paths(client, monkeypatch):
         task = primary.get_task(tid)
         fields = _fields(task) if task.get("format") else {"answer": task["accept"][0]}
         return client.post("/u2/p/math/" + tid, data={"csrf": csrf, **fields})
+    def stars():
+        with connect() as db:
+            return db.execute("SELECT COALESCE(SUM(stars), 0) FROM u2_star_award WHERE student_id=?",
+                              (sid,)).fetchone()[0]
+    UP2 = {"text": "Уровень темы повышен: 2 из 3", "up": True}
+    UP3 = {"text": "Уровень темы повышен: 3 из 3", "up": True}
     # Новые форматы доступны из списка темы, но поток/уровни 3 класса остаются прежними.
     page = client.get("/u2/p/math").text
     assert 'href="/u2/p/math/match3-01"' in page and 'href="/u2/p/math/picture3-01"' in page
@@ -101,17 +107,21 @@ def test_star_and_daily_paths(client, monkeypatch):
     client.post("/u2/today/more", data={"csrf": csrf})
     today = client.get("/u2/today").text
     assert re.search(r'href="/u2/p/math/gen-mul-[^"]+"', today)
-    solve("m3-02")
-    solve("m3-03")
-    solve("m3-04")
-    solve("m3-27")
-    solve("m3-28")
-    solve("m3-29")
-    result = solve("m3-30")
-    assert result.context["res"]["topic_level"]["up"]
+    # Как на main: уровень растёт на третьем верном ответе подряд — второй после m3-03, третий после m3-28,
+    # и только тогда поток ведёт к заданию со звёздочкой. Сама звёздочка уровень уже не повышает,
+    # а звезда за тему выдаётся один раз — после третьего решённого задания темы.
+    assert solve("m3-02").context["res"]["topic_level"] is None and stars() == 0
+    res = solve("m3-03").context["res"]
+    assert res["topic_level"] == UP2 and res["next_id"] == "m3-27" and stars() == 1
+    assert solve("m3-04").context["res"]["topic_level"] is None
+    assert solve("m3-27").context["res"]["topic_level"] is None
+    res = solve("m3-28").context["res"]
+    assert res["topic_level"] == UP3 and res["next_id"] == "m3-30"
+    assert solve("m3-29").context["res"]["topic_level"] is None
+    result = solve("m3-30").context["res"]
+    assert result["ok"] and result["topic_level"] is None and result["next_id"] == "m3-27"
     solve("m3-30")
-    with connect() as db:
-        assert db.execute("SELECT SUM(stars) FROM u2_star_award WHERE student_id=?", (sid,)).fetchone()[0] == 1
+    assert stars() == 1
 
 
 @pytest.mark.parametrize("tid", ["match4-01", "odd3-02", "picture6-01"])

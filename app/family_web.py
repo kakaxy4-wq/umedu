@@ -114,9 +114,12 @@ def _parent_ctx(conn, st, parent_id=None):
     elif is_junior:
         from . import junior as junior_mod
         jr = junior_mod.summary(conn, sid, st["grade"])
+        if config.UMEDU2 and not config.CHEM_SITE:
+            school = junior_mod.school_view(conn, sid, st["grade"])
         school_title = "Младший путь"
         short = {"math": "математика", "geom": "геометрия", "phys": "физика", "chem": "химия",
-                 "russian": "русский", "inf": "информатика", "eng": "английский", "bio": "биология"}
+                 "russian": "русский", "inf": "информатика", "eng": "английский", "bio": "биология",
+                 "geo": "география"}
         names = [short.get(s["id"], s["title"].lower()) for s in junior_mod.subjects_for(st["grade"])]
         if names:
             line = names[0].capitalize() + (", ".join([""] + names[1:-1]) + " и " + names[-1] if len(names) > 1 else "")
@@ -563,16 +566,21 @@ def family_child_grade(sid: int, request: Request, grade: int = Form(0), csrf: s
 @router.post("/family/child/{sid}/topic")
 def family_child_topic(sid: int, request: Request, subject: str = Form(""), topic: str = Form(""),
                        csrf: str = Form(""), conn=Depends(get_db)):
-    """Родитель выбирает тему программы ребёнка (3 и 4 классы) — в ту же primary_pref, что и ученик."""
+    """Родитель и ученик выбирают текущую тему в одном плане."""
     fam = _family_only(request, conn)
     family.check_csrf(fam, csrf)
     st = family.child(conn, fam["id"], sid)
-    from . import primary as primary_mod
-    if not (config.UMEDU2 and not config.CHEM_SITE) or not students.is_primary_grade(st["grade"]) \
-            or subject not in primary_mod.TOPIC_SUBJECTS:
+    from . import junior, primary
+    if not (config.UMEDU2 and not config.CHEM_SITE):
+        raise HTTPException(404)
+    if students.is_primary_grade(st["grade"]) and subject in primary.TOPIC_SUBJECTS:
+        mod = primary
+    elif students.is_junior_path(st) and junior.has_focus(st["grade"], subject):
+        mod = junior
+    else:
         raise HTTPException(404)
     with conn:
-        if not primary_mod.set_focus(conn, st["id"], st["grade"], subject, topic):
+        if not mod.set_focus(conn, st["id"], st["grade"], subject, topic):
             raise HTTPException(400, "Такой темы нет")
     return back("/family/child/%d" % sid)
 

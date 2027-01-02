@@ -16,6 +16,14 @@ from .junior_eng6 import make_tasks as eng6_tasks
 from .junior_eng7 import make_tasks as eng7_tasks
 from .junior_eng8 import make_tasks as eng8_tasks
 from .junior_bio5 import make_tasks as bio5_tasks
+from .junior_bio6 import make_tasks as bio6_tasks
+from .junior_bio7 import make_tasks as bio7_tasks
+from .junior_geo5 import make_tasks as geo5_tasks
+from .junior_geo6 import make_tasks as geo6_tasks
+from .junior_geo7 import make_tasks as geo7_tasks
+from .junior_inf5 import make_tasks as inf5_tasks
+from .junior_inf6 import make_tasks as inf6_tasks
+from .junior_inf7 import make_tasks as inf7_tasks
 from .junior_rus5 import make_tasks as rus5_tasks
 from .junior_rus6 import make_tasks as rus6_tasks
 from .junior_rus7 import make_tasks as rus7_tasks
@@ -4139,5 +4147,14 @@ TASKS.extend(eng7_tasks(_t))
 TASKS.extend(eng8_tasks(_t))
 
 TASKS.extend(bio5_tasks(_t))
+TASKS.extend(bio6_tasks(_t))
+TASKS.extend(bio7_tasks(_t))
+
+TASKS.extend(geo5_tasks(_t))
+TASKS.extend(geo6_tasks(_t))
+TASKS.extend(geo7_tasks(_t))
+TASKS.extend(inf5_tasks(_t))
+TASKS.extend(inf6_tasks(_t))
+TASKS.extend(inf7_tasks(_t))
 
 TASKS.extend(FORMAT_TASKS)

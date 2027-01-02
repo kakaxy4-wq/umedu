@@ -1,4 +1,6 @@
 """1.6.38: старый план 7 класса получает физику, если предмет появился после сохранения плана."""
+from datetime import date
+
 from app import config, junior
 from app.db import connect
 from test_app import client  # noqa: F401
@@ -6,6 +8,7 @@ from test_primary import _child
 
 
 def _umedu(monkeypatch):
+    monkeypatch.setattr(config, "today", lambda: date(2026, 12, 5))
     monkeypatch.setattr(config, "UMEDU2", True)
     monkeypatch.setattr(config, "CHEM_SITE", False)
     monkeypatch.setattr(config, "SIGNUP", True)
@@ -44,10 +47,10 @@ def test_old_two_slot_plan_gets_phys_in_main(client, monkeypatch):  # noqa: F811
         conn.execute("INSERT INTO primary_day (student_id, day, slot, task_id) VALUES (?, ?, 1, ?)", (sid, day, rus["id"]))
         plan = junior.today_plan(conn, sid, 7, extra=junior.day_extra(conn, sid, grade=7))
 
-    assert set(_main_subjects(plan)) == {"math", "russian", "phys", "eng"}
+    assert set(_main_subjects(plan)) == {"math", "phys", "russian", "eng", "geo"}
     assert "phys" in _main_subjects(plan)
     assert "eng" in _main_subjects(plan)
-    assert plan["goal"] == 4
+    assert plan["goal"] == 5
     ids = [it["id"] for it in plan["recommended"] if it["kind"] == "task"]
     assert math["id"] in ids
     assert rus["id"] in ids
@@ -72,7 +75,7 @@ def test_old_three_slot_plan_gets_phys_main_and_keeps_extra(client, monkeypatch)
 
     assert "phys" in _main_subjects(plan)
     assert "eng" in _main_subjects(plan)
-    assert plan["goal"] == 4
+    assert plan["goal"] == 5
     main_ids = [it["id"] for it in plan["recommended"] if it["kind"] == "task"]
     extra_ids = [it["id"] for it in plan["extra_items"] if it["kind"] == "task"]
     all_ids = main_ids + extra_ids
@@ -94,8 +97,8 @@ def test_fresh_grade7_plan_has_phys(client, monkeypatch):  # noqa: F811
     sid = _sid("fresh7")
     with connect() as conn:
         plan = junior.today_plan(conn, sid, 7, extra=junior.day_extra(conn, sid, grade=7))
-    assert set(_main_subjects(plan)) == {"math", "phys", "russian", "eng"}
-    assert plan["goal"] == 4
+    assert set(_main_subjects(plan)) == {"math", "phys", "russian", "eng", "geo"}
+    assert plan["goal"] == 5
 
 
 def test_repeated_call_does_not_duplicate_phys(client, monkeypatch):  # noqa: F811
@@ -128,7 +131,7 @@ def test_grade5_has_no_phys(client, monkeypatch):  # noqa: F811
         plan = junior.today_plan(conn, sid, 5, extra=junior.day_extra(conn, sid, grade=5))
     assert "phys" not in _main_subjects(plan)
     assert "phys" not in _extra_subjects(plan)
-    assert set(_main_subjects(plan)) == {"math", "russian", "eng", "bio"}
+    assert set(_main_subjects(plan)) == {"math", "russian", "eng", "bio", "geo"}
 
 
 def test_parent_lead_mentions_phys_for_grade7_not_grade5(client, monkeypatch):  # noqa: F811
@@ -137,12 +140,12 @@ def test_parent_lead_mentions_phys_for_grade7_not_grade5(client, monkeypatch):  
     conn = connect()
     id7 = conn.execute("SELECT id FROM users WHERE username='lead7'").fetchone()[0]
     card7 = client.get("/family/child/%d" % id7).text
-    assert "Математика, физика, русский и английский, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card7
+    assert "Математика, физика, русский, информатика, английский, биология и география, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card7
 
     client.cookies.clear()
     _child(client, 5, "lead5", "Пятиклассник")
     conn = connect()
     id5 = conn.execute("SELECT id FROM users WHERE username='lead5'").fetchone()[0]
     card5 = client.get("/family/child/%d" % id5).text
-    assert "Математика, русский, английский и биология, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card5
+    assert "Математика, русский, информатика, английский, биология и география, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card5
     assert "физика" not in card5.lower()

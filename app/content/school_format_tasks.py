@@ -174,12 +174,14 @@ JUNIOR = [
                   '<path d="M30 14v86"/><path d="m24 94 6 7 6-7"/>'
                   '<circle class="point" cx="30" cy="26" r="3.5"/><circle class="point" cx="30" cy="60" r="3.5"/>'
                   '<circle class="point" cx="30" cy="94" r="3.5"/>'
-                  '<text x="72" y="30" font-size="12">776 до н. э.</text>'
-                  '<text x="172" y="22" font-size="10">первые Олимпийские</text><text x="172" y="34" font-size="10">игры в Греции</text>'
-                  '<text x="72" y="64" font-size="12">476 г.</text>'
-                  '<text x="172" y="56" font-size="10">падение Западной</text><text x="172" y="68" font-size="10">Римской империи</text>'
-                  '<text x="72" y="98" font-size="12">1380 г.</text>'
-                  '<text x="172" y="98" font-size="10">Куликовская битва</text>'),
+                  '<text x="72" y="30">776 до н. э.</text>'
+                  '<text x="118" y="22" style="font-size:10px;text-anchor:start">первые Олимпийские</text>'
+                  '<text x="118" y="34" style="font-size:10px;text-anchor:start">игры в Греции</text>'
+                  '<text x="72" y="64">476 г.</text>'
+                  '<text x="118" y="56" style="font-size:10px;text-anchor:start">падение Западной</text>'
+                  '<text x="118" y="68" style="font-size:10px;text-anchor:start">Римской империи</text>'
+                  '<text x="72" y="98">1380 г.</text>'
+                  '<text x="118" y="98" style="font-size:10px;text-anchor:start">Куликовская битва</text>'),
              "904", "Оба события нашей эры: из более поздней даты вычти более раннюю.",
              "Куликовская битва произошла в 1380 году, падение Западной Римской империи — в 476 году. 1380 − 476 = 904 года.",
              choices=["804", "904", "914", "966"]),
@@ -202,7 +204,7 @@ JUNIOR = [
     _picture("picture5-lit-pushkin", 5, "lit", "«Сказка о мёртвой царевне» А. С. Пушкина",
              "Сколько полных лет было Пушкину, когда он поступил в Царскосельский лицей? Даты найди на ленте времени.",
              _svg("Лента времени: 1799 — Пушкин родился, 1811 — поступил в Царскосельский лицей, "
-                  "1833 — написана «Сказка о мёртвой царевне», 1837 — поэт погиб после дуэли.",
+                  "1833 — написана «Сказка о мёртвой царевне», 1837 — поэт умер после дуэли.",
                   '<path d="M12 50h216"/><path d="m222 44 7 6-7 6"/>'
                   '<circle class="point" cx="40" cy="50" r="3.5"/><circle class="point" cx="96" cy="50" r="3.5"/>'
                   '<circle class="point" cx="152" cy="50" r="3.5"/><circle class="point" cx="208" cy="50" r="3.5"/>'
@@ -210,7 +212,9 @@ JUNIOR = [
                   '<text x="40" y="70" font-size="10">родился</text>'
                   '<text x="96" y="70" font-size="10">поступил</text><text x="96" y="82" font-size="10">в лицей</text>'
                   '<text x="152" y="70" font-size="10">сказка</text><text x="152" y="82" font-size="10">о царевне</text>'
-                  '<text x="208" y="70" font-size="10">погиб</text><text x="208" y="82" font-size="10">на дуэли</text>'),
+                  '<text x="208" y="68" style="font-size:10px">умер</text>'
+                  '<text x="208" y="80" style="font-size:10px">после</text>'
+                  '<text x="208" y="92" style="font-size:10px">дуэли</text>'),
              "12", "Найди на ленте год рождения и год поступления в лицей, затем вычти.",
              "Пушкин родился в 1799 году, а в лицей поступил в 1811 году. 1811 − 1799 = 12 лет.",
              choices=["10", "18", "12", "38"]),
@@ -267,11 +271,14 @@ JUNIOR = [
                   "1613 — Михаил Романов избран царём. Стрелка вправо показывает направление времени.",
                   '<path d="M12 50h216"/><path d="m222 44 7 6-7 6"/>'
                   '<circle class="point" cx="40" cy="50" r="3.5"/><circle class="point" cx="120" cy="50" r="3.5"/>'
-                  '<circle class="point" cx="200" cy="50" r="3.5"/>'
-                  '<text x="40" y="42">1598</text><text x="120" y="42">1612</text><text x="200" y="42">1613</text>'
-                  '<text x="40" y="70" font-size="10">Борис Годунов</text><text x="40" y="82" font-size="10">избран царём</text>'
-                  '<text x="120" y="70" font-size="10">Москва</text><text x="120" y="82" font-size="10">освобождена</text>'
-                  '<text x="196" y="70" font-size="10">Михаил Романов</text><text x="196" y="82" font-size="10">избран царём</text>'),
+                  '<circle class="point" cx="196" cy="50" r="3.5"/>'
+                  '<text x="40" y="42">1598</text><text x="120" y="42">1612</text><text x="196" y="42">1613</text>'
+                  '<text x="40" y="70" style="font-size:9px">Борис Годунов</text>'
+                  '<text x="40" y="82" style="font-size:9px">избран царём</text>'
+                  '<text x="120" y="70" style="font-size:9px">Москва</text>'
+                  '<text x="120" y="82" style="font-size:9px">освобождена</text>'
+                  '<text x="196" y="70" style="font-size:9px">Михаил Романов</text>'
+                  '<text x="196" y="82" style="font-size:9px">избран царём</text>'),
              "15", "Оба события произошли на рубеже XVI и XVII веков: из более поздней даты вычти более раннюю.",
              "Бориса Годунова избрали в 1598 году, Михаила Романова — в 1613 году. 1613 − 1598 = 15 лет.",
              choices=["7", "13", "14", "15"]),

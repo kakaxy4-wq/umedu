@@ -736,7 +736,7 @@ def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         theory.parse(tmp_path / "jr-chem9-01.md")
     with pytest.raises(ValueError):
-        theory.parse(tmp_path / "jr-hist8-01.md")
+        theory.parse(tmp_path / "jr-foo8-01.md")
 
     # _validate: chem/inf — только 8 класс, phys — 7–8 класс, и целые темы по 20; пусто — норма
     original = junior.TASKS

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app import config, junior, learn_aid, offer, school_assign, theory, try_pool, weak_topics
+from app import config, junior, learn_aid, offer, school_assign, theory, try_pool, weak_topics, weekly_check
 from app.db import connect
 from test_app import _fam_csrf, client  # noqa: F401
 from test_junior_bio5_1649 import SATURDAY, _csrf, _login_child, _sid, _student, _umedu
@@ -16,8 +16,9 @@ from test_school_assignments import _make_teacher, _teacher_add_student
 
 NEW = ("hist", "lit", "soc")
 COURSES = [(grade, subject) for grade in (5, 6, 7) for subject in NEW]
-FORMATS = {"hist": {5: "picture", 6: "match", 7: "odd"}, "lit": {5: "match", 6: "odd", 7: "picture"},
-           "soc": {5: "odd", 6: "picture", 7: "match"}}
+FORMATS = {"hist": {5: ["picture"], 6: ["match"], 7: ["odd", "picture"]},
+           "lit": {5: ["match", "picture"], 6: ["odd"], 7: ["picture"]},
+           "soc": {5: ["odd"], 6: ["picture"], 7: ["match"]}}
 LABEL = {"match": "Соедини пары", "odd": "Найди лишнее", "picture": "Задание по картинке"}
 
 
@@ -54,24 +55,39 @@ def test_course_from_student_and_trial_pages(client, monkeypatch, grade, subject
             assert learn_aid.school_hint_texts(junior, task)[1] == task["hint"]
             assert all(junior.check(task, a) for a in task["accept"])
             assert not junior.check(task, "") and not junior.check(task, "___нет___")
+            html = client.get(f'/u2/p/{subject}/{task["id"]}').text
             if task.get("format"):
                 formats.append(task["format"])
-                html = client.get(f'/u2/p/{subject}/{task["id"]}').text
                 assert LABEL[task["format"]] in html
                 if task["format"] == "picture":
                     assert task["figure"] in html and junior.figure_ok(task["figure"])
+            if not task["choices"]:
+                assert task["format"] == "match" and task["pairs"] and not task["accept"][0] in unescape(html)
                 continue
-            html = client.get(f'/u2/p/{subject}/{task["id"]}').text
             choices = [unescape(v) for v in re.findall(r'<button class="jr-choice" name="answer" value="([^"]+)">', html)]
             assert choices == task["choices"] and len(choices) == 4
             correct = [i for i, c in enumerate(choices, 1) if junior.check(task, c)]
             assert len(correct) == 1
             positions.update(correct)
-    assert formats == [FORMATS[subject][grade]]
+    assert formats == FORMATS[subject][grade]
+    assert sum(positions.values()) == (12 if "match" not in formats else 11)
     assert set(positions) == {1, 2, 3, 4}
     assert max(positions.values()) - min(positions.values()) <= 1
-    assert Counter(formats for g, s in COURSES for t in junior.tasks_for(g, s) if t.get("format")) == {
-        "match": 3, "picture": 3, "odd": 3}
+
+
+def test_all_three_formats_are_used_in_the_new_courses():
+    tasks = [t for grade, subject in COURSES for t in junior.tasks_for(grade, subject) if t.get("format")]
+    assert Counter(t["format"] for t in tasks) == {"match": 3, "picture": 5, "odd": 3}
+    assert Counter((t["subject"], t["grade"]) for t in tasks) == Counter({(s, g): len(f) for g, s in COURSES
+                                                                         for f in [FORMATS[s][g]]})
+    for task in tasks:
+        assert task["topic"] in junior.topic_keys(task["grade"], task["subject"])
+        assert task not in try_pool.pool(task["grade"], task["subject"])
+        if task["format"] == "match":
+            assert len(task["accept"][0]) <= 200      # попытка хранит ответ целиком, иначе выбранные пары не восстановятся
+        if task["format"] == "picture":
+            assert task["choices"] and junior.figure_ok(task["figure"])
+            assert "Лента времени" in task["figure"] or "Схема" in task["figure"]
 
 
 @pytest.mark.parametrize("grade,core", [
@@ -197,10 +213,9 @@ def test_site_lists_icons_and_version(client, monkeypatch):
     row = next(r for r in offer.by_grades() if r["grade"] == 5)
     assert row["text"].endswith(", ".join(names[:2]) + " и " + names[2])
     assert next(r for r in offer.landing_rows() if 5 in r["grades"])["grades"] == [5, 6]
-    with connect() as db:
-        for grade in (5, 6, 7):
-            _child(client, grade, f"lead{grade}", f"Ученик{grade}")
-        parent = client.get(f"/family/child/{_sid('lead6')}").text
+    _child(client, 6, "lead", "Ученик")
+    parent = client.get(f"/family/child/{_sid('lead')}").text
+    assert "Математика, русский, информатика, английский, биология, география, история, литература и обществознание" in parent
     assert ", ".join(names[:2]) + " и " + names[2] in parent
     from app.main import templates
     icons = templates.env.get_template("u2/_icons.html").module

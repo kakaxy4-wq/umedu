@@ -24,6 +24,15 @@ from .junior_geo7 import make_tasks as geo7_tasks
 from .junior_inf5 import make_tasks as inf5_tasks
 from .junior_inf6 import make_tasks as inf6_tasks
 from .junior_inf7 import make_tasks as inf7_tasks
+from .junior_hist5 import make_tasks as hist5_tasks
+from .junior_hist6 import make_tasks as hist6_tasks
+from .junior_hist7 import make_tasks as hist7_tasks
+from .junior_lit5 import make_tasks as lit5_tasks
+from .junior_lit6 import make_tasks as lit6_tasks
+from .junior_lit7 import make_tasks as lit7_tasks
+from .junior_soc5 import make_tasks as soc5_tasks
+from .junior_soc6 import make_tasks as soc6_tasks
+from .junior_soc7 import make_tasks as soc7_tasks
 from .junior_rus5 import make_tasks as rus5_tasks
 from .junior_rus6 import make_tasks as rus6_tasks
 from .junior_rus7 import make_tasks as rus7_tasks
@@ -4156,5 +4165,15 @@ TASKS.extend(geo7_tasks(_t))
 TASKS.extend(inf5_tasks(_t))
 TASKS.extend(inf6_tasks(_t))
 TASKS.extend(inf7_tasks(_t))
+
+TASKS.extend(hist5_tasks(_t))
+TASKS.extend(hist6_tasks(_t))
+TASKS.extend(hist7_tasks(_t))
+TASKS.extend(lit5_tasks(_t))
+TASKS.extend(lit6_tasks(_t))
+TASKS.extend(lit7_tasks(_t))
+TASKS.extend(soc5_tasks(_t))
+TASKS.extend(soc6_tasks(_t))
+TASKS.extend(soc7_tasks(_t))
 
 TASKS.extend(FORMAT_TASKS)

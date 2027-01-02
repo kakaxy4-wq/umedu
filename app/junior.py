@@ -1,9 +1,9 @@
 """Младший путь umedu: 5–8 класс без ОГЭ/ЕГЭ.
 
 Математика, русский и английский во всех классах, физика — в 7–8 классах, биология — в 5–7, география — в 5–7,
-информатика — в 5–8, геометрия и химия — в 8 классе (предмет появляется в плане дня, «Уроках» и «Я» только тогда,
-когда у класса есть его задания: subjects_for). Ответы в тех же таблицах, что у 3–4 класса (primary_attempt /
-primary_review / primary_day), id заданий не пересекаются.
+информатика — в 5–8, история, литература и обществознание — в 5–7, геометрия и химия — в 8 классе (предмет появляется
+в плане дня, «Уроках» и «Я» только тогда, когда у класса есть его задания: subjects_for). Ответы в тех же таблицах,
+что у 3–4 класса (primary_attempt / primary_review / primary_day), id заданий не пересекаются.
 Теория «Разобраться» и правило двух ошибок — через app.theory.
 Лимит 15 минут на предмет — рекомендация: план дня этой длины, кнопка «Ещё» даёт практику сверх плана.
 В 5–7 классах новые предметы чередуются по дням.
@@ -23,7 +23,8 @@ from .content.junior_tasks import TASKS
 SUBJECT_DAY_MINUTES = 15
 TASK_MINUTES = 3
 DAY_SUBJECTS_MAX = 5
-_ROTATING = {5: ("inf", "geo"), 6: ("inf", "bio", "geo"), 7: ("inf", "bio", "geo")}
+_ROTATING = {5: ("geo", "inf", "hist", "lit", "soc"), 6: ("inf", "bio", "hist", "lit", "soc", "geo"),
+             7: ("inf", "bio", "hist", "lit", "soc", "geo")}
 
 
 def ru_minutes(n):
@@ -46,13 +47,16 @@ SUBJECTS = (
     {"id": "eng", "title": "Английский язык", "emoji": "🔤"},
     {"id": "bio", "title": "Биология", "emoji": "🌿"},
     {"id": "geo", "title": "География", "emoji": "🌍"},
+    {"id": "hist", "title": "История", "emoji": "🏛️"},
+    {"id": "lit", "title": "Литература", "emoji": "📚"},
+    {"id": "soc", "title": "Обществознание", "emoji": "⚖️"},
 )
 SUBJECT_BY_ID = {s["id"]: s for s in SUBJECTS}
 BY_ID = {t["id"]: t for t in TASKS}
 # id предмета → слово в id теории и в ссылке (jr-math-8, jr-geom-8, jr-phys-8, jr-chem-8, jr-rus-8);
 # _SUBJECT_BY_SLUG — обратный
 _EXAM_SLUG = {"math": "math", "russian": "rus", "geom": "geom", "phys": "phys", "chem": "chem", "inf": "inf",
-              "eng": "eng", "bio": "bio", "geo": "geo"}
+              "eng": "eng", "bio": "bio", "geo": "geo", "hist": "hist", "lit": "lit", "soc": "soc"}
 _SUBJECT_BY_SLUG = {v: k for k, v in _EXAM_SLUG.items()}
 
 # Как у начальной школы: ОГЭ, Python, игры и модели скрыты.
@@ -111,8 +115,8 @@ def course_counts(grade, subject, solved):
 
 def subjects_for(grade):
     """Предметы, у которых есть задания этого класса, в порядке плана дня. Предмет появляется только там,
-    где есть его задания (например, биология и география — в 5–7 классах, физика — в 7–8 классах, геометрия
-    и химия — в 8 классе)."""
+    где есть его задания (например, биология, география, история, литература и обществознание — в 5–7 классах,
+    физика — в 7–8 классах, геометрия и химия — в 8 классе)."""
     return tuple(s for s in SUBJECTS if tasks_for(grade, s["id"]))
 
 
@@ -245,7 +249,7 @@ def _due_review(conn, sid, grade, today):
 
 
 def has_focus(grade, subject):
-    return grade in (5, 6, 7) and subject in ("bio", "geo", "inf")
+    return grade in (5, 6, 7) and subject in ("bio", "geo", "inf", "hist", "lit", "soc")
 
 
 def focus_topic(conn, sid, grade, subject):
@@ -745,7 +749,8 @@ def _validate():
             if not ok_expr:
                 raise RuntimeError("пример не сходится: %s (%s → %s, ждут %s)" % (t["id"], t["expr"], got, t["accept"]))
     short = {"geom": {8: 24}, "chem": {8: 20}, "phys": {7: 20, 8: 20}, "eng": {5: 6, 6: 6, 7: 6, 8: 6},
-             "bio": {5: 6, 6: 6, 7: 6}, "geo": {5: 6, 6: 6, 7: 6}, "inf": {5: 6, 6: 6, 7: 6, 8: 20}}
+             "bio": {5: 6, 6: 6, 7: 6}, "geo": {5: 6, 6: 6, 7: 6}, "inf": {5: 6, 6: 6, 7: 6, 8: 20},
+             "hist": {5: 6, 6: 6, 7: 6}, "lit": {5: 6, 6: 6, 7: 6}, "soc": {5: 6, 6: 6, 7: 6}}
     for grade in (5, 6, 7, 8):
         for subj in SUBJECT_BY_ID:
             tasks = tasks_for(grade, subj)

@@ -167,6 +167,7 @@ html.u2 .cb-bar .btn.btn-ghost { background: transparent; color: var(--link); bo
 .u2-sub-ico.eng { --sub: var(--ico-pink); }
 .u2-sub-ico.soc, .u2-sub-ico.default { --sub: var(--ico-slate); }
 .u2-sub-ico.hist { --sub: var(--ico-brown); }
+.u2-sub-ico.lit { --sub: var(--ico-violet); }
 
 .u2-fc-main { display: flex; align-items: center; gap: 12px; }
 .u2-big { font: 600 var(--kpi-size)/1.1 var(--font-mono); }

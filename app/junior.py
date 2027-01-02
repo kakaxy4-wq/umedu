@@ -8,9 +8,9 @@ primary_review / primary_day), id заданий не пересекаются.
 Лимит 15 минут на предмет — рекомендация: план дня этой длины, кнопка «Ещё» даёт практику сверх плана.
 В 5–7 классах новые предметы чередуются по дням.
 """
-from collections import Counter
 import ast
 import re
+from collections import Counter
 
 from . import school_formats
 from . import config, figure_safe, learn_aid, theory
@@ -124,24 +124,18 @@ def day_split(grade):
 
 
 def day_subjects(grade, today, kept=(), due=()):
-    """Предметы плана дня на дату, в порядке класса.
-
-    Ежедневные предметы входят всегда. Чередующиеся добирают день до DAY_SUBJECTS_MAX и меняются по кругу
-    (с какого места круг начинать — от даты), а предмет, у которого сегодня ждёт повторение, приходит вне очереди.
-    Уже запланированные сегодня предметы (kept) остаются в плане при любом круге, поэтому план не перестраивается,
-    пока ученик занимается. Класс, где все предметы ежедневные, получает полный список."""
+    """Сохранённые слоты остаются на месте. Свободные занимают повторения и предметы по очереди."""
     core, extra = day_split(grade)
+    if not extra:
+        return core
     room = DAY_SUBJECTS_MAX - len(core)
-    if not extra or len(extra) <= room:
-        return core + extra
-    kept = set(kept)
-    chosen = [s for s in extra if s["id"] in kept]
     start = today.toordinal() % len(extra)
-    rest = [s for s in extra[start:] + extra[:start] if s["id"] not in kept]
-    rest.sort(key=lambda s: s["id"] not in due)
-    chosen += rest[:max(0, room - len(chosen))]
-    keep = {s["id"] for s in chosen}
-    return [s for s in subjects_for(grade) if s["id"] not in _ROTATING.get(grade, ()) or s["id"] in keep]
+    queue = extra[start:] + extra[:start]
+    chosen = {s["id"] for s in extra if s["id"] in kept}
+    candidates = [s["id"] for s in queue if s["id"] not in chosen]
+    candidates.sort(key=lambda subject: subject not in due)
+    chosen.update(candidates[:max(0, room - len(chosen))])
+    return [s for s in SUBJECTS if s in core or s["id"] in chosen]
 
 
 def plan_subjects_line(grade):
@@ -238,8 +232,8 @@ def _solved(conn, sid):
         "SELECT DISTINCT task_id FROM primary_attempt WHERE student_id = ? AND ok = 1", (sid,))}
 
 
-def _due_review(conn, sid, grade):
-    today = config.today().isoformat()
+def _due_review(conn, sid, grade, today):
+    today = today.isoformat()
     due = []
     for r in conn.execute(
             "SELECT task_id, due FROM primary_review WHERE student_id = ? AND due <= ? ORDER BY due",
@@ -259,15 +253,18 @@ def focus_topic(conn, sid, grade, subject):
         return None
     row = conn.execute("SELECT value FROM primary_pref WHERE student_id = ? AND key = ?",
                        (sid, exam_id_of(grade, subject))).fetchone()
-    return row[0] if row else None
+    if row:
+        return next((name for name, key in topic_keys(grade, subject).items() if str(key) == row[0]), None)
+    return None
 
 
 def set_focus(conn, sid, grade, subject, topic):
-    if not has_focus(grade, subject) or topic not in topic_keys(grade, subject):
+    key = topic_keys(grade, subject).get(topic)
+    if not has_focus(grade, subject) or key is None:
         return False
     conn.execute("INSERT INTO primary_pref (student_id, key, value) VALUES (?, ?, ?) "
                  "ON CONFLICT(student_id, key) DO UPDATE SET value = excluded.value",
-                 (sid, exam_id_of(grade, subject), topic))
+                 (sid, exam_id_of(grade, subject), str(key)))
     update_day_after_gap(conn, sid, grade, subject, topic)
     return True
 
@@ -361,7 +358,7 @@ def _day_rows(conn, sid, grade, today, extra=0):
         task = get_task(task_id)
         if task and task["grade"] == grade:
             kept[slot] = task
-    due = _due_review(conn, sid, grade)
+    due = _due_review(conn, sid, grade, today)
     subjects = day_subjects(grade, today, {t["subject"] for t in kept.values()}, {t["subject"] for t in due})
     if not subjects:
         return []
@@ -391,7 +388,7 @@ def _day_rows(conn, sid, grade, today, extra=0):
 
     fill_slots = [s for s in range(want) if s not in kept and s not in {ms for ms, _ in missing_slots}]
     if not fill_slots and not missing_slots:
-        return [kept[slot] for slot in sorted(kept) if slot < want]
+        return [kept[slot] for slot in sorted(kept)]
 
     offset = today.toordinal() % base
     for slot, task in sorted(kept.items()):
@@ -458,11 +455,7 @@ def _day_rows(conn, sid, grade, today, extra=0):
             continue
         _store(slot, task)
 
-    result_slots = [s for s in range(want) if s in picks]
-    for slot, _ in missing_slots:
-        if slot >= want and slot in picks:
-            result_slots.append(slot)
-    return [picks[s] for s in result_slots]
+    return [picks[slot] for slot in sorted(picks)]
 
 
 def _solved_on(conn, sid, today):
@@ -479,7 +472,7 @@ def today_plan(conn, sid, grade, today=None, extra=0):
     """
     today = today or config.today()
     solved_today = _solved_on(conn, sid, today)
-    due = _due_review(conn, sid, grade)
+    due = _due_review(conn, sid, grade, today)
     subjects = subjects_for(grade)
     seen = {}
     gap_status = {}
@@ -645,9 +638,11 @@ def subject_view(conn, sid, grade, subject_id):
     topics = groups(grade, subject_id, solved, seen)
     done = sum(g["done"] for g in topics)
     total = sum(g["total"] for g in topics)
+    chosen = focus_topic(conn, sid, grade, subject_id)
+    resume_order = sorted(topics, key=lambda group: group["topic"] != chosen)
     resume = None
     for state, action in (("progress", "Продолжить"), ("new", "Начать")):
-        group = next((g for g in topics if g["state"] == state), None)
+        group = next((g for g in resume_order if g["state"] == state), None)
         if group:
             topic = group["topic"]
             resume = {"href": f"/u2/p/{subject_id}/{group['next_id']}", "topic": topic,

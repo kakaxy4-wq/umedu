@@ -1,11 +1,12 @@
 """Младший путь umedu: 5–8 класс без ОГЭ/ЕГЭ.
 
-Математика, русский и английский во всех классах, физика — в 7–8 классах, биология — в 5 классе, геометрия, химия
-и информатика — в 8 классе (предмет появляется в плане дня, «Уроках» и «Я» только тогда, когда у класса есть его
-задания: subjects_for). Ответы в тех же таблицах, что у 3–4 класса (primary_attempt / primary_review / primary_day),
-id заданий не пересекаются.
+Математика, русский и английский во всех классах, физика — в 7–8 классах, биология — в 5–7, география — в 5–7,
+информатика — в 5–8, геометрия и химия — в 8 классе (предмет появляется в плане дня, «Уроках» и «Я» только тогда,
+когда у класса есть его задания: subjects_for). Ответы в тех же таблицах, что у 3–4 класса (primary_attempt /
+primary_review / primary_day), id заданий не пересекаются.
 Теория «Разобраться» и правило двух ошибок — через app.theory.
 Лимит 15 минут на предмет — рекомендация: план дня этой длины, кнопка «Ещё» даёт практику сверх плана.
+В плане дня не больше DAY_SUBJECTS_MAX предметов: предметы 1.6.50 в 5–7 классах чередуются по дням (day_subjects).
 """
 import ast
 import re
@@ -20,6 +21,9 @@ from .content.junior_tasks import TASKS
 
 SUBJECT_DAY_MINUTES = 15
 TASK_MINUTES = 3
+DAY_SUBJECTS_MAX = 5
+# Предметы 1.6.50 в плане дня чередуются: в дне остаётся не больше DAY_SUBJECTS_MAX предметов, а эти приходят по очереди
+_ROTATING = {5: ("inf", "geo"), 6: ("inf", "bio", "geo"), 7: ("inf", "bio", "geo")}
 
 
 def ru_minutes(n):
@@ -41,13 +45,14 @@ SUBJECTS = (
     {"id": "inf", "title": "Информатика", "emoji": "💻"},
     {"id": "eng", "title": "Английский язык", "emoji": "🔤"},
     {"id": "bio", "title": "Биология", "emoji": "🌿"},
+    {"id": "geo", "title": "География", "emoji": "🌍"},
 )
 SUBJECT_BY_ID = {s["id"]: s for s in SUBJECTS}
 BY_ID = {t["id"]: t for t in TASKS}
 # id предмета → слово в id теории и в ссылке (jr-math-8, jr-geom-8, jr-phys-8, jr-chem-8, jr-rus-8);
 # _SUBJECT_BY_SLUG — обратный
 _EXAM_SLUG = {"math": "math", "russian": "rus", "geom": "geom", "phys": "phys", "chem": "chem", "inf": "inf",
-              "eng": "eng", "bio": "bio"}
+              "eng": "eng", "bio": "bio", "geo": "geo"}
 _SUBJECT_BY_SLUG = {v: k for k, v in _EXAM_SLUG.items()}
 
 # Как у начальной школы: ОГЭ, Python, игры и модели скрыты.
@@ -106,9 +111,52 @@ def course_counts(grade, subject, solved):
 
 def subjects_for(grade):
     """Предметы, у которых есть задания этого класса, в порядке плана дня. Предмет появляется только там,
-    где есть его задания (например, биология — в 5 классе, физика — в 7–8 классах, геометрия, химия
-    и информатика — в 8 классе)."""
+    где есть его задания (например, биология и география — в 5–7 классах, физика — в 7–8 классах, геометрия
+    и химия — в 8 классе)."""
     return tuple(s for s in SUBJECTS if tasks_for(grade, s["id"]))
+
+
+def day_split(grade):
+    """Предметы класса двумя списками в его порядке: те, что в плане дня каждый день, и чередующиеся (_ROTATING)."""
+    subjects = subjects_for(grade)
+    rotating = _ROTATING.get(grade, ())
+    return ([s for s in subjects if s["id"] not in rotating], [s for s in subjects if s["id"] in rotating])
+
+
+def day_subjects(grade, today, kept=(), due=()):
+    """Предметы плана дня на дату, в порядке класса.
+
+    Ежедневные предметы входят всегда. Чередующиеся добирают день до DAY_SUBJECTS_MAX и меняются по кругу
+    (с какого места круг начинать — от даты), а предмет, у которого сегодня ждёт повторение, приходит вне очереди.
+    Уже запланированные сегодня предметы (kept) остаются в плане при любом круге, поэтому план не перестраивается,
+    пока ученик занимается. Класс, где все предметы ежедневные, получает полный список."""
+    core, extra = day_split(grade)
+    room = DAY_SUBJECTS_MAX - len(core)
+    if len(extra) <= room:
+        return core + extra
+    kept = set(kept)
+    chosen = [s for s in extra if s["id"] in kept]
+    start = today.toordinal() % len(extra)
+    rest = [s for s in extra[start:] + extra[:start] if s["id"] not in kept]
+    rest.sort(key=lambda s: s["id"] not in due)
+    chosen += rest[:max(0, room - len(chosen))]
+    keep = {s["id"] for s in chosen}
+    return [s for s in subjects_for(grade) if s["id"] not in _ROTATING.get(grade, ()) or s["id"] in keep]
+
+
+def plan_subjects_line(grade):
+    """Предметы плана дня одной фразой для страницы ученика: «математика, русский язык и английский язык,
+    а информатика и география чередуются по дням»; без чередующихся — просто список."""
+    core, extra = day_split(grade)
+    if not core:
+        return ""
+    names = [s["title"].lower() for s in core]
+    line = names[0] if len(names) < 2 else ", ".join(names[:-1]) + " и " + names[-1]
+    if not extra:
+        return line
+    others = [s["title"].lower() for s in extra]
+    other = others[0] if len(others) < 2 else ", ".join(others[:-1]) + " и " + others[-1]
+    return "%s, а %s чередуются по дням" % (line, other)
 
 
 _BARE_SPELL = (
@@ -233,9 +281,12 @@ def update_day_after_gap(conn, sid, grade, subject, topic):
     day = config.today().isoformat()
     rows = conn.execute("SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ? ORDER BY slot",
                         (sid, day)).fetchall()
+    due = _due_review(conn, sid, grade)
+    today = [get_task(r["task_id"]) for r in rows]
+    base = len(day_subjects(grade, config.today(), {t["subject"] for t in today if t and t["grade"] == grade},
+                            {t["subject"] for t in due}))
     taken = {r["task_id"] for r in rows}
     pool = tasks_for(grade, subject)
-    base = len(subjects_for(grade))
     for slot, task_id in rows:
         if slot >= base:
             break
@@ -260,25 +311,25 @@ def _day_rows(conn, sid, grade, today, extra=0):
 
     Если после сохранения плана у класса появился новый предмет (например, физика у 7 класса),
     недостающий предмет добавляется новым слотом и не заменяет уже сохранённые задания.
+    Предметы дня — day_subjects: чередующиеся остаются в плане с первого захода до конца дня.
     """
     day = today.isoformat()
-    subjects = subjects_for(grade)
+    rows = conn.execute(
+        "SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ? ORDER BY slot",
+        (sid, day)).fetchall()
+    kept = {}
+    for slot, task_id in rows:
+        task = get_task(task_id)
+        if task and task["grade"] == grade:
+            kept[slot] = task
+    due = _due_review(conn, sid, grade)
+    subjects = day_subjects(grade, today, {t["subject"] for t in kept.values()}, {t["subject"] for t in due})
     if not subjects:
         return []
     base = len(subjects)
     extra = max(0, int(extra))
     want = base + extra
-    rows = conn.execute(
-        "SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ? ORDER BY slot",
-        (sid, day)).fetchall()
-    kept = {}
-    stale = {}
-    for slot, task_id in rows:
-        task = get_task(task_id)
-        if task and task["grade"] == grade:
-            kept[slot] = task
-        elif slot < want:
-            stale[slot] = task_id
+    stale = {slot: task_id for slot, task_id in rows if slot not in kept and slot < want}
 
     main_ids = [s["id"] for s in subjects]
     present_main = {t["subject"] for t in kept.values() if t["subject"] in main_ids}
@@ -310,7 +361,6 @@ def _day_rows(conn, sid, grade, today, extra=0):
             break
     rot = subjects[offset:] + subjects[:offset]
     done = _solved(conn, sid)
-    due = _due_review(conn, sid, grade)
     planned = {task["id"] for task in kept.values()}
     picks = dict(kept)
 
@@ -464,15 +514,16 @@ def today_plan(conn, sid, grade, today=None, extra=0):
 
 
 def day_extra(conn, sid, today=None, grade=None):
-    """Сколько дополнительных слотов уже взято кнопкой «Ещё»: все строки дня сверх базовых
-    (по одному на предмет класса — subjects_for). Без класса берём его из карточки ученика."""
+    """Сколько дополнительных слотов уже взято кнопкой «Ещё»: все строки дня сверх базовых — по одному
+    на предмет дня (day_subjects). Без класса берём его из карточки ученика."""
     today = today or config.today()
     if grade is None:
         row = conn.execute("SELECT grade FROM users WHERE id = ?", (sid,)).fetchone()
         grade = row[0] if row else None
-    n = conn.execute("SELECT COUNT(*) FROM primary_day WHERE student_id = ? AND day = ?",
-                     (sid, today.isoformat())).fetchone()[0]
-    return max(0, n - len(subjects_for(grade)))
+    rows = conn.execute("SELECT task_id FROM primary_day WHERE student_id = ? AND day = ?",
+                        (sid, today.isoformat())).fetchall()
+    kept = {t["subject"] for t in (get_task(r[0]) for r in rows) if t and t["grade"] == grade}
+    return max(0, len(rows) - len(day_subjects(grade, today, kept)))
 
 
 def first_open_for_theory(conn, sid, grade, subject, key):
@@ -659,38 +710,40 @@ def _validate():
                         break
             if not ok_expr:
                 raise RuntimeError("пример не сходится: %s (%s → %s, ждут %s)" % (t["id"], t["expr"], got, t["accept"]))
-    cnt = counts()
-    # Новые предметы младшего пути: целые темы по N заданий. Пока заданий нет — пусто это норма.
-    per_topic = {"geom": 24, "chem": 20, "phys": 20, "inf": 20, "eng": 6, "bio": 6}
+    # Короткие предметы младшего пути: в каких классах есть и сколько обычных заданий на тему (задания новых
+    # форматов — сверх этого). Пока заданий нет — пусто это норма.
+    short = {"geom": {8: 24}, "chem": {8: 20}, "phys": {7: 20, 8: 20}, "eng": {5: 6, 6: 6, 7: 6, 8: 6},
+             "bio": {5: 6, 6: 6, 7: 6}, "geo": {5: 6, 6: 6, 7: 6}, "inf": {5: 6, 6: 6, 7: 6, 8: 20}}
     for grade in (5, 6, 7, 8):
         for subj in SUBJECT_BY_ID:
-            n = cnt.get((grade, subj), 0)
-            topics = {x["topic"] for x in tasks_for(grade, subj)}
-            if subj in per_topic:
-                if subj == "phys" and grade not in (7, 8):
+            tasks = tasks_for(grade, subj)
+            n = sum(1 for t in tasks if not t.get("format"))
+            topics = {x["topic"] for x in tasks}
+            if subj in short:
+                per = short[subj].get(grade)
+                if per is None:
                     if n:
-                        raise RuntimeError("%s есть только в 7–8 классах: %s заданий в %s классе" % (subj, n, grade))
-                    continue
-                if subj in ("chem", "inf") and grade != 8:
-                    if n:
-                        raise RuntimeError("%s есть только в 8 классе: %s заданий в %s классе" % (subj, n, grade))
-                    continue
-                if subj == "bio" and grade != 5:
-                    if n:
-                        raise RuntimeError("%s есть только в 5 классе: %s заданий в %s классе" % (subj, n, grade))
-                    continue
-                if subj == "eng" and grade not in (5, 6, 7, 8):
-                    if n:
-                        raise RuntimeError("%s есть только в 5–8 классах: %s заданий в %s классе" % (subj, n, grade))
+                        raise RuntimeError("%s есть только в %s: %s заданий в %s классе"
+                                           % (subj, _grades_line(short[subj]), n, grade))
                     continue
                 if n == 0:
                     continue
-                if len(topics) < 1 or n != per_topic[subj] * len(topics):
+                if n != per * len(topics):
                     raise RuntimeError("мало контента %s %s: %s заданий, %s тем (нужно по %s на тему)"
-                                       % (grade, subj, n, len(topics), per_topic[subj]))
+                                       % (grade, subj, n, len(topics), per))
                 continue
             if n < 24 or len(topics) < 4:
                 raise RuntimeError("мало контента %s %s: %s заданий, %s тем" % (grade, subj, n, len(topics)))
+
+
+def _grades_line(grades):
+    """«8 классе», «7–8 классах» — для сообщения о предмете, который есть не во всех классах."""
+    grades = sorted(grades)
+    if len(grades) == 1:
+        return "%d классе" % grades[0]
+    if grades == list(range(grades[0], grades[-1] + 1)):
+        return "%d–%d классах" % (grades[0], grades[-1])
+    return "%s классах" % ", ".join(map(str, grades))
 
 
 _validate()

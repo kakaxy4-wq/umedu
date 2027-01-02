@@ -532,15 +532,14 @@ def u2_how(request: Request, conn=Depends(get_db), user=Depends(auth.current_use
 
 
 def _how_line(st):
-    """Блок «Как заниматься» говорит то, что есть в плане дня: предметы класса берём из самого плана."""
+    """Блок «Как заниматься» говорит то, что есть в плане дня: предметы класса и чередование — из самого плана."""
     grade = (st or {}).get("grade")
     if students.is_primary_grade(grade):
         return ("Каждый день — по одному заданию на предмет: %s. Если хочется ещё — кнопка «Ещё» в плане дня."
                 % primary.subjects_line(grade))
-    titles = [s["title"].lower() for s in junior.subjects_for(grade)]
-    if not titles:
+    line = junior.plan_subjects_line(grade)
+    if not line:
         return ""
-    line = titles[0].capitalize() if len(titles) < 2 else ", ".join(titles[:-1]) + " и " + titles[-1]
     line = line[:1].upper() + line[1:]
     line = ("Каждый день — по одному заданию на предмет: %s. На предмет уходит 5–15 минут: если тема новая, "
             "перед заданием появится «Разобраться». Если хочется ещё — кнопка «Ещё» в плане дня." % line)

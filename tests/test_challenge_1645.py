@@ -450,4 +450,4 @@ def test_jr_mock_timer_external_script():
 
 
 def test_version():
-    assert config.VERSION == "1.6.50"
+    assert config.VERSION == "1.6.51"

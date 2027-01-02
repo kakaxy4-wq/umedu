@@ -67,9 +67,9 @@ def test_course_from_student_and_trial_pages(client, monkeypatch, grade, subject
     (7, {"math", "phys", "russian", "eng"}),
 ])
 def test_rotation_and_weekly_subjects(grade, core):
-    days = [{s["id"] for s in junior.day_subjects(grade, SATURDAY + timedelta(days=n))} for n in range(6)]
+    days = [{s["id"] for s in junior.day_subjects(grade, SATURDAY + timedelta(days=n))} for n in range(30)]
     assert all(len(subjects) == 5 and core <= subjects for subjects in days)
-    all_subjects = core | {"bio", "geo", "inf"}
+    all_subjects = core | {"bio", "geo", "inf", "hist", "lit", "soc"}
     assert set.union(*days) == all_subjects
     counts = Counter(subj for subjects in days for subj in subjects - core)
     assert len(set(counts.values())) == 1

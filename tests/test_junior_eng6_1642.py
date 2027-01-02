@@ -40,8 +40,8 @@ def _csrf(page):
 
 def test_grade6_english_subject_topics_and_theory(client, monkeypatch):  # noqa: F811
     _umedu(monkeypatch)
-    assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "inf", "eng", "bio", "geo"]
-    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "inf", "eng", "bio", "geo"]
+    assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "inf", "eng", "bio", "geo", "hist", "lit", "soc"]
+    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "inf", "eng", "bio", "geo", "hist", "lit", "soc"]
     assert "eng" in [s["id"] for s in junior.subjects_for(7)]
     assert "eng" in [s["id"] for s in junior.subjects_for(8)]
 
@@ -160,7 +160,7 @@ def test_parent_sees_english_in_grade6_label(client, monkeypatch):  # noqa: F811
     conn = connect()
     sid = conn.execute("SELECT id FROM users WHERE username='engp6'").fetchone()[0]
     card = client.get("/family/child/%d" % sid).text
-    assert "Математика, русский, информатика, английский, биология и география, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card
+    assert "Математика, русский, информатика, английский, биология, география, история, литература и обществознание, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card
 
 
 def test_weekly_check_excludes_eng_and_keeps_count(client, monkeypatch):  # noqa: F811

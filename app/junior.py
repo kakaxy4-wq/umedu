@@ -121,10 +121,13 @@ def subjects_for(grade):
 
 
 def day_split(grade):
-    """Предметы класса двумя списками в его порядке: те, что в плане дня каждый день, и чередующиеся (_ROTATING)."""
+    """Предметы класса двумя списками: основные — в порядке плана дня, чередующиеся (_ROTATING) — в порядке очереди
+    по дням."""
     subjects = subjects_for(grade)
+    have = {s["id"] for s in subjects}
     rotating = _ROTATING.get(grade, ())
-    return ([s for s in subjects if s["id"] not in rotating], [s for s in subjects if s["id"] in rotating])
+    return ([s for s in subjects if s["id"] not in rotating],
+            [SUBJECT_BY_ID[i] for i in rotating if i in have])
 
 
 def day_subjects(grade, today, kept=(), due=()):
@@ -152,7 +155,7 @@ def plan_subjects_line(grade):
     line = names[0] if len(names) < 2 else ", ".join(names[:-1]) + " и " + names[-1]
     if not extra:
         return line
-    others = [s["title"].lower() for s in extra]
+    others = [s["title"].lower() for s in subjects_for(grade) if s["id"] in {x["id"] for x in extra}]
     other = others[0] if len(others) < 2 else ", ".join(others[:-1]) + " и " + others[-1]
     return "%s, а %s чередуются по дням" % (line, other)
 

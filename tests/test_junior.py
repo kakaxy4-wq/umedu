@@ -58,6 +58,7 @@ def test_tasks_and_punctuation():
         expected[grade, "bio"] = 24
         expected[grade, "geo"] = 18
         expected[grade, "inf"] = 18 if grade == 5 else 12
+        expected[grade, "hist"] = expected[grade, "lit"] = expected[grade, "soc"] = 12  # 1.6.51: две темы по 6 заданий
     for grade in (5, 6, 7, 8):
         expected[grade, "math"] += 3  # пары, лишнее и рисунок
     assert junior.counts() == expected
@@ -642,7 +643,7 @@ _SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" role="img"
 def test_grade8_geom_subject_scaffold(monkeypatch):
     """Каркас геометрии 8 класса без заданий: предмет, id теории, subjects_for, проверка рисунков SVG."""
     from app import junior
-    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng", "bio", "geo"]
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng", "bio", "geo", "hist", "lit", "soc"]
     assert junior.SUBJECT_BY_ID["geom"]["title"] == "Геометрия"
     assert junior.exam_id_of(8, "geom") == "jr-geom-8"
     assert junior.exam_id_of(8, "russian") == "jr-rus-8" and junior.exam_id_of(5, "math") == "jr-math-5"
@@ -650,9 +651,9 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
     assert not junior.theory_key_exists("jr-foo-8", 1) and not junior.theory_key_exists("jr-geom-9", 1)
     assert junior.theory_key_exists("jr-math-8", 1) and junior.theory_key_exists("jr-rus-8", 1)
     assert junior.theory_key_exists("jr-geom-8", 1)
-    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "inf", "eng", "bio", "geo"]
-    assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "inf", "eng", "bio", "geo"]
-    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "inf", "eng", "bio", "geo"]
+    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "inf", "eng", "bio", "geo", "hist", "lit", "soc"]
+    assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "inf", "eng", "bio", "geo", "hist", "lit", "soc"]
+    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "inf", "eng", "bio", "geo", "hist", "lit", "soc"]
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf", "eng"]
 
     # figure_ok: только статический SVG — белый список тегов, без скриптов, обработчиков и ссылок
@@ -696,15 +697,15 @@ def test_grade8_geom_subject_scaffold(monkeypatch):
 def test_grade8_chem_phys_scaffold(tmp_path, monkeypatch):
     """Каркас химии и физики 8 класса без заданий: предметы, id теории, subjects_for, теория и проверка."""
     from app import junior, theory
-    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng", "bio", "geo"]
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng", "bio", "geo", "hist", "lit", "soc"]
     assert (junior.SUBJECT_BY_ID["phys"]["title"], junior.SUBJECT_BY_ID["phys"]["emoji"]) == ("Физика", "⚡")
     assert (junior.SUBJECT_BY_ID["chem"]["title"], junior.SUBJECT_BY_ID["chem"]["emoji"]) == ("Химия", "🧪")
     assert junior.exam_id_of(8, "chem") == "jr-chem-8"
     assert junior.exam_id_of(8, "phys") == "jr-phys-8"
 
-    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "inf", "eng", "bio", "geo"]
-    assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "inf", "eng", "bio", "geo"]
-    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "inf", "eng", "bio", "geo"]
+    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "inf", "eng", "bio", "geo", "hist", "lit", "soc"]
+    assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "inf", "eng", "bio", "geo", "hist", "lit", "soc"]
+    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "inf", "eng", "bio", "geo", "hist", "lit", "soc"]
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf", "eng"]
 
     # подсказка-заглушка для chem/phys, у math и russian прежние
@@ -774,7 +775,7 @@ def test_grade8_quadrilaterals_block():
     assert junior.theory_key_exists("jr-geom-8", 1) and theory.get("jr-geom-8", 1)["topic"] == "Четырёхугольники"
     assert len({t["prompt"] for t in qd}) == 24 and len({t["accept"][0] for t in qd}) == 24
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf", "eng"]
-    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "inf", "eng", "bio", "geo"]
+    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "inf", "eng", "bio", "geo", "hist", "lit", "soc"]
     for t in qd:
         first = t["accept"][0]
         assert "expr" in t, t["id"]
@@ -1113,7 +1114,7 @@ def test_grade8_phys_in_plan():
     """Физика есть в предметах 7–8 классов (и только в них); порядок SUBJECTS: math, geom, phys, chem, russian, inf, eng."""
     from app import junior
     assert [s["id"] for s in junior.subjects_for(8)] == ["math", "geom", "phys", "chem", "russian", "inf", "eng"]
-    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "inf", "eng", "bio", "geo"]
+    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "inf", "eng", "bio", "geo", "hist", "lit", "soc"]
     for g in (5, 6):
         assert "phys" not in [s["id"] for s in junior.subjects_for(g)]
     assert junior.exam_id_of(7, "phys") == "jr-phys-7"

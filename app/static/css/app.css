@@ -143,6 +143,7 @@ main.plain { max-width: 1000px; margin: 0 auto; padding: 24px 16px 60px; }
 .u2-sub-ico.eng { --sub: var(--ico-pink); }
 .u2-sub-ico.soc, .u2-sub-ico.default { --sub: var(--ico-slate); }
 .u2-sub-ico.hist { --sub: var(--ico-brown); }
+.u2-sub-ico.lit { --sub: var(--ico-violet); }
 .u2-sub-ico.phys { --sub: var(--ico-amber); }
 .grid { display: grid; gap: 18px; }
 .grid-2 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-bottom: 18px; }

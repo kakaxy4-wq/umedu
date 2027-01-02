@@ -140,12 +140,12 @@ def test_parent_lead_mentions_phys_for_grade7_not_grade5(client, monkeypatch):  
     conn = connect()
     id7 = conn.execute("SELECT id FROM users WHERE username='lead7'").fetchone()[0]
     card7 = client.get("/family/child/%d" % id7).text
-    assert "Математика, физика, русский, информатика, английский, биология и география, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card7
+    assert "Математика, физика, русский, информатика, английский, биология, география, история, литература и обществознание, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card7
 
     client.cookies.clear()
     _child(client, 5, "lead5", "Пятиклассник")
     conn = connect()
     id5 = conn.execute("SELECT id FROM users WHERE username='lead5'").fetchone()[0]
     card5 = client.get("/family/child/%d" % id5).text
-    assert "Математика, русский, информатика, английский, биология и география, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card5
+    assert "Математика, русский, информатика, английский, биология, география, история, литература и обществознание, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card5
     assert "физика" not in card5.lower()

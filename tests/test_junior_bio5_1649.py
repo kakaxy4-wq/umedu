@@ -23,8 +23,8 @@ TOPICS = [
     "Клетка и микроскоп",
     "Царства живой природы",
 ]
-GRADE5 = ["math", "russian", "inf", "eng", "bio", "geo"]
-LEAD5 = "Математика, русский, информатика, английский, биология и география, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»."
+GRADE5 = ["math", "russian", "inf", "eng", "bio", "geo", "hist", "lit", "soc"]
+LEAD5 = "Математика, русский, информатика, английский, биология, география, история, литература и обществознание, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»."
 
 
 def _umedu(monkeypatch, today=SATURDAY):
@@ -114,7 +114,7 @@ def _miss_twice(sid, task):
 
 
 def test_biology_is_a_grade5_subject_with_four_topics_and_theory():
-    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng", "bio", "geo"]
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng", "bio", "geo", "hist", "lit", "soc"]
     assert (junior.SUBJECT_BY_ID["bio"]["title"], junior.SUBJECT_BY_ID["bio"]["emoji"]) == ("Биология", "🌿")
     assert [s["id"] for s in junior.subjects_for(5)] == GRADE5
     for grade in (6, 7, 8):
@@ -222,7 +222,7 @@ def test_grade5_student_pages_lessons_theory_and_answers(client, monkeypatch):  
     assert client.get("/u2/entry/bio/5").status_code == 404
 
     me = client.get("/u2/me").text
-    assert "Каждый день — по одному заданию на предмет: Математика, русский язык, английский язык и биология, а информатика и география чередуются по дням." in me
+    assert "Каждый день — по одному заданию на предмет: Математика, русский язык, английский язык и биология, а информатика, география, история, литература и обществознание чередуются по дням." in me
 
     today = client.get("/u2/today")
     assert "Биология" in today.text and "Разобраться" in today.text
@@ -355,7 +355,7 @@ def test_old_plan_without_english_gets_both_new_subjects_and_keeps_old_progress(
     page = client.get("/u2/today")
     assert page.status_code == 200 and "Биология" in page.text and "Английский язык" in page.text
     plan = page.context["day"]
-    assert set(_main_subjects(plan)) == {"math", "russian", "eng", "bio", ("inf", "geo")[config.today().toordinal() % 2]} and plan["goal"] == 5
+    assert set(_main_subjects(plan)) == {"math", "russian", "eng", "bio", ("geo", "inf", "hist", "lit", "soc")[config.today().toordinal() % 5]} and plan["goal"] == 5
     main_ids, extra_ids = _task_ids(plan), _task_ids(plan, main=False)
     assert {math["id"], rus["id"]} <= set(main_ids) and extra_math["id"] in extra_ids
     assert any(junior.get_task(i)["subject"] == "bio" for i in main_ids)
@@ -455,16 +455,16 @@ def test_weekly_check_and_challenge_keep_old_subjects(client, monkeypatch):  # n
 def test_biology_in_site_lists_trial_and_icons(client, monkeypatch):  # noqa: F811
     _umedu(monkeypatch)
     monkeypatch.setattr(theme, "THEME", "public")
-    assert offer.school_subjects(5) == ["математика", "русский язык", "информатика", "английский язык", "биология", "география"]
+    assert offer.school_subjects(5) == ["математика", "русский язык", "информатика", "английский язык", "биология", "география", "история", "литература", "обществознание"]
     row = next(r for r in offer.by_grades() if r["grade"] == 5)
-    assert row["text"] == "математика, русский язык, информатика, английский язык, биология и география"
+    assert row["text"] == "математика, русский язык, информатика, английский язык, биология, география, история, литература и обществознание"
     assert all(("биология" in offer.school_subjects(g)) == (5 <= g <= 7) for g in range(3, 11))
     landing = next(r for r in offer.landing_rows() if 5 in r["grades"])
     assert landing["grades"] == [5, 6] and landing["text"] == row["text"]
 
     client.cookies.clear()
     welcome = client.get("/welcome").text
-    assert "<b>5–6 классы</b> — математика, русский язык, информатика, английский язык, биология и география." in welcome
+    assert "<b>5–6 классы</b> — математика, русский язык, информатика, английский язык, биология, география, история, литература и обществознание." in welcome
     picker = client.get("/try?grade=5").text
     assert 'href="/try?grade=5&amp;subject=bio&amp;n=0">Биология</a>' in picker
     trial = client.get("/try?grade=5&subject=bio&n=0")
@@ -493,4 +493,4 @@ def test_picture3_03_explanation_and_version():
     assert task["accept"] == ["4"]
     assert task["explain"] == ("Всего 12 бусин. Разделим их поровну: 12 : 3 = 4, "
                                "значит, в каждом пакетике по 4 бусины.")
-    assert config.VERSION == "1.6.50" and account.GALLERY_CONSENT_VERSION == "2026-10-30"
+    assert config.VERSION == "1.6.51" and account.GALLERY_CONSENT_VERSION == "2026-10-30"

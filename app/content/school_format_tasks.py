@@ -209,9 +209,9 @@ JUNIOR = [
                   '<circle class="point" cx="40" cy="50" r="3.5"/><circle class="point" cx="96" cy="50" r="3.5"/>'
                   '<circle class="point" cx="152" cy="50" r="3.5"/><circle class="point" cx="208" cy="50" r="3.5"/>'
                   '<text x="40" y="42">1799</text><text x="96" y="42">1811</text><text x="152" y="42">1833</text><text x="208" y="42">1837</text>'
-                  '<text x="40" y="70" font-size="10">родился</text>'
-                  '<text x="96" y="70" font-size="10">поступил</text><text x="96" y="82" font-size="10">в лицей</text>'
-                  '<text x="152" y="70" font-size="10">сказка</text><text x="152" y="82" font-size="10">о царевне</text>'
+                  '<text x="40" y="70" style="font-size:10px">родился</text>'
+                  '<text x="96" y="70" style="font-size:10px">поступил</text><text x="96" y="82" style="font-size:10px">в лицей</text>'
+                  '<text x="152" y="70" style="font-size:10px">сказка</text><text x="152" y="82" style="font-size:10px">о царевне</text>'
                   '<text x="208" y="68" style="font-size:10px">умер</text>'
                   '<text x="208" y="80" style="font-size:10px">после</text>'
                   '<text x="208" y="92" style="font-size:10px">дуэли</text>'),
@@ -228,9 +228,9 @@ JUNIOR = [
              "На схеме показаны концы строк первой строфы «Паруса». Какие два конца строк соединяет дуга с буквой Б?",
              _svg("Схема рифмовки первой строфы «Паруса»: концы строк «одинокой», «голубом», «далекой», «родном»; "
                   "буквой А соединены первая и третья строки, буквой Б — вторая и четвёртая.",
-                  '<text x="120" y="10" font-size="9">Первая строфа: концы строк и рифмы</text>'
-                  '<text x="100" y="24" font-size="11">…одинокой</text><text x="100" y="46" font-size="11">…голубом!..</text>'
-                  '<text x="100" y="68" font-size="11">…далекой?..</text><text x="100" y="90" font-size="11">…родном?..</text>'
+                  '<text x="120" y="10" style="font-size:9px">Первая строфа: концы строк и рифмы</text>'
+                  '<text x="100" y="24" style="font-size:11px">…одинокой</text><text x="100" y="46" style="font-size:11px">…голубом!..</text>'
+                  '<text x="100" y="68" style="font-size:11px">…далекой?..</text><text x="100" y="90" style="font-size:11px">…родном?..</text>'
                   '<text x="176" y="24" class="accent-text">А</text><text x="176" y="46" class="accent-text">Б</text>'
                   '<text x="176" y="68" class="accent-text">А</text><text x="176" y="90" class="accent-text">Б</text>'
                   '<path d="M188 20c12 0 12 44 0 44"/>'
@@ -247,16 +247,16 @@ JUNIOR = [
              "На схеме — виды социальных норм и то, как они охраняются. Какие нормы обязательны для всех, потому что их охраняет государство?",
              _svg("Схема социальных норм: обычаи — так делали предки, мораль — стыд и осуждение, право — охраняет государство, "
                   "этикет — правила вежливости.",
-                  '<rect x="66" y="6" width="108" height="20" rx="4"/><text x="120" y="20" font-size="11">Социальные нормы</text>'
+                  '<rect x="66" y="6" width="108" height="20" rx="4"/><text x="120" y="20" style="font-size:11px">Социальные нормы</text>'
                   '<path d="M120 26v14M34 40h172M34 40v22M92 40v22M150 40v22M208 40v22"/>'
                   '<rect x="8" y="62" width="52" height="20" rx="4"/><rect x="66" y="62" width="52" height="20" rx="4"/>'
                   '<rect x="124" y="62" width="52" height="20" rx="4"/><rect x="182" y="62" width="52" height="20" rx="4"/>'
-                  '<text x="34" y="76" font-size="10">Обычаи</text><text x="92" y="76" font-size="10">Мораль</text>'
-                  '<text x="150" y="76" font-size="10">Право</text><text x="208" y="76" font-size="10">Этикет</text>'
-                  '<text x="34" y="93" font-size="8">так делали</text><text x="34" y="103" font-size="8">предки</text>'
-                  '<text x="92" y="93" font-size="8">стыд и</text><text x="92" y="103" font-size="8">осуждение</text>'
-                  '<text x="150" y="93" font-size="8">охраняет</text><text x="150" y="103" font-size="8">государство</text>'
-                  '<text x="208" y="93" font-size="8">правила</text><text x="208" y="103" font-size="8">вежливости</text>'),
+                  '<text x="34" y="76" style="font-size:10px">Обычаи</text><text x="92" y="76" style="font-size:10px">Мораль</text>'
+                  '<text x="150" y="76" style="font-size:10px">Право</text><text x="208" y="76" style="font-size:10px">Этикет</text>'
+                  '<text x="34" y="93" style="font-size:8px">так делали</text><text x="34" y="103" style="font-size:8px">предки</text>'
+                  '<text x="92" y="93" style="font-size:8px">стыд и</text><text x="92" y="103" style="font-size:8px">осуждение</text>'
+                  '<text x="150" y="93" style="font-size:8px">охраняет</text><text x="150" y="103" style="font-size:8px">государство</text>'
+                  '<text x="208" y="93" style="font-size:8px">правила</text><text x="208" y="103" style="font-size:8px">вежливости</text>'),
              "Право", "Посмотри, у какой группы норм в описании стоит слово «государство».",
              "Правовые нормы — это законы. Их устанавливает государство, оно же следит за исполнением. Обычаи охраняет привычка, мораль — совесть и мнение людей, этикет — правила вежливости.",
              choices=["Обычаи", "Мораль", "Этикет", "Право"]),

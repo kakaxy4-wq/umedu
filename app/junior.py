@@ -132,7 +132,7 @@ def day_subjects(grade, today, kept=(), due=()):
     пока ученик занимается. Класс, где все предметы ежедневные, получает полный список."""
     core, extra = day_split(grade)
     room = DAY_SUBJECTS_MAX - len(core)
-    if len(extra) <= room:
+    if not extra or len(extra) <= room:
         return core + extra
     kept = set(kept)
     chosen = [s for s in extra if s["id"] in kept]

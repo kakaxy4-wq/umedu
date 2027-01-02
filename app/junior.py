@@ -6,8 +6,9 @@
 primary_review / primary_day), id заданий не пересекаются.
 Теория «Разобраться» и правило двух ошибок — через app.theory.
 Лимит 15 минут на предмет — рекомендация: план дня этой длины, кнопка «Ещё» даёт практику сверх плана.
-В плане дня не больше DAY_SUBJECTS_MAX предметов: предметы 1.6.50 в 5–7 классах чередуются по дням (day_subjects).
+В 5–7 классах новые предметы чередуются по дням.
 """
+from collections import Counter
 import ast
 import re
 
@@ -22,7 +23,6 @@ from .content.junior_tasks import TASKS
 SUBJECT_DAY_MINUTES = 15
 TASK_MINUTES = 3
 DAY_SUBJECTS_MAX = 5
-# Предметы 1.6.50 в плане дня чередуются: в дне остаётся не больше DAY_SUBJECTS_MAX предметов, а эти приходят по очереди
 _ROTATING = {5: ("inf", "geo"), 6: ("inf", "bio", "geo"), 7: ("inf", "bio", "geo")}
 
 
@@ -250,6 +250,47 @@ def _due_review(conn, sid, grade):
     return due
 
 
+def has_focus(grade, subject):
+    return grade in (5, 6, 7) and subject in ("bio", "geo", "inf")
+
+
+def focus_topic(conn, sid, grade, subject):
+    if not has_focus(grade, subject):
+        return None
+    row = conn.execute("SELECT value FROM primary_pref WHERE student_id = ? AND key = ?",
+                       (sid, exam_id_of(grade, subject))).fetchone()
+    return row[0] if row else None
+
+
+def set_focus(conn, sid, grade, subject, topic):
+    if not has_focus(grade, subject) or topic not in topic_keys(grade, subject):
+        return False
+    conn.execute("INSERT INTO primary_pref (student_id, key, value) VALUES (?, ?, ?) "
+                 "ON CONFLICT(student_id, key) DO UPDATE SET value = excluded.value",
+                 (sid, exam_id_of(grade, subject), topic))
+    update_day_after_gap(conn, sid, grade, subject, topic)
+    return True
+
+
+def school_view(conn, sid, grade):
+    if grade not in (5, 6, 7):
+        return None
+    subjects = []
+    for subj in subjects_for(grade):
+        subject = subj["id"]
+        if has_focus(grade, subject):
+            topics = [{"id": name, "title": name} for name in topic_keys(grade, subject)]
+            chosen = focus_topic(conn, sid, grade, subject)
+            subjects.append({**subj, "now": topics, "focus": next((t for t in topics if t["id"] == chosen), None)})
+    return {"subjects": subjects, "program": {"title": f"{grade} класс"}}
+
+
+def practice_task(conn, sid, grade, subject):
+    chosen = focus_topic(conn, sid, grade, subject)
+    key = topic_keys(grade, subject).get(chosen)
+    return first_open_for_theory(conn, sid, grade, subject, key) if key else None
+
+
 def _pick_subject(conn, sid, grade, subj, done, due):
     pool = tasks_for(grade, subj["id"])
     if not pool:
@@ -259,6 +300,10 @@ def _pick_subject(conn, sid, grade, subj, done, due):
     rev = next((t for t in due if t["subject"] == subj["id"]), None)
     if rev:
         return rev, "повтори"
+    chosen = focus_topic(conn, sid, grade, subj["id"])
+    focused = next((t for t in fresh if t["topic"] == chosen), None)
+    if focused:
+        return focused, "новое"
     gap = learn_aid.gap_first(fresh, status)
     if gap:
         return gap, "новое"
@@ -281,15 +326,9 @@ def update_day_after_gap(conn, sid, grade, subject, topic):
     day = config.today().isoformat()
     rows = conn.execute("SELECT slot, task_id FROM primary_day WHERE student_id = ? AND day = ? ORDER BY slot",
                         (sid, day)).fetchall()
-    due = _due_review(conn, sid, grade)
-    today = [get_task(r["task_id"]) for r in rows]
-    base = len(day_subjects(grade, config.today(), {t["subject"] for t in today if t and t["grade"] == grade},
-                            {t["subject"] for t in due}))
     taken = {r["task_id"] for r in rows}
     pool = tasks_for(grade, subject)
     for slot, task_id in rows:
-        if slot >= base:
-            break
         task = get_task(task_id)
         if not task or task["grade"] != grade or task["subject"] != subject:
             continue
@@ -710,15 +749,13 @@ def _validate():
                         break
             if not ok_expr:
                 raise RuntimeError("пример не сходится: %s (%s → %s, ждут %s)" % (t["id"], t["expr"], got, t["accept"]))
-    # Короткие предметы младшего пути: в каких классах есть и сколько обычных заданий на тему (задания новых
-    # форматов — сверх этого). Пока заданий нет — пусто это норма.
     short = {"geom": {8: 24}, "chem": {8: 20}, "phys": {7: 20, 8: 20}, "eng": {5: 6, 6: 6, 7: 6, 8: 6},
              "bio": {5: 6, 6: 6, 7: 6}, "geo": {5: 6, 6: 6, 7: 6}, "inf": {5: 6, 6: 6, 7: 6, 8: 20}}
     for grade in (5, 6, 7, 8):
         for subj in SUBJECT_BY_ID:
             tasks = tasks_for(grade, subj)
-            n = sum(1 for t in tasks if not t.get("format"))
-            topics = {x["topic"] for x in tasks}
+            n = len(tasks)
+            topics = Counter(t["topic"] for t in tasks)
             if subj in short:
                 per = short[subj].get(grade)
                 if per is None:
@@ -726,9 +763,7 @@ def _validate():
                         raise RuntimeError("%s есть только в %s: %s заданий в %s классе"
                                            % (subj, _grades_line(short[subj]), n, grade))
                     continue
-                if n == 0:
-                    continue
-                if n != per * len(topics):
+                if any(size != per for size in topics.values()):
                     raise RuntimeError("мало контента %s %s: %s заданий, %s тем (нужно по %s на тему)"
                                        % (grade, subj, n, len(topics), per))
                 continue

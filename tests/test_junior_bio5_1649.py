@@ -23,8 +23,8 @@ TOPICS = [
     "Клетка и микроскоп",
     "Царства живой природы",
 ]
-GRADE5 = ["math", "russian", "eng", "bio"]
-LEAD5 = "Математика, русский, английский и биология, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»."
+GRADE5 = ["math", "russian", "inf", "eng", "bio", "geo"]
+LEAD5 = "Математика, русский, информатика, английский, биология и география, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»."
 
 
 def _umedu(monkeypatch, today=SATURDAY):
@@ -114,13 +114,13 @@ def _miss_twice(sid, task):
 
 
 def test_biology_is_a_grade5_subject_with_four_topics_and_theory():
-    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng", "bio"]
+    assert [s["id"] for s in junior.SUBJECTS] == ["math", "geom", "phys", "chem", "russian", "inf", "eng", "bio", "geo"]
     assert (junior.SUBJECT_BY_ID["bio"]["title"], junior.SUBJECT_BY_ID["bio"]["emoji"]) == ("Биология", "🌿")
     assert [s["id"] for s in junior.subjects_for(5)] == GRADE5
     for grade in (6, 7, 8):
-        assert "bio" not in [s["id"] for s in junior.subjects_for(grade)], grade
+        assert ("bio" in [s["id"] for s in junior.subjects_for(grade)]) == (grade < 8), grade
     assert junior.exam_id_of(5, "bio") == "jr-bio-5" and junior.theory_key_exists("jr-bio-5", 4)
-    assert not junior.theory_key_exists("jr-bio-6", 1) and not junior.theory_key_exists("jr-bio-5", 5)
+    assert not junior.theory_key_exists("jr-bio-8", 1) and not junior.theory_key_exists("jr-bio-5", 5)
     assert junior.counts()[(5, "bio")] == 24
 
     bio = junior.tasks_for(5, "bio")
@@ -183,12 +183,12 @@ def test_biology_choice_order_on_student_entry_and_trial_pages(client, monkeypat
         assert [unescape(c) for c in choices] == junior.get_task(item["id"])["choices"]
 
 
-def test_validate_keeps_biology_in_grade5_only(monkeypatch):
+def test_validate_keeps_biology_in_grades_5_to_7(monkeypatch):
     original = junior.TASKS
     base = junior.BY_ID["jb5in-01"]
     extra = {**base, "topic": "Тестовая тема"}
-    monkeypatch.setattr(junior, "TASKS", original + [{**extra, "id": "jb6zz-01", "grade": 6}])
-    with pytest.raises(RuntimeError, match="только в 5 классе"):
+    monkeypatch.setattr(junior, "TASKS", original + [{**extra, "id": "jb8zz-01", "grade": 8}])
+    with pytest.raises(RuntimeError, match="только в 5–7 классах"):
         junior._validate()
     monkeypatch.setattr(junior, "TASKS", original + [{**extra, "id": "jb5zz-%02d" % n} for n in range(1, 6)])
     with pytest.raises(RuntimeError, match="по 6 на тему"):
@@ -222,7 +222,7 @@ def test_grade5_student_pages_lessons_theory_and_answers(client, monkeypatch):  
     assert client.get("/u2/entry/bio/5").status_code == 404
 
     me = client.get("/u2/me").text
-    assert "Каждый день — по одному заданию на предмет: Математика, русский язык, английский язык и биология." in me
+    assert "Каждый день — по одному заданию на предмет: Математика, русский язык, английский язык и биология, а информатика и география чередуются по дням." in me
 
     today = client.get("/u2/today")
     assert "Биология" in today.text and "Разобраться" in today.text
@@ -282,7 +282,7 @@ def test_fresh_grade5_plan_has_biology(client, monkeypatch):  # noqa: F811
     _child(client, 5, "freshbio", "Даша")
     sid = _sid("freshbio")
     plan = _plan(sid)
-    assert set(_main_subjects(plan)) == set(GRADE5) and plan["goal"] == 4
+    assert set(_main_subjects(plan)) == {"math", "russian", "eng", "bio", "geo"} and plan["goal"] == 5
     assert plan["extra_groups"] == [] and plan["used"]["bio"] <= junior.SUBJECT_DAY_MINUTES
     bio = [it for it in plan["recommended"] if it["subject"] == "bio"]
     assert [it["kind"] for it in bio] == ["theory", "task"]
@@ -297,12 +297,12 @@ def test_old_two_task_plan_gets_biology_and_keeps_old_tasks(client, monkeypatch)
     _save_plan(sid, [math, rus])
     before = _plan_rows(sid)
     plan = _plan(sid)
-    assert set(_main_subjects(plan)) == set(GRADE5) and plan["goal"] == 4
+    assert set(_main_subjects(plan)) == {"math", "russian", "eng", "bio", "geo"} and plan["goal"] == 5
     ids = _task_ids(plan)
     assert math["id"] in ids and rus["id"] in ids
     assert any(junior.get_task(i)["subject"] == "bio" for i in ids)
     assert _plan_rows(sid)[:2] == before
-    assert len(_plan_rows(sid)) == 4 and _plan(sid) == plan
+    assert len(_plan_rows(sid)) == 5 and _plan(sid) == plan
 
 
 def test_old_plan_with_extra_keeps_extra_and_gets_biology_in_main(client, monkeypatch):  # noqa: F811
@@ -317,12 +317,12 @@ def test_old_plan_with_extra_keeps_extra_and_gets_biology_in_main(client, monkey
     before = _plan_rows(sid)
     assert junior.day_extra(connect(), sid, grade=5) == 0           # четвёртый слот теперь основной, «Ещё» не считается
     plan = _plan(sid)
-    assert set(_main_subjects(plan)) == set(GRADE5) and plan["goal"] == 4
+    assert set(_main_subjects(plan)) == {"math", "russian", "eng", "bio", "geo"} and plan["goal"] == 5
     assert "bio" in _main_subjects(plan) and "bio" not in _extra_subjects(plan)
     main_ids, extra_ids = _task_ids(plan), _task_ids(plan, main=False)
     assert {math["id"], rus["id"], eng["id"]} <= set(main_ids)
     assert extra_math["id"] in extra_ids and extra_math["id"] not in main_ids
-    assert _plan_rows(sid)[:4] == before and len(_plan_rows(sid)) == 5
+    assert _plan_rows(sid)[:4] == before and len(_plan_rows(sid)) == 6
     again = _plan(sid)
     assert _task_ids(again) == main_ids and _task_ids(again, main=False) == extra_ids
 
@@ -355,7 +355,7 @@ def test_old_plan_without_english_gets_both_new_subjects_and_keeps_old_progress(
     page = client.get("/u2/today")
     assert page.status_code == 200 and "Биология" in page.text and "Английский язык" in page.text
     plan = page.context["day"]
-    assert set(_main_subjects(plan)) == set(GRADE5) and plan["goal"] == 4
+    assert set(_main_subjects(plan)) == {"math", "russian", "eng", "bio", ("inf", "geo")[config.today().toordinal() % 2]} and plan["goal"] == 5
     main_ids, extra_ids = _task_ids(plan), _task_ids(plan, main=False)
     assert {math["id"], rus["id"]} <= set(main_ids) and extra_math["id"] in extra_ids
     assert any(junior.get_task(i)["subject"] == "bio" for i in main_ids)
@@ -363,7 +363,7 @@ def test_old_plan_without_english_gets_both_new_subjects_and_keeps_old_progress(
     math_item = next(it for it in plan["recommended"] if it["kind"] == "task" and it["id"] == math["id"])
     rus_item = next(it for it in plan["recommended"] if it["kind"] == "task" and it["id"] == rus["id"])
     assert math_item["done"] and not rus_item["done"]
-    assert _plan_rows(sid)[:3] == day_rows and len(_plan_rows(sid)) == 5
+    assert _plan_rows(sid)[:3] == day_rows and len(_plan_rows(sid)) == 6
     assert _progress(sid) == before
 
 
@@ -455,23 +455,23 @@ def test_weekly_check_and_challenge_keep_old_subjects(client, monkeypatch):  # n
 def test_biology_in_site_lists_trial_and_icons(client, monkeypatch):  # noqa: F811
     _umedu(monkeypatch)
     monkeypatch.setattr(theme, "THEME", "public")
-    assert offer.school_subjects(5) == ["математика", "русский язык", "английский язык", "биология"]
+    assert offer.school_subjects(5) == ["математика", "русский язык", "информатика", "английский язык", "биология", "география"]
     row = next(r for r in offer.by_grades() if r["grade"] == 5)
-    assert row["text"] == "математика, русский язык, английский язык и биология"
-    assert all("биология" not in offer.school_subjects(g) for g in (3, 4, 6, 7, 8, 9, 10))
+    assert row["text"] == "математика, русский язык, информатика, английский язык, биология и география"
+    assert all(("биология" in offer.school_subjects(g)) == (5 <= g <= 7) for g in range(3, 11))
     landing = next(r for r in offer.landing_rows() if 5 in r["grades"])
-    assert landing["grades"] == [5] and landing["text"] == row["text"]
+    assert landing["grades"] == [5, 6] and landing["text"] == row["text"]
 
     client.cookies.clear()
     welcome = client.get("/welcome").text
-    assert "<b>5 класс</b> — математика, русский язык, английский язык и биология." in welcome
+    assert "<b>5–6 классы</b> — математика, русский язык, информатика, английский язык, биология и география." in welcome
     picker = client.get("/try?grade=5").text
     assert 'href="/try?grade=5&amp;subject=bio&amp;n=0">Биология</a>' in picker
     trial = client.get("/try?grade=5&subject=bio&n=0")
     assert trial.status_code == 200 and 'u2-sub-ico bio' in trial.text and TOPICS[0] in trial.text
 
     assert "bio" in [s["id"] for s in try_pool.subjects(5)]
-    assert all("bio" not in [s["id"] for s in try_pool.subjects(g)] for g in (6, 7, 8))
+    assert all(("bio" in [s["id"] for s in try_pool.subjects(g)]) == (g < 8) for g in (6, 7, 8))
     pool = try_pool.pool(5, "bio")
     assert 0 < len(pool) <= try_pool.POOL_SIZE and len({i["id"] for i in pool}) == len(pool)
     for item in pool:
@@ -493,4 +493,4 @@ def test_picture3_03_explanation_and_version():
     assert task["accept"] == ["4"]
     assert task["explain"] == ("Всего 12 бусин. Разделим их поровну: 12 : 3 = 4, "
                                "значит, в каждом пакетике по 4 бусины.")
-    assert config.VERSION == "1.6.49" and account.GALLERY_CONSENT_VERSION == "2026-10-30"
+    assert config.VERSION == "1.6.50" and account.GALLERY_CONSENT_VERSION == "2026-10-30"

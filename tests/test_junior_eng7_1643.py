@@ -40,9 +40,9 @@ def _csrf(page):
 
 def test_grade7_english_subject_topics_and_theory(client, monkeypatch):  # noqa: F811
     _umedu(monkeypatch)
-    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "eng"]
-    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "eng", "bio"]
-    assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "eng"]
+    assert [s["id"] for s in junior.subjects_for(7)] == ["math", "phys", "russian", "inf", "eng", "bio", "geo"]
+    assert [s["id"] for s in junior.subjects_for(5)] == ["math", "russian", "inf", "eng", "bio", "geo"]
+    assert [s["id"] for s in junior.subjects_for(6)] == ["math", "russian", "inf", "eng", "bio", "geo"]
     assert "eng" in [s["id"] for s in junior.subjects_for(8)]
 
     eng7 = junior.tasks_for(7, "eng")
@@ -148,7 +148,7 @@ def test_grade7_day_plan_contains_eng_and_phys_even_for_old_saved_plan(client, m
 
     assert "eng" in _main_subjects(plan)
     assert "phys" in _main_subjects(plan)
-    assert set(_main_subjects(plan)) == {"math", "phys", "russian", "eng"}
+    assert set(_main_subjects(plan)) == {"math", "phys", "russian", "eng", "geo"}
     ids = [it["id"] for it in plan["recommended"] if it["kind"] == "task"]
     assert any(junior.get_task(i)["subject"] == "eng" for i in ids)
     assert math["id"] in ids
@@ -168,7 +168,7 @@ def test_parent_sees_english_in_grade7_label(client, monkeypatch):  # noqa: F811
     conn = connect()
     sid = conn.execute("SELECT id FROM users WHERE username='engp7'").fetchone()[0]
     card = client.get("/family/child/%d" % sid).text
-    assert "Математика, физика, русский и английский, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card
+    assert "Математика, физика, русский, информатика, английский, биология и география, без ОГЭ и ЕГЭ. Каждый день короткие задания и шаг «Разобраться»." in card
 
 
 def test_weekly_check_excludes_eng_and_keeps_count(client, monkeypatch):  # noqa: F811

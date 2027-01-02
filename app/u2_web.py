@@ -252,7 +252,7 @@ def u2_today(request: Request, conn=Depends(get_db), user=Depends(auth.current_u
         elif mod is primary:
             # число заданий словами и по классу: 3 класс — три, 4 класс — четыре (с литературным чтением)
             mins_line = "%s на сегодня. Хочешь больше — жми Ещё." % _tasks_phrase(day["goal"])
-        school = primary.school_view(conn, sid, st["grade"]) if mod is primary else None
+        school = mod.school_view(conn, sid, st["grade"])
         return _page(request, conn, user, "today", "u2/jr_today.html",
                      plan=day["items"], day=day, grade=st["grade"], can_more=True,
                      mins_line=mins_line, goal_phrase=_tasks_phrase(day["goal"]), school=school,
@@ -306,14 +306,15 @@ def u2_today_more(conn=Depends(get_db), user=Depends(auth.check_csrf)):
 @router.post("/today/focus")
 def u2_today_focus(subject: str = Form(""), topic: str = Form(""), practice: str = Form(""),
                    conn=Depends(get_db), user=Depends(auth.check_csrf)):
-    """Что сейчас проходим в школе: ученик выбирает тему своей программы (3 и 4 классы)."""
     only_student(user)
     found = _school_student(conn, user)
-    if not found or found[2] is not primary:
+    if not found:
         raise HTTPException(404)
-    sid, st, _mod = found
+    sid, st, mod = found
+    if mod is junior and not junior.has_focus(st["grade"], subject):
+        raise HTTPException(404)
     with conn:
-        if not primary.set_focus(conn, sid, st["grade"], subject, topic):
+        if not mod.set_focus(conn, sid, st["grade"], subject, topic):
             raise HTTPException(400, "Такой темы нет")
     if practice == "1":
         return back("/u2/p/%s/practice" % subject)
@@ -1431,7 +1432,7 @@ def u2_primary_practice(subject_id: str, request: Request, conn=Depends(get_db),
     """«Тренировать эту тему»: взять задание выбранной темы и открыть его как обычное.
     Маршрут объявлен до /p/{subject_id}/{task_id}, иначе «practice» считается id задания."""
     found = _school_student(conn, user)
-    if not found or found[2] is not primary:
+    if not found:
         raise HTTPException(404)
     sid, st, mod = found
     if not _primary_subject_ok(mod, st, subject_id):

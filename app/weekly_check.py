@@ -52,7 +52,8 @@ def _subjects(grade):
     if grade in (3, 4):
         return primary.subjects_for(grade)
     # Состав уже начатого пробника должен оставаться прежним: предметы, добавленные после 1.6.39, в него не входят.
-    return [s for s in _junior().subjects_for(grade) if s["id"] not in ("eng", "bio", "geo", "inf")]
+    legacy = ("math", "geom", "phys", "chem", "russian", "inf") if grade == 8 else ("math", "phys", "russian")
+    return [s for s in _junior().subjects_for(grade) if s["id"] in legacy]
 
 
 def title_for(grade):

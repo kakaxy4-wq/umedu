@@ -221,7 +221,9 @@ def leaks(text, answers):
 
 def minimal_nudge(task):
     """Уровень 1: только вид задания и тема, без чисел и слов условия."""
-    if task.get("subject") == "inf":
+    if task.get("nudge"):
+        return task["nudge"]
+    if task.get("subject") == "inf" and task.get("grade") == 8:
         from .content.junior_inf8 import task_nudge
         return task_nudge(task)
     topic = task.get("topic") or ""
